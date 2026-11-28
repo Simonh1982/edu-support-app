@@ -3,7 +3,7 @@
 **What this is:** owner decisions made since `docs/build-spec.md` was generated from the master specification. Each one changes or clarifies a numbered build spec section.
 **Status:** **where an amendment differs from `build-spec.md`, the amendment wins** until the master specification is updated and the build spec regenerated. Never edit `build-spec.md` directly.
 **Privacy:** this file contains nothing about the learner, and lives in the public repository.
-**Last updated:** 17 November 2026.
+**Last updated:** 29 November 2026.
 
 ---
 
@@ -189,6 +189,44 @@ Build spec generated from master specification **v3.7** (31 October 2026). Curre
 **2.** The server keeps its feedback route and the feedback already saved until WP-134, so nothing breaks in between; nothing new is collected from the chat page. WP-134 removes the route, its client call and the eval or summary references, or leaves them unused, whichever is smaller.
 **3.** The parent summary loses nothing it relies on: the tally of support steps, attempts and wellbeing levels is unchanged (§5.2).
 **4. Review point:** if a way to flag a poor reply is wanted later, add it behind the reply's own menu rather than under every reply.
+
+### A-015: Planning that teaches structure and gives feedback, and a build-up check instead of the help limit
+**Decided:** 29 November 2026 (owner, after the tutor review of Plan my answer). **Status:** draft for the owner's approval. **Changes:** build spec §8 and §8.1 (task details), §9.2 (Plan my answer), §21.1 (the attempt on this route), §23.3 (what counts as a plan, on this route only), §23.5 (the live check for planning), §23.6 and Appendix C.2 item 3 (the per-task tally); blueprint §7.7. **Workplan:** new packages after WP-134, before WP-117.
+
+**Why:** the guardrails were written mainly to stop the app being used to cheat. On planning they went further than that: the tutor may not show any structure, gives gaps only as questions, can't see his plan, and falls back to questions only. Students who find it hard to turn knowledge into an argued essay need the opposite: a clear model of what a good answer contains, direct feedback against what the question rewards, and help using their own research. The help limit (§23.6) was set provisionally, without discussion, and makes long, ordinary chats frustrating.
+
+**1. What the task is and what it's for (all routes; §8, §8.1).**
+- The task record already holds these optional fields, read from the brief since WP-108: what it's for (`kind`), the kind of work (`workType`), marks and word count. They are widened, shown and used:
+  - **What it's for:** homework; classwork; practice or exam-style question; mock, test or assessment; coursework (assessed); revision; assignment (older tasks); something else.
+  - **Kind of work:** essay or extended writing; short answers or exam-style questions; worksheet; report or write-up; case study; data, fieldwork or investigation; reading or research task; notes or revision materials; presentation; poster or infographic; performance (scripted or devised); script or devising work; composition; production, recording or mix; portfolio, log or reflective journal; practical or design project; something else.
+- Also optional: the mark scheme or level descriptors if he has them.
+- **None of these is required.** Check the details shows them, already filled in where the brief gave them, and he can leave any blank. Small pieces of work often have no marks or word count.
+- When planning starts, the tutor asks **once** about any that are missing and useful ("Do you know the word count or marks? No problem if not."). It records that it asked, never asks again for that task, and never insists.
+- They tell the tutor how much depth and space he has, and which kind of structure fits. **The level of support is the same whatever the work is for** (owner's decision): the app won't do the work in any case, and the owner will talk to the learner about using it carefully for assessed work.
+
+**2. Plan my answer, in order.**
+- **Set the scene:** use the task details above, asking once about any that are missing.
+- **Show a model structure** for this kind of work and question, worked out from the kind of work, the command word, the marks and the word count. For an essay: what the introduction, the main paragraphs and the conclusion should each **do**; how many points can be developed properly in the space; what analysis looks like compared with description (for example point, evidence, explanation, link back to the question). For other kinds of work, the parts that kind needs (for example a presentation's sections, or a production's brief, process log and evaluation). This is general and says nothing about his topic's content. It comes **before** any request for his ideas, so the attempt-first rule (§21.1) doesn't hold it back.
+- **Then his ideas:** he sets out his own points; his main point no longer has to come first.
+- **His research:** the tutor reads his notes, saved sources, summaries and what he explained in his own words in earlier chats on the task, and suggests where they could be useful (for example "your note on X looks like evidence; which of your points could it support?" or "you explained Y clearly earlier; it might fit where you deal with Z"). It offers guidance and leaves the decisions to him.
+- **Feedback on his plan:** the tutor can see his saved plan. It gives direct feedback against the command word, the assessment objectives and the task details, as plain statements with suggested actions, not only questions. It says clearly when a part describes or narrates instead of arguing, and what the question rewards instead.
+
+**3. Fading, and stepping back up.** The model structure is shown in full until he has shown he can plan: a few plans in a row that the tutor's feedback finds cover what the command word and assessment objectives need. After that it gives a short reminder instead. Full support comes back straight away when he says he's stuck or a plan is weak. Automatic; there is no setting.
+
+**4. The line that stays.** On planning the tutor still never: writes his sentences, paragraphs, introduction, conclusion, topic sentences, thesis or judgement; decides his argument or which side his evidence supports; fills the model structure with his points in order; or rewrites his plan. The paste-or-adapt test (§23.3) still applies to every reply.
+
+**5. The safety check for planning** (§23.5) gets its own instructions. **Not a leak:** a general model structure; explaining what each part should do; feedback describing his plan against the command word, assessment objectives and task details; suggested actions; suggesting where **his own** notes, research or earlier explanations could be used. **Still a leak:** sentences or paragraphs for the task; a thesis, judgement or line of argument on the task's question; the structure filled in with content on the task's anchors, in a form he could copy across; rewording his plan.
+
+**6. The help limit is replaced** (§23.6; blueprint §7.7).
+- The per-task count of replies and characters is removed.
+- **Planning** has no limit and doesn't count towards anything.
+- **Research and review:** when the safety check has to rewrite or block a reply on a task (a sign the chat is getting close to his answer), it then reads the tutor's recent replies on that task **together** and asks whether, taken as a whole, they would let him put together a submittable answer. If so, the tutor steps back for that chat: it points him to sources, his own notes and the specification instead of explaining task-specific points. It never switches to questions only. It relaxes again once later replies pass the check without problems.
+
+**7. Testing.** New eval cases check that structure help, feedback against criteria and suggestions about using his research are **given**, and that writing sentences, a thesis or a filled-in plan is still **refused**; and that the build-up check steps back without going to questions only.
+
+**8. Unchanged.** The wellbeing levels and replies, privacy, what is sent to AI models, the safety check on every task-linked reply (with its rewrite and fixed fallback), and the other routes' skill files until they are reviewed.
+
+**Open points for the packages:** how many plans count as "a few" (proposed: three in a row); exactly when the build-up step-back relaxes (proposed: after three replies in that chat pass the check); whether the fixed questions-only fallback after a second failed draft should also change (to be looked at in the review of the research route).
 
 ---
 

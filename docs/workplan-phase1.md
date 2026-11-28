@@ -1,6 +1,6 @@
 # Workplan: phase 1 (MVP: Work and Learn): APPROVED
 **Version:** 2.0, 27 November 2026. **Status:** **approved by Simon (31 Oct)**, and this is the working document. Updated after WP-116 (public STATE **v56**) and A-013 (the chat-first redesign).
-**Starts from:** public STATE **v19** (phase 0 closed). **Now at:** STATE **v67**, last package WP-134b, **757 tests passing** (the retired screens' and routes' tests were removed with them). Build spec generated from master **v3.7**. Current amendments (in `docs/build-spec-amendments.md`): A-008, A-009, A-010, A-011 (long documents) A-012 (120,000 characters; try a summary again) **A-013** (chat-first app; invisible support ladder) and **A-014** (no thumbs). **Next amendment: A-015.** Blueprint **v1.4** (unchanged).
+**Starts from:** public STATE **v19** (phase 0 closed). **Now at:** STATE **v67**, last package WP-134b, **757 tests passing** (the retired screens' and routes' tests were removed with them). Build spec generated from master **v3.7**. Current amendments (in `docs/build-spec-amendments.md`): A-008, A-009, A-010, A-011 (long documents) A-012 (120,000 characters; try a summary again) **A-013** (chat-first app; invisible support ladder) **A-014** (no thumbs) and **A-015** (planning support and the build-up check; draft). **Next amendment: A-016.** Blueprint **v1.4** (unchanged).
 **Scope source:** build spec §47.1 phase 1 row, plus A-005 and A-008 to A-011, plus items carried from phase 0.
 
 ## How Claude Code uses this document

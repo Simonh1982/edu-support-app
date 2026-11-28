@@ -22,6 +22,9 @@ The owner, **Simon**, chooses what comes next, merges pull requests, and does ma
 - The storage repository's name lives only in the `STORAGE_REPO` setting. The app's display name and the parent labels come from private settings.
 - Never print, log or ask Simon for a token or secret. To check that one exists, print only its name.
 
+## New or changed features: rules first
+Before planning a package that builds or changes a main feature (anything the learner uses, or how the tutor behaves), first set out for Simon, in plain English, the feature's current rules and working practices: its instructions, limits, checks, defaults and where they come from. Wait for his review before planning or coding. (Simon's standing request, 29 Nov 2026.)
+
 ## Doing a package
 1. **Branch:** use the branch your session is given.
 2. **Read** only the files you'll change, and their direct imports.
