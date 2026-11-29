@@ -33,6 +33,7 @@ import { NOTEBOOK_TEXT, checkQuote } from "./shared/notebook.js";
 import { quoteForm } from "./notebook-parts.js";
 import { createTaskNotes } from "./task-notes.js";
 import { createTaskPlan } from "./task-plan.js";
+import { createTaskDetails } from "./task-details.js";
 
 const READY_STATES = new Set(["ready", "readyNoAi"]);
 const NO_COPIES = Object.freeze({ count: 0, state: "none" });
@@ -215,6 +216,11 @@ export function createTaskPanel({
   const notes = createTaskNotes({ api, doc, failed: (result) => failedCall(result) ?? "" });
   // WP-116: optional too
   const plan = createTaskPlan({ api, doc, failed: (result) => failedCall(result) ?? "" });
+  // WP-135: optional too; a save updates the panel's copy of the task
+  const details = createTaskDetails({
+    api, doc, failed: (result) => failedCall(result) ?? "",
+    onSaved: (task) => { if (current?.item.taskId === task.id) { current.task = task; render(); } onTaskChanged?.(); },
+  });
   const prepare = attach?.prepare ?? prepareCapture;
   const send = attach?.send ?? sendCapture;
 
@@ -310,6 +316,7 @@ export function createTaskPanel({
     setText(els.questionText, question);
     renderStage();
     renderSources();
+    details?.show(current.item.taskId, current.task);
   }
 
   async function load() {
@@ -601,6 +608,7 @@ export function createTaskPanel({
       els.panel.hidden = true;
       notes?.clear();
       plan?.clear();
+      details?.clear();
       return undefined;
     }
     notes?.show(item.taskId);
@@ -634,6 +642,7 @@ export function createTaskPanel({
     if (!ready) stopPolling();
     notes?.setTutor(ready);
     plan?.setTutor(ready);
+    details?.setTutor(ready);
     render();
     if (ready && !wasReady && current && (!current.task || !current.sources)) return load();
     if (ready && !wasReady) schedulePoll();
@@ -643,6 +652,7 @@ export function createTaskPanel({
   function clear() {
     notes?.clear();
     plan?.clear();
+    details?.clear();
     current = null;
     busy = false;
     stageBusy = false;

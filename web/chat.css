@@ -717,8 +717,11 @@ html:has(.chat-page) {
   font-weight: 600;
 }
 .card-form input,
-.card-form textarea {
+.card-form select,
+.card-form textarea,
+#task-panel-details textarea {
   width: 100%;
+  min-height: 2.75rem;
   padding: 0.5rem 0.6rem;
   border: var(--border-width) solid var(--muted);
   border-radius: 0.5rem;
@@ -924,4 +927,9 @@ html:has(.chat-page) {
    so nothing is a small target on a phone; the message box starts at the same height. */
 #message {
   min-height: 2.75rem;
+}
+
+/* WP-135: the optional task details, folded in the card so it stays short on a phone */
+.card-more {
+  margin: 0.8rem 0;
 }

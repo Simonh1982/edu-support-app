@@ -4,25 +4,38 @@
 // ---------- copies of server values ----------
 // The front end can't import server code. test/task-check.test.js checks these against
 // server/domain/tasks.js, server/ai/reading.js and server/domain/uploads.js.
-export const TASK_KINDS = Object.freeze(["assignment", "homework", "assessment"]);
-export const WORK_TYPES = Object.freeze(["essay", "worksheet", "project", "production", "other"]);
+// WP-135 (A-015 §1): copies of server/domain/tasks.js; "assignment" is kept for older tasks only
+export const TASK_KINDS = Object.freeze(["homework", "classwork", "practice", "assessment", "coursework", "revision", "assignment", "other"]);
+export const WORK_TYPES = Object.freeze([
+  "essay", "short-answers", "worksheet", "report", "case-study", "investigation", "reading", "notes", "presentation", "poster",
+  "performance", "script", "composition", "production", "portfolio", "project", "other",
+]);
+export const OFFERED_KINDS = Object.freeze(TASK_KINDS.filter((k) => k !== "assignment"));
 export const READ_ANCHOR_TYPES = Object.freeze(["question", "location", "text", "track"]);
 export const TASK_LIMITS = Object.freeze({
-  title: 120, subject: 40, questionText: 4000, anchorText: 1000, anchors: 20, marks: 1000, wordCount: 100000,
+  title: 120, subject: 40, questionText: 4000, anchorText: 1000, anchors: 20, marks: 1000, wordCount: 100000, markScheme: 4000,
 });
 export const PASTE_MAX_CHARS = 20000;
 
 // ---------- wording ----------
-export const KIND_LABELS = Object.freeze({ assignment: "Assignment", homework: "Homework", assessment: "Assessment" });
+export const KIND_LABELS = Object.freeze({
+  homework: "Homework", classwork: "Classwork", practice: "Practice or exam-style question", assessment: "Mock, test or assessment",
+  coursework: "Coursework (assessed)", revision: "Revision", assignment: "Assignment", other: "Something else",
+});
 export const WORK_TYPE_LABELS = Object.freeze({
-  essay: "Essay", worksheet: "Worksheet", project: "Project", production: "Production", other: "Something else",
+  essay: "Essay or extended writing", "short-answers": "Short answers or exam-style questions", worksheet: "Worksheet",
+  report: "Report or write-up", "case-study": "Case study", investigation: "Data, fieldwork or investigation",
+  reading: "Reading or research task", notes: "Notes or revision materials", presentation: "Presentation",
+  poster: "Poster or infographic", performance: "Performance (scripted or devised)", script: "Script or devising work",
+  composition: "Composition", production: "Production, recording or mix", portfolio: "Portfolio, log or reflective journal",
+  project: "Practical or design project", other: "Something else",
 });
 export const ANCHOR_LABELS = Object.freeze({
   question: "Question", location: "Place or case study", text: "Set text or extract", track: "Track",
 });
 
 // The fields the screen can change. Topics and qualification stay as matched (no topic list yet).
-export const CHECK_FIELDS = Object.freeze(["title", "subject", "deadline", "question", "kind", "workType", "marks", "wordCount"]);
+export const CHECK_FIELDS = Object.freeze(["title", "subject", "deadline", "question", "kind", "workType", "marks", "wordCount", "markScheme"]);
 
 // Build spec §8: ask only about what's missing or uncertain, in plain words.
 export const FIELD_PROMPTS = Object.freeze({
@@ -36,10 +49,11 @@ export const FIELD_PROMPTS = Object.freeze({
     missing: "I couldn't find the question. Can you type or paste it?",
     unsure: "Some of the question was hard to read. Can you check it?",
   },
-  kind: { missing: "Is this an assignment, homework or an assessment?", unsure: "Is this the right kind of task?" },
+  kind: { missing: "What is it for (for example homework, classwork or coursework)?", unsure: "Is this right for what it's for?" },
   workType: { missing: "What kind of work is it?", unsure: "Is this the right kind of work?" },
   marks: { missing: "How many marks is it worth, if it says?", unsure: "Can you check the marks?" },
   wordCount: { missing: "Is there a word count?", unsure: "Can you check the word count?" },
+  markScheme: { missing: "Is there a mark scheme or level descriptors?", unsure: "Can you check the mark scheme?" },
 });
 
 export const CHECK_MESSAGES = Object.freeze({
@@ -59,6 +73,7 @@ export const CHECK_MESSAGES = Object.freeze({
   badDate: "Please choose a date, or leave it blank.",
   badMarks: `Marks must be a whole number up to ${TASK_LIMITS.marks.toLocaleString("en-GB")}.`,
   badWordCount: `The word count must be a whole number up to ${TASK_LIMITS.wordCount.toLocaleString("en-GB")}.`,
+  markSchemeTooLong: `Please keep the mark scheme to ${TASK_LIMITS.markScheme.toLocaleString("en-GB")} characters.`,
   questionTooLong: `Please keep the question to ${TASK_LIMITS.questionText.toLocaleString("en-GB")} characters.`,
   pasteEmpty: "Type or paste the task or question first.",
   // WP-115c: saved on the device while the tutor wakes, then read like a photo taken while it rested
@@ -301,6 +316,7 @@ export function checkValues(values) {
   if (marks !== null && !(marks <= TASK_LIMITS.marks)) errors.push({ field: "marks", message: CHECK_MESSAGES.badMarks });
   const words = wholeOrNull(values.wordCount);
   if (words !== null && !(words <= TASK_LIMITS.wordCount)) errors.push({ field: "wordCount", message: CHECK_MESSAGES.badWordCount });
+  if (String(values.markScheme ?? "").trim().length > TASK_LIMITS.markScheme) errors.push({ field: "markScheme", message: CHECK_MESSAGES.markSchemeTooLong });
   return errors;
 }
 
@@ -323,6 +339,8 @@ export function confirmationBody({ values, chips, undone = new Set(), questionEd
     undoneCorrections: [...undone].filter(Number.isInteger).sort((a, b) => a - b),
   };
   if (questionEdited) body.questionText = String(values.question ?? "").trim() || null;
+  // WP-135: sent only when he changed it, so one read from the brief keeps the brief as its author
+  if (values.markSchemeEdited) body.markScheme = String(values.markScheme ?? "").trim() || null;
   return { body };
 }
 

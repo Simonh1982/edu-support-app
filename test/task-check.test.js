@@ -145,7 +145,7 @@ test("checkPlan asks only for what's missing or unsure, in plain words", () => {
   assert.deepEqual(plan.ask.map((a) => a.field), ["subject", "deadline"]);
   assert.equal(plan.ask[1].prompt, "I couldn't find a deadline. Do you know when it's due?");
   assert.equal(plan.ask[0].prompt, FIELD_PROMPTS.subject.missing);
-  assert.deepEqual(plan.other, ["title", "question", "kind", "workType", "marks", "wordCount"]);
+  assert.deepEqual(plan.other, ["title", "question", "kind", "workType", "marks", "wordCount", "markScheme"]);
   assert.equal(plan.values.title, "Coastal defences");
   assert.equal(plan.values.marks, 12);
   assert.match(plan.values.question, /stretch/);

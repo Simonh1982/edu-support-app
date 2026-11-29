@@ -15,7 +15,7 @@ export const PASTE_MAX_CHARS = READ_LIMITS.textChars;
 // Always asked for when the reading didn't find them (build spec §8: confirm only what's missing).
 export const ESSENTIAL_FIELDS = Object.freeze(['title', 'subject', 'deadline', 'question']);
 const CONFIRM_TASK_FIELDS = Object.freeze([
-  'title', 'subject', 'qualificationId', 'topicIds', 'kind', 'workType', 'deadline', 'marks', 'wordCount',
+  'title', 'subject', 'qualificationId', 'topicIds', 'kind', 'workType', 'deadline', 'marks', 'wordCount', 'markScheme',
 ]);
 // Anything the learner leaves out keeps the draft task's value.
 export const CONFIRM_FIELDS = Object.freeze([...CONFIRM_TASK_FIELDS, 'questionText', 'anchors', 'undoneCorrections']);
@@ -153,6 +153,8 @@ export async function confirmUpload(store, id, body, { curriculum = null, now = 
     const question = questionFor(body, proposal, text, corrections);
     const anchors = confirmedAnchors(body.anchors, proposal, question);
     const fields = Object.fromEntries(CONFIRM_TASK_FIELDS.map((key) => [key, Object.hasOwn(body, key) ? body[key] : proposal[key] ?? null]));
+    // WP-135: a mark scheme read from the brief is the brief's own words; one he typed or changed is his
+    if (!Object.hasOwn(body, 'markScheme') && typeof proposal.markScheme === 'string') fields.markScheme = { value: proposal.markScheme, author: 'source' };
     // the question is the brief's own words, so its author is the source, even after the learner's fixes
     const questionText = question.value ? { value: question.value, author: 'source' } : null;
     const task = await createTask(store, { ...fields, questionText, confirmed: true, anchors }, {

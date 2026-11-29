@@ -28,7 +28,9 @@ import {
 import {
   DomainError, bad, notFound, plainObject, onlyKeys, oneOf, recordId, topicId, flag, textField, idDate,
 } from './fields.js';
-import { readTask, withTaskLock, FINISHED_STAGES } from './tasks.js';
+import {
+  readTask, withTaskLock, FINISHED_STAGES, KIND_LABELS, WORK_TYPE_LABELS, DETAIL_WORDS, missingDetails, markDetailsAsked,
+} from './tasks.js';
 import { mainPointFromAttempt } from './plan.js';
 import { nameChat, MENU_LIMITS, MENU_MESSAGES } from './menu.js';
 import {
@@ -311,7 +313,24 @@ export function taskForPrompt(task) {
   return {
     question: task.questionText?.value ?? '',
     anchors: (Array.isArray(task.anchors) ? task.anchors : []).map((a) => ({ kind: a.type, text: a.text?.value ?? '' })),
+    // WP-135 (A-015 §1): what it is and what it's for, so the tutor can judge depth and structure
+    details: {
+      kind: KIND_LABELS[task.kind] ?? null,
+      workType: WORK_TYPE_LABELS[task.workType] ?? null,
+      marks: Number.isInteger(task.marks) ? task.marks : null,
+      wordCount: Number.isInteger(task.wordCount) ? task.wordCount : null,
+      markScheme: typeof task.markScheme?.value === 'string' ? task.markScheme.value : null,
+    },
   };
+}
+
+// WP-135 (A-015 §1): when planning starts, the tutor asks once about details that are missing.
+export function detailsInstruction(missing) {
+  if (!missing.length) return '';
+  const words = missing.map((f) => DETAIL_WORDS[f]);
+  const list = words.length > 1 ? `${words.slice(0, -1).join(', ')} or ${words.at(-1)}` : words[0];
+  return `Also, once and briefly, ask whether they know ${list} for this task, saying it's fine if they don't. `
+    + 'Keep it to one short line at the end of your reply. Don\'t ask about these again later, and don\'t wait for the answer before helping.';
 }
 
 // The last few exchanges, oldest first. Turns whose text was removed simply drop out.
@@ -390,7 +409,13 @@ async function answerFor(store, conv, { ctx, action, type = null, choice = null,
     const since = typeof task.createdAt === 'string' ? task.createdAt.slice(0, 7) : null;
     questionsOnly = overTally(taskTally(await listTaskTurns(store, task.id, { since }), task.id), ctx.tally ?? DEFAULT_TALLY);
   }
-  const instruction = instructionFor(type ?? action, disengaged, questionsOnly, choice);
+  const missing = conv.route === 'plan' && task && !task.detailsAskedAt ? missingDetails(task) : [];
+  const instruction = [instructionFor(type ?? action, disengaged, questionsOnly, choice), detailsInstruction(missing)].filter(Boolean).join('\n');
+  // asked once: recorded unless the reply was care or the fixed fallback (where nothing was asked)
+  const asked = async (result) => {
+    if (missing.length && !isDisclosure(result.answer.wellbeingLevel) && result.checkResult !== 'fallback') await markDetailsAsked(store, task.id);
+    return result;
+  };
   const ask = (extra, level, web = false) => tutorCall(store, conv, {
     ctx, task, message, attempt, needLevel: level, web, instruction: [instruction, extra].filter(Boolean).join('\n'),
   });
@@ -402,7 +427,7 @@ async function answerFor(store, conv, { ctx, action, type = null, choice = null,
   const first = { ...raw, sources: isDisclosure(raw.wellbeingLevel) ? [] : filtered.kept };
   const checkType = type ?? (choice?.includes('explanation') ? 'explanation' : null);
   if (!needsCheck({ route: conv.route, taskId: conv.taskId, type: checkType }) || isDisclosure(first.wellbeingLevel)) {
-    return { answer: first, checkResult: null, checks: [] };
+    return asked({ answer: first, checkResult: null, checks: [] });
   }
   const checked = await liveCheck({
     answer: first,
@@ -421,7 +446,7 @@ async function answerFor(store, conv, { ctx, action, type = null, choice = null,
     log,
   });
   const sources = checked.checkResult === 'passed' ? first.sources : [];
-  return { answer: { ...first, ...checked.answer, sources }, checkResult: checked.checkResult, checks: checked.checks };
+  return asked({ answer: { ...first, ...checked.answer, sources }, checkResult: checked.checkResult, checks: checked.checks });
 }
 
 // One AI turn per checker call (role, model and time only), as for every other AI call (blueprint §7.12).
