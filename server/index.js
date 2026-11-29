@@ -178,7 +178,7 @@ export function createHandler({
         const result = await handleApi({
           match, pass: auth.pass, store: getStore(), body, query: url.searchParams, getCurriculum,
           getAi, aiCeiling, wellbeing, log,
-          settings: { disengageAfter: config.disengageAfter, tally: { replies: config.tallyReplies, chars: config.tallyChars } },
+          settings: { disengageAfter: config.disengageAfter },
         });
         return sendJson(res, result.status, result.body);
       }
@@ -250,7 +250,7 @@ async function main() {
     wellbeing: createWellbeing(),
   });
   console.log(`[limits] ${config.rateLimitPerMin} requests a minute per pass; ${aiCeiling.status().limit} AI requests a day; `
-    + `questions only after ${config.tallyReplies} task-specific replies or ${config.tallyChars} characters per task`);
+    + 'no per-task help limit (WP-139: the build-up check instead)');
   console.log(`${new Date().toISOString()} starting: pid ${process.pid}; started by: ${processChain(process.ppid)}; code ${codeVersion()}`);
   if (!auth.settings) console.log(`[auth] off: ${auth.errors.join('; ')}`);
   // a closing terminal sends SIGHUP; the server must survive it (blueprint §3.2)

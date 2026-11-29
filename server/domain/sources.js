@@ -230,7 +230,7 @@ function requireAi(getAi) {
  *  - 'too-close': on a task, the summary failed the live check twice; nothing saved
  *  - 'unclear' (A-010): pasted text or an attached copy the model couldn't read as a source; nothing saved
  * One AI turn per model call (no text: the summary lives in the notebook entry). Not rated for
- * wellbeing and not counted in the per-task tally: it teaches the source, it isn't a tutor reply.
+ * wellbeing and not read by the build-up check: it teaches the source, it isn't a tutor reply.
  * body: {} to fetch the page, or { text } with text he pasted from the source (A-010). Pasted text
  * goes to the model once and is never stored or logged; only the summary is kept.
  * WP-114f: with body {}, a source with attached copies is summarised from their text (409 while a copy
