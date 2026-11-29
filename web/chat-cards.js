@@ -5,7 +5,8 @@
 // its upload and the source are what the server keeps. Built with textContent only.
 import { CAPTURE_MESSAGES, failureMessage, newClientId, prepareCapture, sendCapture, uploadIdFor } from "./shared/capture.js";
 import {
-  ANCHOR_LABELS, CHECK_MESSAGES, checkPlan, chipText, confirmationBody, formatDeadline, initialChips, initialUndone, pasteBody,
+  ANCHOR_LABELS, CHECK_MESSAGES, KIND_LABELS, OFFERED_KINDS, WORK_TYPES, WORK_TYPE_LABELS, checkPlan, chipText, confirmationBody,
+  formatDeadline, initialChips, initialUndone, pasteBody,
 } from "./shared/task-check.js";
 import { apiErrorMessage } from "./shared/api.js";
 import { make } from "./side-menu.js";
@@ -27,6 +28,15 @@ export const CARD_TEXT = Object.freeze({
   dueHint: "Leave it blank if you don't know yet.",
   question: "The question",
   details: "Key details",
+  // WP-135 (A-015 §1): all optional
+  more: "More about the task (all optional)",
+  kind: "What is it for?",
+  workType: "What kind of work is it?",
+  marks: "Marks available",
+  wordCount: "Word count",
+  markScheme: "Mark scheme or level descriptors",
+  markSchemeHint: "Paste it if you have it. It helps the tutor see what the marker looks for.",
+  notSure: "Not sure",
   add: "Add to my tasks",
   adding: "Adding…",
   added: (title) => `Added to your tasks: “${title}”.`,
@@ -96,7 +106,13 @@ export function createChatCards({
         } else {
           const plan = checkPlan(view, initialUndone(view));
           card.view = view;
-          card.values = { title: plan.values.title ?? "", deadline: plan.values.deadline ?? "", question: plan.values.question ?? "" };
+          const v = plan.values;
+          card.values = {
+            title: v.title ?? "", deadline: v.deadline ?? "", question: v.question ?? "",
+            kind: v.kind ?? "", workType: v.workType ?? "", marks: v.marks ?? "", wordCount: v.wordCount ?? "", markScheme: v.markScheme ?? "",
+          };
+          // open when the brief gave any of them, so he sees what was read
+          card.moreOpen = ["kind", "workType", "marks", "wordCount", "markScheme"].some((k) => v[k] !== null && v[k] !== undefined && v[k] !== "");
           card.state = "check";
           change();
           return;
@@ -156,7 +172,12 @@ export function createChatCards({
   async function addTask(card) {
     if (card.state !== "check") return;
     const plan = checkPlan(card.view, initialUndone(card.view));
-    const values = { ...plan.values, title: card.values.title, deadline: card.values.deadline || null, question: card.values.question };
+    const c = card.values;
+    const values = {
+      ...plan.values, title: c.title, deadline: c.deadline || null, question: c.question,
+      kind: c.kind || null, workType: c.workType || null, marks: c.marks, wordCount: c.wordCount,
+      markScheme: c.markScheme, markSchemeEdited: c.markScheme !== (plan.values.markScheme ?? ""),
+    };
     const built = confirmationBody({
       values, chips: initialChips(card.view.proposal), undone: initialUndone(card.view), questionEdited: card.values.question !== (plan.values.question ?? ""),
     });
@@ -186,11 +207,12 @@ export function createChatCards({
   }
 
   // ---------- drawing ----------
-  function field(card, name, label, { type = "text", hint = null, area = false } = {}) {
+  function field(card, name, label, { type = "text", hint = null, area = false, inputmode = null } = {}) {
     const id = `${card.key}-${name}`;
     const parts = [make(doc, "label", { text: label, attrs: { for: id } })];
     if (hint) parts.push(make(doc, "p", { className: "hint", text: hint, attrs: { id: `${id}-hint` } }));
-    const input = make(doc, area ? "textarea" : "input", { attrs: { id, ...(area ? { rows: "3" } : { type }), ...(hint ? { "aria-describedby": `${id}-hint` } : {}) } });
+    const attrs = { id, ...(area ? { rows: "3" } : { type }), ...(hint ? { "aria-describedby": `${id}-hint` } : {}), ...(inputmode ? { inputmode, min: "0" } : {}) };
+    const input = make(doc, area ? "textarea" : "input", { attrs });
     input.value = card.values[name] ?? "";
     input.addEventListener("input", () => { card.values[name] = input.value; });
     parts.push(input);
@@ -200,6 +222,36 @@ export function createChatCards({
       parts.push(uk);
     }
     return parts;
+  }
+
+  function choice(card, name, label, options, labels) {
+    const id = `${card.key}-${name}`;
+    const select = make(doc, "select", { attrs: { id } });
+    for (const value of ["", ...options]) {
+      const o = make(doc, "option", { text: value ? labels[value] ?? value : CARD_TEXT.notSure, attrs: { value } });
+      if ((card.values[name] ?? "") === value) o.setAttribute("selected", "");
+      select.append(o);
+    }
+    select.value = card.values[name] ?? "";
+    select.addEventListener("change", () => { card.values[name] = select.value; });
+    return [make(doc, "label", { text: label, attrs: { for: id } }), select];
+  }
+
+  // WP-135: what it's for, the kind of work, marks, word count and mark scheme, all optional
+  function moreDetails(card) {
+    const box = make(doc, "details", { className: "more card-more" });
+    if (card.moreOpen) box.setAttribute("open", "");
+    box.open = card.moreOpen === true;
+    box.addEventListener("toggle", () => { card.moreOpen = box.open === true; });
+    box.append(make(doc, "summary", { text: CARD_TEXT.more }));
+    // an older task's kind stays choosable; new ones are offered the current list
+    const kinds = card.values.kind && !OFFERED_KINDS.includes(card.values.kind) ? [...OFFERED_KINDS, card.values.kind] : OFFERED_KINDS;
+    box.append(...choice(card, "kind", CARD_TEXT.kind, kinds, KIND_LABELS));
+    box.append(...choice(card, "workType", CARD_TEXT.workType, WORK_TYPES, WORK_TYPE_LABELS));
+    box.append(...field(card, "marks", CARD_TEXT.marks, { type: "number", inputmode: "numeric" }));
+    box.append(...field(card, "wordCount", CARD_TEXT.wordCount, { type: "number", inputmode: "numeric" }));
+    box.append(...field(card, "markScheme", CARD_TEXT.markScheme, { area: true, hint: CARD_TEXT.markSchemeHint }));
+    return box;
   }
 
   function render(card) {
@@ -228,6 +280,7 @@ export function createChatCards({
         for (const c of chips) ul.append(make(doc, "li", { text: `${ANCHOR_LABELS[c.type] ?? c.type}: ${chipText(c, card.values.question)}` }));
         form.append(ul);
       }
+      form.append(moreDetails(card));
       const add = make(doc, "button", { className: "primary", text: card.state === "adding" ? CARD_TEXT.adding : CARD_TEXT.add, attrs: { type: "submit" } });
       add.disabled = card.state === "adding";
       const row = make(doc, "div", { className: "dialog-actions" });

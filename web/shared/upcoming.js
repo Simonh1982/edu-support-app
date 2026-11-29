@@ -13,7 +13,7 @@ export const UK_TIME_ZONE = "Europe/London";
 // Copies of server/domain/tasks.js; test/upcoming.test.js checks they match.
 export const STAGES = Object.freeze(["not-started", "researching", "planning", "drafting", "reviewing", "submitted", "done"]);
 export const FINISHED_STAGES = Object.freeze(["submitted", "done"]);
-export const TASK_KINDS = Object.freeze(["assignment", "homework", "assessment"]);
+export const TASK_KINDS = Object.freeze(["homework", "classwork", "practice", "assessment", "coursework", "revision", "assignment", "other"]);
 
 export const STAGE_LABELS = Object.freeze({
   "not-started": "Not started",

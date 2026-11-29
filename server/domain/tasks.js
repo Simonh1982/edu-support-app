@@ -9,18 +9,38 @@ import {
   recordId, topicIds, qualificationId,
 } from './fields.js';
 
-export const TASK_KINDS = Object.freeze(['assignment', 'homework', 'assessment']);
-export const WORK_TYPES = Object.freeze(['essay', 'worksheet', 'project', 'production', 'other']);
+// WP-135 (A-015 §1): what the work is for, and the kind of work. All optional. 'assignment' stays
+// valid for older tasks but isn't offered for new ones.
+export const TASK_KINDS = Object.freeze(['homework', 'classwork', 'practice', 'assessment', 'coursework', 'revision', 'assignment', 'other']);
+export const WORK_TYPES = Object.freeze([
+  'essay', 'short-answers', 'worksheet', 'report', 'case-study', 'investigation', 'reading', 'notes', 'presentation', 'poster',
+  'performance', 'script', 'composition', 'production', 'portfolio', 'project', 'other',
+]);
+export const OFFERED_KINDS = Object.freeze(TASK_KINDS.filter((k) => k !== 'assignment'));
+// Plain words for each, used in the tutor's prompt; the page's copies in web/shared/task-check.js match.
+export const KIND_LABELS = Object.freeze({
+  homework: 'Homework', classwork: 'Classwork', practice: 'Practice or exam-style question', assessment: 'Mock, test or assessment',
+  coursework: 'Coursework (assessed)', revision: 'Revision', assignment: 'Assignment', other: 'Something else',
+});
+export const WORK_TYPE_LABELS = Object.freeze({
+  essay: 'Essay or extended writing', 'short-answers': 'Short answers or exam-style questions', worksheet: 'Worksheet',
+  report: 'Report or write-up', 'case-study': 'Case study', investigation: 'Data, fieldwork or investigation',
+  reading: 'Reading or research task', notes: 'Notes or revision materials', presentation: 'Presentation',
+  poster: 'Poster or infographic', performance: 'Performance (scripted or devised)', script: 'Script or devising work',
+  composition: 'Composition', production: 'Production, recording or mix', portfolio: 'Portfolio, log or reflective journal',
+  project: 'Practical or design project', other: 'Something else',
+});
 export const STAGES = Object.freeze(['not-started', 'researching', 'planning', 'drafting', 'reviewing', 'submitted', 'done']);
 export const FINISHED_STAGES = Object.freeze(['submitted', 'done']);
 export const ANCHOR_TYPES = Object.freeze(['question', 'location', 'text', 'track', 'thesis']);
 export const ANCHOR_AUTHORS = Object.freeze(['learner', 'source']);
 export const TASK_LIMITS = Object.freeze({
   title: 120, subject: 40, questionText: 4000, anchorText: 1000, anchors: 20, topics: 20, marks: 1000, wordCount: 100000,
+  markScheme: 4000,
 });
 export const TASK_FIELDS = Object.freeze([
   'title', 'subject', 'qualificationId', 'topicIds', 'kind', 'workType', 'questionText', 'deadline', 'stage',
-  'marks', 'wordCount', 'confirmed',
+  'marks', 'wordCount', 'markScheme', 'confirmed',
 ]);
 
 export const taskPath = (id) => `tasks/${id}/task.json`;
@@ -45,6 +65,10 @@ function taskFields(body, { curriculum, partial }) {
   if (has('stage')) out.stage = oneOf(body.stage, 'stage', STAGES, { required: partial }) ?? 'not-started';
   if (has('marks')) out.marks = wholeNumber(body.marks, 'marks', { max: L.marks });
   if (has('wordCount')) out.wordCount = wholeNumber(body.wordCount, 'wordCount', { max: L.wordCount });
+  // WP-135: the mark scheme or level descriptors, if he has them: from the brief ('source') or typed by him
+  if (has('markScheme')) {
+    out.markScheme = textField(body.markScheme, 'markScheme', { max: L.markScheme, authors: ANCHOR_AUTHORS, defaultAuthor: 'learner' });
+  }
   if (has('confirmed')) out.confirmed = flag(body.confirmed, 'confirmed', false);
   return out;
 }
@@ -148,6 +172,33 @@ export async function updateTask(store, id, body, { curriculum = null, createdBy
     await store.put(taskPath(id), task);
     await store.logEvent('task.updated', { createdBy, links: { taskId: id }, payload: { fields: changed } });
     if (stage) await store.logEvent('task.stage', { createdBy, links: { taskId: id }, payload: stage });
+    return task;
+  });
+}
+
+// WP-135 (A-015 §1): the details the tutor asks about once, if missing, when planning starts.
+export const DETAIL_FIELDS = Object.freeze(['workType', 'kind', 'wordCount', 'marks', 'markScheme']);
+export const DETAIL_WORDS = Object.freeze({
+  workType: 'the kind of work', kind: "what it's for", wordCount: 'the word count', marks: 'the marks available',
+  markScheme: 'a mark scheme or level descriptors',
+});
+
+/** The detail fields this task doesn't have yet. */
+export function missingDetails(task) {
+  if (!task) return [];
+  return DETAIL_FIELDS.filter((f) => {
+    const v = task[f];
+    return v === null || v === undefined || (typeof v === 'object' && !String(v.value ?? '').trim());
+  });
+}
+
+/** Records that the tutor has asked about the missing details, so it never asks again for this task. */
+export async function markDetailsAsked(store, id, { now = new Date() } = {}) {
+  return withTaskLock(id, async () => {
+    const current = await readTask(store, id);
+    if (!current || current.detailsAskedAt) return current;
+    const task = updateRecord(current, { detailsAskedAt: ukIso(now) }, { now });
+    await store.put(taskPath(id), task);
     return task;
   });
 }

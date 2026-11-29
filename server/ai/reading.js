@@ -5,7 +5,7 @@
 import { parseJsonReply } from './json.js';
 import { tagSafe } from './prompt.js';
 import { listTopics } from '../curriculum.js';
-import { TASK_KINDS, WORK_TYPES, TASK_LIMITS } from '../domain/tasks.js';
+import { TASK_KINDS, OFFERED_KINDS, WORK_TYPES, TASK_LIMITS } from '../domain/tasks.js';
 
 // Below this the light model's reading is checked again by the conversation model (build spec §43).
 export const READ_RETRY_BELOW = 0.7;
@@ -25,7 +25,7 @@ export const READ_LIMITS = Object.freeze({
 // The learner's thesis is never read from a brief: it is added from his plan (build spec §23.6).
 export const READ_ANCHOR_TYPES = Object.freeze(['question', 'location', 'text', 'track']);
 export const PROPOSAL_FIELDS = Object.freeze([
-  'title', 'subject', 'qualificationId', 'kind', 'workType', 'question', 'deadline', 'marks', 'wordCount', 'topics',
+  'title', 'subject', 'qualificationId', 'kind', 'workType', 'question', 'deadline', 'marks', 'wordCount', 'markScheme', 'topics',
 ]);
 
 export const READ_SYSTEM = 'You read photos of schoolwork for a study app. You copy text exactly as it appears. '
@@ -47,9 +47,11 @@ const correctionsRule = (where) => '"corrections": obvious misspellings only, on
   + `[{"original": "strech", "corrected": "stretch", "position": the character index of the word in ${where}}]. `
   + 'Never correct names, places, case studies, set texts, characters, subject terms or anything you are unsure of: list those in "uncertain" instead.';
 const TASK_RULE = '"task": {"title": a short title of at most 8 words, "subject": the subject, "qualificationId": one of the IDs below or null, '
-  + '"kind": "assignment", "homework", "assessment" or null, "workType": "essay", "worksheet", "project", "production", "other" or null, '
+  + `"kind": what the work is for, one of ${OFFERED_KINDS.map((k) => `"${k}"`).join(', ')} or null, `
+  + `"workType": the kind of work, one of ${WORK_TYPES.map((k) => `"${k}"`).join(', ')} or null, `
   + '"question": the exact question or task as written, "deadline": "YYYY-MM-DD" or null, "marks": a whole number or null, '
-  + '"wordCount": a whole number or null}. Use null for anything the brief doesn\'t show. Never guess.';
+  + '"wordCount": a whole number or null, "markScheme": any mark scheme, level descriptors or success criteria shown, copied exactly, or null}. '
+  + 'Use null for anything the brief doesn\'t show. Never guess.';
 // WP-106 live check: named places were left out, so every kind of anchor is spelt out.
 const ANCHORS_RULE = '"anchors": what the work is tied to, as a list of {"type": …, "text": …}. '
   + 'Include one "question" anchor with the exact question or task. '
@@ -384,6 +386,7 @@ export function buildProposal(reading, { qualifications = [] } = {}) {
     deadline,
     marks: count(t.marks, TASK_LIMITS.marks),
     wordCount: count(t.wordCount, TASK_LIMITS.wordCount),
+    markScheme: typeof t.markScheme === 'string' && t.markScheme.trim() ? t.markScheme.trim().slice(0, TASK_LIMITS.markScheme) : null,
     anchors: proposalAnchors(reading?.anchors, corrected),
     topicIds: [],
     uncertainFields: [...unsure],

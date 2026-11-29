@@ -25,6 +25,7 @@ const LABEL_PATTERN = /^[\p{L}][\p{L} '’-]{0,39}$/u;
 
 export const LIMITS = Object.freeze({
   questionChars: 1500,
+  markSchemeChars: 2000, // WP-135
   anchors: 12,
   anchorChars: 300,
   curriculumChars: 6000,
@@ -206,6 +207,15 @@ function taskBlock(task) {
   if (question) lines.push(`Question: ${question}`);
   const anchors = (Array.isArray(task.anchors) ? task.anchors : []).map(anchorLine).filter(Boolean).slice(0, LIMITS.anchors);
   if (anchors.length) lines.push(`Anchors:\n${anchors.map((a) => `- ${a}`).join('\n')}`);
+  // WP-135 (A-015 §1): the task's details, when known (all optional)
+  const d = isObject(task.details) ? task.details : {};
+  const known = [
+    ['Kind of work', clip(d.workType, 80)], ["What it's for", clip(d.kind, 80)],
+    ['Word count', Number.isInteger(d.wordCount) ? String(d.wordCount) : ''], ['Marks', Number.isInteger(d.marks) ? String(d.marks) : ''],
+  ].filter(([, v]) => v);
+  for (const [label, value] of known) lines.push(`${label}: ${value}`);
+  const scheme = clip(d.markScheme, LIMITS.markSchemeChars);
+  if (scheme) lines.push(`Mark scheme or level descriptors:\n${scheme}`);
   return lines.length ? `<task>\n${tagSafe(lines.join('\n'))}\n</task>` : '';
 }
 
