@@ -37,7 +37,7 @@ Before planning a package that builds or changes a main feature (anything the le
 8. **Reply to Simon** with:
    - what changed, in a few lines;
    - **manual steps** (see below), including what's needed for the change to take effect;
-   - a **live check**: numbered steps on a realistic task (a real place or text, never an invented one), saying what success looks like;
+   - a **live check**: numbered steps on a realistic task (a real place or text, never an invented one), saying what success looks like. **Write the example yourself**, ready to copy: the full task text to paste and each message to send, each in its own code block, so Simon never has to think one up (his standing request, 29 Nov 2026);
    - risks or anything unconfirmed;
    - the next package;
    - a confidence percentage.
