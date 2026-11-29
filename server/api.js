@@ -15,6 +15,7 @@ import { listNotebook, createNote, updateNote, createQuote, pinEntry, earlierRes
 import { readPlan, planView, updatePlan, findGaps, fitLayout } from './domain/plan.js';
 import { buildMenu } from './domain/menu.js';
 import { addDraft, listDrafts, listFeedback, draftView, feedbackView, reviewDraft } from './domain/drafts.js';
+import { checkSpelling } from './domain/spelling.js';
 
 const ID = '([A-Za-z0-9][A-Za-z0-9_-]{0,99})';
 const LEARNER = Object.freeze(['learner']);
@@ -69,6 +70,8 @@ export const API_ROUTES = Object.freeze([
   route('GET', `/api/tasks/${ID}/drafts`, 'listDrafts'),
   route('POST', `/api/tasks/${ID}/drafts`, 'addDraft'),
   route('POST', `/api/tasks/${ID}/drafts/${ID}/review`, 'reviewDraft'),
+  // WP-118 (§9.3): Check my spelling ({ text, taskId? } or { taskId, draftId }); results never stored
+  route('POST', '/api/spelling', 'checkSpelling'),
 ]);
 
 export const API_MESSAGES = Object.freeze({
@@ -176,6 +179,9 @@ const HANDLERS = {
   },
   async reviewDraft({ store, params: [id, draftId], ctx }) {
     return { status: 200, body: await reviewDraft(store, id, draftId, ctx) };
+  },
+  async checkSpelling({ store, body, ctx }) {
+    return { status: 200, body: await checkSpelling(store, object(body), ctx) };
   },
   async findGaps({ store, params: [id], ctx }) {
     return { status: 200, body: await findGaps(store, id, ctx) };

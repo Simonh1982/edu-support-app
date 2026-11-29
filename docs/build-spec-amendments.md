@@ -295,6 +295,19 @@ Build spec generated from master specification **v3.7** (31 October 2026). Curre
 
 **7. Unchanged.** The line in the core skill, wellbeing and safeguarding, privacy (A-017), and the build-up check (A-015 §6) on review chats.
 
+### A-020: Check my spelling
+**Decided:** 29 November 2026 (owner, after the rules for Check my spelling were set out). **Status:** approved by the owner, 29 November 2026 (choices A1, B1, C1, D1). **Changes:** build spec §9.3 (the spelling panel and Check my spelling); blueprint §7.9. **Workplan:** WP-118.
+
+**1. Where (owner's choice A1).** **Check my spelling** is on the draft card (on pasted text before feedback), in the note form (on the task page and in the notebook), and under the plan (all written sections together). It is not offered on chat messages: those are thinking aloud and are never judged for spelling. The "attempt boxes" of §9.3 no longer exist since A-013.
+
+**2. Beside the review (owner's choice B1).** Every review also runs the spelling check on the same draft, at the same time. Its **Spelling and punctuation (n)** panel follows the feedback and starts closed, so he opens it when he is ready. In the task panel, a reviewed draft has Check my spelling under its feedback, run on request.
+
+**3. What it checks (owner's choice C1).** Spelling, punctuation and grammar, by the light spelling model, in UK English. Code keeps only suggestions that change at most three words with a small edit, that use UK spelling and that quote words actually in his text; it groups repeats and shows the surrounding words with a Copy button. No cap.
+
+**4. Names and subject words (owner's choice D1).** The check is given the task's named details (places, case studies, texts, tracks), its title and its topics' titles to leave alone; code also drops suggestions on those words. Nothing is stored: there is no personal word list.
+
+**5. Unchanged.** Results are shown, then discarded; only an AI turn with no text is saved, and no event. His writing is never rated for wellbeing and is always transcribed exactly as written (A-001).
+
 ---
 
 ## Folded into the build spec

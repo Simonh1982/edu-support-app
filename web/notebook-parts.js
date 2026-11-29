@@ -69,6 +69,7 @@ export function entryItem(doc, entry, { key, taskTitle = null, state = {}, canOp
  */
 export function noteForm(doc, {
   key, form = {}, tasks = null, quotes = [], busy = false, status = "", onChange = () => {}, onInsert = () => {}, onSave = () => {}, onCancel = null,
+  spell = null,
 } = {}) {
   const id = `note-${key}`;
   const box = make(doc, "form", { className: "note-form", attrs: { novalidate: "" } });
@@ -83,6 +84,10 @@ export function noteForm(doc, {
   area.value = form.text ?? "";
   area.addEventListener("input", () => onChange({ text: area.value }));
   box.append(area);
+  // WP-118: Check my spelling on the note (results shown, never stored)
+  if (spell) {
+    box.append(spell.render(doc, id, { body: () => ({ text: area.value, ...(form.taskId ? { taskId: form.taskId } : {}) }) }));
+  }
   if (tasks) {
     box.append(make(doc, "label", { text: NOTEBOOK_TEXT.noteTask, attrs: { for: `${id}-task` } }));
     const select = make(doc, "select", { attrs: { id: `${id}-task` } });

@@ -5,6 +5,7 @@
 // kept on the device.
 import { DRAFT_TEXT, draftLine, feedbackParts } from "./shared/drafts.js";
 import { make } from "./notebook-parts.js";
+import { createSpellCheck } from "./spelling.js";
 
 function setText(element, text) {
   if (element.textContent !== text) element.textContent = text;
@@ -62,6 +63,8 @@ export function createTaskDrafts({ api, doc = document, failed = () => "", onAdd
   let reviewing = null; // the draft id being reviewed
   let note = "";
   const open = new Set(); // draft ids whose feedback is shown
+  const spells = new Map(); // WP-118: draft id → its spelling check (memory only)
+  const spellOf = (id) => { if (!spells.has(id)) spells.set(id, createSpellCheck({ api, onChange: () => draw() })); return spells.get(id); };
 
   function draw() {
     const list = drafts ?? [];
@@ -84,6 +87,7 @@ export function createTaskDrafts({ api, doc = document, failed = () => "", onAdd
         box.open = open.has(d.id);
         box.addEventListener("toggle", () => { if (box.open) open.add(d.id); else open.delete(d.id); });
         box.append(make(doc, "summary", { text: DRAFT_TEXT.showFeedback }), feedbackCard(doc, f, { headingLevel: "h4" }));
+        box.append(spellOf(d.id).render(doc, `draft-${d.id}`, { body: { taskId, draftId: d.id } }));
         li.append(box);
       } else {
         const b = make(doc, "button", { className: "secondary", text: DRAFT_TEXT.getFeedback, attrs: { type: "button" } });
@@ -129,7 +133,7 @@ export function createTaskDrafts({ api, doc = document, failed = () => "", onAdd
 
   return {
     show(id) {
-      if (id !== taskId) { taskId = id; drafts = null; feedback = []; note = ""; open.clear(); }
+      if (id !== taskId) { taskId = id; drafts = null; feedback = []; note = ""; open.clear(); spells.clear(); }
       els.box.hidden = false;
       refresh();
     },
@@ -139,6 +143,6 @@ export function createTaskDrafts({ api, doc = document, failed = () => "", onAdd
       if (ready && !was) refresh(); else draw();
     },
     refresh,
-    clear() { generation += 1; taskId = null; drafts = null; feedback = []; note = ""; reviewing = null; open.clear(); els.box.hidden = true; },
+    clear() { generation += 1; taskId = null; drafts = null; feedback = []; note = ""; reviewing = null; open.clear(); spells.clear(); els.box.hidden = true; },
   };
 }

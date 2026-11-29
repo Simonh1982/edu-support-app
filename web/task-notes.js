@@ -4,6 +4,7 @@
 // like to use those notes?", which pins the ones he picks. Needs the tutor; nothing is kept on the device.
 import { NOTEBOOK_TEXT, checkNote, insertQuote, notebookQuery, quotesStillIn, shortDay } from "./shared/notebook.js";
 import { entryItem, make, noteForm } from "./notebook-parts.js";
+import { createSpellCheck } from "./spelling.js";
 
 function setText(element, text) {
   if (element.textContent !== text) element.textContent = text;
@@ -31,6 +32,8 @@ export function createTaskNotes({ api, doc = document, failed = () => "" }) {
   let entries = null;
   let earlier = null; // { entries, count, since } or null
   let earlierHidden = false;
+  // WP-118: Check my spelling in the note form (memory only)
+  const spell = createSpellCheck({ api, onChange: () => render() });
   const opened = new Map();
   const notes = new Map(); // entry id → a short note under it
   let editor = { form: { title: "", text: "" }, busy: false, status: "", inserted: [] };
@@ -84,6 +87,7 @@ export function createTaskNotes({ api, doc = document, failed = () => "" }) {
       onChange: (changes) => { editor.form = { ...editor.form, ...changes }; },
       onInsert: (q) => insert(q),
       onSave: (values) => save(values),
+      spell,
     }) : make(doc, "p", { className: "hint", text: NOTEBOOK_TEXT.viewOnly }));
   }
 
@@ -183,6 +187,7 @@ export function createTaskNotes({ api, doc = document, failed = () => "" }) {
 
   // ---------- public ----------
   function show(id) {
+    if (id !== taskId) spell.reset();
     taskId = typeof id === "string" ? id : null;
     entries = null;
     earlier = null;

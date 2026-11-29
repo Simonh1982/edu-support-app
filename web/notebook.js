@@ -7,6 +7,7 @@ import {
   KIND_FILTERS, NOTEBOOK_TEXT, checkNote, entriesFromSnapshot, filterTitles, insertQuote, notebookQuery, quotesStillIn,
 } from "./shared/notebook.js";
 import { entryItem, make, noteForm } from "./notebook-parts.js";
+import { createSpellCheck } from "./spelling.js";
 
 // the tutor answers (with or without AI): the same states as the conversation
 const READY_STATES = new Set(["ready", "readyNoAi"]);
@@ -39,6 +40,8 @@ export function createNotebook({ api, workerUrl, getTasks = () => [], onSignedOu
   let entries = null;
   let viewOnly = false;
   const opened = new Map(); // entry id → { open, full, loading, note }
+  // WP-118: Check my spelling in the note form (memory only)
+  const spell = createSpellCheck({ api, onChange: () => render() });
   // the note being written: { form: { title, text, taskId }, editingId, busy, status, quotes, inserted: [{ id, text }] }
   let editor = null;
 
@@ -74,7 +77,8 @@ export function createNotebook({ api, workerUrl, getTasks = () => [], onSignedOu
         onChange: (changes) => { editor.form = { ...editor.form, ...changes }; if ("taskId" in changes) loadQuotes(); },
         onInsert: (q) => insert(q),
         onSave: (values) => saveNote(values),
-        onCancel: () => { editor = null; render(); els.write.focus(); },
+        onCancel: () => { editor = null; spell.reset(); render(); els.write.focus(); },
+        spell,
       }));
     } else {
       els.editor.replaceChildren();

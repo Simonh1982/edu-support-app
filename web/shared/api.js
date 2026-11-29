@@ -128,6 +128,8 @@ export function createApi({
     attachToSource: (id, attachments) => call(`api/sources/${encodeURIComponent(id)}/attachments`, { method: "POST", body: { attachments } }),
     // WP-117b (A-019): his drafts on a task ({ text } or { files: [clientId] }) and the tutor's review,
     // which can take a few minutes (two Opus drafts and their checks)
+    // WP-118: Check my spelling ({ text, taskId? } or { taskId, draftId }); a long draft is checked in parts
+    checkSpelling: (body) => talk("api/spelling", body),
     listDrafts: (taskId) => call(`api/tasks/${encodeURIComponent(taskId)}/drafts`),
     addDraft: (taskId, body) => call(`api/tasks/${encodeURIComponent(taskId)}/drafts`, { method: "POST", body }),
     reviewDraft: (taskId, draftId) =>
