@@ -65,7 +65,7 @@ test('planning: no go first, the Plan skill, his saved plan and his earlier word
     assert.match(prompt, /<learner_plan>Your overall argument, in a sentence or two\nInvented point about cost\n\nPoint 1: [^\n]*\nInvented evidence list[\s\S]*Not written yet: What is the task asking you to do\?[\s\S]*<\/learner_plan>/);
     assert.match(prompt, /<earlier_learner_words>- Invented: groynes trap sand so the beach stays wider<\/earlier_learner_words>/);
     assert.match(prompt, /Kind of work: Essay or extended writing/);
-    assert.equal(s.store.events.filter((e) => e.type === 'attempt.recorded').length, 1, 'only the research go was an attempt');
+    assert.equal(s.store.events.filter((e) => e.type === 'attempt.recorded').length, 0, 'neither research nor planning waits for a go (WP-140)');
   } finally { await s.done(); }
 });
 

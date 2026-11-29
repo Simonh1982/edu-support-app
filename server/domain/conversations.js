@@ -580,8 +580,9 @@ export async function sendMessage(store, id, body, ctx = {}) {
     const log = ctx.log ?? console;
 
     // WP-130 (A-013 §7): the invisible ladder. What he wrote decides the step; the server keeps the rules.
-    // WP-136 (A-015 §2): planning doesn't wait for a go, so the ladder doesn't apply on this route
-    const step = ladderStep(conv, helpKind(text.value), { taskLinked: Boolean(conv.taskId) && conv.route !== 'plan' });
+    // WP-136 (A-015 §2), WP-140 (A-018 §2): planning and research don't wait for a go, so the ladder
+    // doesn't apply on those routes
+    const step = ladderStep(conv, helpKind(text.value), { taskLinked: Boolean(conv.taskId) && !['plan', 'research'].includes(conv.route) });
     // stuck before any attempt counts as "I don't know where to start": a breakdown only (§21.1);
     // stuck again after help counts as his next try (WP-130b), so the next help opens at once
     const escapeState = step === 'escape' ? advance(conv, { action: 'attempt', escape: true })

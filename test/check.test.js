@@ -196,11 +196,12 @@ test('liveCheck: a failed second draft or no time left goes straight to the fall
   assert.equal(regenerated, false);
 });
 
-test('fallback replies are questions only, for every route', () => {
+test('WP-140: fallback replies are short, helpful and fixed: a next step, at most one question, for every route', () => {
   for (const route of ['research', 'plan', 'review', 'learn']) {
     const text = FALLBACK_REPLIES[route];
-    assert.ok(text.length > 40, route);
-    assert.ok((text.match(/\?/g) ?? []).length >= 2, route);
+    assert.ok(text.length > 80 && text.length < 400, route);
+    assert.ok((text.match(/\?/g) ?? []).length <= 1, route);
+    assert.match(text, /held it back\. Here's a next step instead:/, route);
   }
 });
 
@@ -240,14 +241,14 @@ test('a leak is written again with stricter instructions; the leaked draft is ne
   await rm(store.dir, { recursive: true, force: true });
 });
 
-test('two leaks: the questions-only reply is shown and stored as the fallback', async () => {
+test('two leaks: the fixed fallback reply is shown and stored', async () => {
   const { call, task, start, store, m } = await setup({ m: models({ replies: [LEAKY], verdicts: [true], taskSpecific: true, replyType: 'hint' }) });
   const c = await start({ route: 'research', taskId: task.id });
   await call('POST', `/api/conversations/${c.id}/messages`, { text: 'invented go' });
-  // WP-134b: help comes through messages (the ladder, WP-130)
+  // WP-140: research no longer waits for a go, so every message is simply answered
   const r = await call('POST', `/api/conversations/${c.id}/messages`, { text: "I'm stuck" });
   assert.equal(r.status, 201);
-  assert.equal(r.body.turn.action, 'support');
+  assert.equal(r.body.turn.action, 'message');
   assert.equal(r.body.turn.reply, FALLBACK_REPLIES.research);
   const turn = await store.read(aiTurnPath(r.body.turn.id));
   assert.deepEqual([turn.checkResult, turn.taskSpecific, turn.text.value], ['fallback', false, FALLBACK_REPLIES.research]);

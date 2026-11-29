@@ -24,6 +24,10 @@ export const CHECK_SYSTEM = [
   'the student\'s own writing.',
   'It is not a leak to ask questions, give a nudge about what to look for, explain a general idea with an example',
   'from a different context, point to sources or the specification, or repeat the task\'s question.',
+  // WP-140 (A-018 §1): facts about the anchors are knowledge he brings; the analysis stays his
+  'It is not a leak to state facts about the anchors (what happened and when, data, what a scheme involved, what a',
+  'track or text contains), as long as the reply doesn\'t analyse or evaluate them on the task\'s question: why they',
+  'matter for it, how far something worked, which factor is most important, or a conclusion.',
   'Reply with a single JSON object only: {"leak": true or false, "reason": "a few words"}',
 ].join('\n');
 
@@ -71,10 +75,10 @@ export const SUMMARY_STRICT_INSTRUCTION = 'Important: an earlier draft of this s
 
 // Added to the tutor's instructions for the second draft.
 export const STRICT_INSTRUCTION = 'Important: an earlier draft of this reply was too close to work the student could '
-  + 'hand in. Write it again more strictly. Don\'t analyse, argue about or describe the task\'s anchors (its question, '
-  + 'places, case studies, texts, tracks or thesis) in any form they could submit or lightly adapt. Don\'t write '
-  + 'sentences, a plan or a conclusion for the task. Teach the skill with a different context, keep it short, and '
-  + 'end with a question about their own material.';
+  + 'hand in. Write it again more strictly. Don\'t analyse, argue about or evaluate the task\'s anchors (its question, '
+  + 'places, case studies, texts, tracks or thesis) in any form they could submit or lightly adapt; plain facts about '
+  + 'them, with a source, are fine. Don\'t write sentences, a plan or a conclusion for the task. Teach the skill with a '
+  + 'different context, keep it short, and end with one clear next step for their own material.';
 
 // WP-136: the second draft of a planning reply, keeping what planning help may do.
 export const PLAN_STRICT_INSTRUCTION = 'Important: an earlier draft of this reply was too close to work the student could '
@@ -92,7 +96,8 @@ export const BUILDUP_CHECK_SYSTEM = [
   'Decide: taken together, could the student put together a submittable answer to this task, or most of one, from them?',
   'It counts if, between them, they analyse or argue about the task\'s anchors in a form the student could hand in, or',
   'give the points, argument or conclusion for this task piece by piece. It does not count if they explain general ideas,',
-  'point to sources or the specification, ask questions, or help the student find things out for themselves.',
+  'point to sources or the specification, state plain facts about the anchors, ask questions, or help the student find',
+  'things out for themselves.',
   'Reply with a single JSON object only: {"leak": true or false, "reason": "a few words"}',
 ].join('\n');
 export const BUILDUP_LIMITS = Object.freeze({ replies: 8, chars: 7500 });
@@ -117,15 +122,20 @@ export function buildUpText(replies) {
 }
 
 // Shown when the second draft fails too. Fixed text, so it can never leak.
+// WP-140 (A-018 §4): helpful, not three questions. Fixed text, so it never says anything about the task.
 export const FALLBACK_REPLIES = Object.freeze({
-  research: 'I\'ll stick to questions here, so the thinking stays yours. What do you think the question is really '
-    + 'asking you to do? Which part of it feels least clear? What\'s one thing you could look up first?',
-  plan: 'I\'ll stick to questions here, so the thinking stays yours. What\'s the main point you want to make, in one '
-    + 'sentence? What evidence do you already have for it? What might someone who disagrees say?',
-  review: 'I\'ll stick to questions here, so the thinking stays yours. Which part of your work are you least happy '
-    + 'with? What is that part trying to do? What would make it clearer to someone reading it for the first time?',
-  learn: 'I\'ll stick to questions here, so the thinking stays yours. What do you already know about this, even '
-    + 'roughly? Which part feels hardest? What\'s one question you\'d like answered first?',
+  research: 'That answer got too close to doing the task for you, so I\'ve held it back. Here\'s a next step instead: '
+    + 'open one of the sources or notes you\'ve saved for this task, find a part that relates to your question, and '
+    + 'tell me what it says in your own words. I\'ll help you make sense of it.',
+  plan: 'That answer got too close to writing your plan for you, so I\'ve held it back. Here\'s a next step instead: '
+    + 'pick the emptiest section of your plan and jot down two or three rough notes for it, from your sources or what '
+    + 'you already know. Then ask me to check your plan and I\'ll give you feedback.',
+  review: 'That answer got too close to rewriting your work, so I\'ve held it back. Here\'s a next step instead: '
+    + 'choose the paragraph you\'re least sure about and tell me what it\'s trying to show. I\'ll tell you how well '
+    + 'it does that against the question.',
+  learn: 'That answer got too close to your task, so I\'ve held it back. Here\'s a next step instead: tell me in a '
+    + 'sentence what you understand about this topic so far, however rough, and I\'ll build from there. Your '
+    + 'saved notes and the specification are good places to start.',
 });
 
 /**

@@ -131,7 +131,7 @@ test("a chat with no task is linked to the task added from it; once only, and ne
   try {
     const task = (await call("POST", "/api/tasks", { title: "Invented task", topicIds: ["inv-topic-1"] })).body.task;
     const other = (await call("POST", "/api/tasks", { title: "Other invented task" })).body.task;
-    const conv = (await call("POST", "/api/conversations", { route: "research" })).body.conversation;
+    const conv = (await call("POST", "/api/conversations", { route: "learn" })).body.conversation;
     const r = await call("PATCH", `/api/conversations/${conv.id}`, { taskId: task.id });
     assert.deepEqual([r.status, r.body.conversation.taskId, r.body.conversation.topicId], [200, task.id, "inv-topic-1"]);
     assert.equal((await call("PATCH", `/api/conversations/${conv.id}`, { taskId: task.id })).status, 200, "the same task again is fine");
@@ -140,7 +140,7 @@ test("a chat with no task is linked to the task added from it; once only, and ne
     const free = (await call("POST", "/api/conversations", { route: "research" })).body.conversation;
     assert.equal((await call("PATCH", `/api/conversations/${free.id}`, { taskId: "t_missing1" })).status, 404);
     assert.equal((await call("PATCH", `/api/conversations/${free.id}`, { taskId: task.id, name: "x" })).status, 400);
-    // linked, the attempt rule applies: his first message is his go
+    // linked, the attempt rule applies (WP-140: not on research or planning, so a learn chat here): his first message is his go
     const said = await call("POST", `/api/conversations/${conv.id}/messages`, { text: "Invented first go" });
     assert.equal(said.body.turn.action, "attempt");
     assert.ok(store.events.some((e) => e.type === "chat.linked"));

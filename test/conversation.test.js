@@ -180,7 +180,7 @@ test('start: route required, task must exist, topic taken from the task; event w
 
 test('attempt before help: the attempt opens the first pair', async () => {
   const { call, task, store, ai } = await setup();
-  const c = await start(call, { route: 'research', taskId: task.id });
+  const c = await start(call, { route: 'review', taskId: task.id });
   // WP-134b: the support buttons' route is retired; help comes through messages (WP-130)
   assert.equal(matchApiRoute('POST', `/api/conversations/${c.id}/support`), null);
   assert.equal((await call('POST', `/api/conversations/${c.id}/messages`, { text: '   ' })).status, 400);
@@ -202,7 +202,7 @@ test('attempt before help: the attempt opens the first pair', async () => {
   const attempt = await store.read(attemptPath(r.body.attemptId));
   assert.deepEqual(attempt.text, { value: LEARNER_WORDS, author: 'learner' });
   const turn = await store.read(aiTurnPath(r.body.turn.id));
-  assert.deepEqual([turn.feature, turn.role, turn.model, turn.attemptId, turn.wellbeingLevel], ['research', 'conversation', MODELS.conversation, attempt.id, 0]);
+  assert.deepEqual([turn.feature, turn.role, turn.model, turn.attemptId, turn.wellbeingLevel], ['review', 'conversation', MODELS.conversation, attempt.id, 0]);
   assert.deepEqual(turn.learnerText, { value: LEARNER_WORDS, author: 'learner' });
   assert.equal(JSON.stringify(store.events).includes('sea walls'), false, 'events hold no text');
   await rm(store.dir, { recursive: true, force: true });
@@ -252,7 +252,7 @@ test('a free message after the first pair is offered is not an attempt and chang
 
 test('escape: no AI call, Break it down only, recorded as an escape attempt', async () => {
   const { call, task, store, ai } = await setup();
-  const c = await start(call, { route: 'research', taskId: task.id });
+  const c = await start(call, { route: 'review', taskId: task.id });
   assert.equal((await call('POST', `/api/conversations/${c.id}/messages`, { escape: true, text: 'x' })).status, 400);
   const r = await call('POST', `/api/conversations/${c.id}/messages`, { escape: true });
   assert.equal(r.status, 201);
