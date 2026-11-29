@@ -47,6 +47,18 @@ test('the code filter: small fixes only, UK spelling, names left alone, repeats 
   assert.equal(out[0].context, 'At Mapleton two rock groines were built in 1991. The groines…');
   assert.equal(suggestionLine(out[0]), '‘groynes’ instead of ‘groines’ (2 times)');
   assert.ok(!out.some((s) => s.original === 'Mapleton'), 'a name from the task is left alone (D1)');
+  // live check (29 Nov): his main point is kept on the task as a thesis anchor; it is his writing, never a name to keep
+  const sentence = 'The groines at Mappleton trapped sand, but its clear the cliffs at Cowden eroded faster then before.';
+  const task = { title: 'Coastal management along the Holderness coast', anchors: [
+    { type: 'question', text: { value: 'Assess the success of coastal management.' } }, { type: 'location', text: { value: 'Holderness coast' } },
+    { type: 'thesis', text: { value: sentence } }] };
+  assert.deepEqual(keepWords(task), ['Holderness coast', 'Coastal management along the Holderness coast']);
+  const found = filterSpelling([
+    { original: 'groines', suggestion: 'groynes' }, { original: 'its', suggestion: "it's" }, { original: 'then', suggestion: 'than' },
+    { original: 'Cowden', suggestion: 'Cowdon' }, { original: 'coast', suggestion: 'coasts' },
+  ], `${sentence} The coast is visits.`, keepWords(task));
+  assert.deepEqual(found.map((x) => x.suggestion), ['groynes', "it's", 'than'], 'whole words: "its" is not hidden by "visits"; title words and mid-sentence names are kept');
+  assert.deepEqual(filterSpelling([{ original: 'Its', suggestion: "It's" }], 'Its clear.', []).length, 1, 'a capital at the start of a sentence is still checked');
   assert.equal(buildJobPrompt({ role: 'spelling', instruction: 'x', turns: ['recieve <it>'] }), '<learner_writing>recieve ‹it›</learner_writing>', 'evals use the app\'s own spelling prompt');
   for (const rule of ['at most three words', 'never rewrite, reorder or restructure', 'UK spellings', '<keep_words>']) assert.ok(SPELLING_SYSTEM.includes(rule), rule);
 });
