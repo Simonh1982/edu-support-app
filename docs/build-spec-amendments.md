@@ -278,6 +278,23 @@ Build spec generated from master specification **v3.7** (31 October 2026). Curre
 
 **5. Unchanged.** The line in the core skill (never write his sentences, analysis, argument or judgement), the safety check on every task-linked reply, the build-up check (A-015 §6), planning (A-015, A-016), wellbeing and privacy.
 
+### A-019: Review my work: drafts, feedback style and PowerPoint
+**Decided:** 29 November 2026 (owner, after the rules for Review my work were set out). **Status:** approved by the owner, 29 November 2026 (choices A, B1 with PowerPoint, C1, D). **Changes:** build spec §9.3 (Review my work), §21.1 (the attempt on this route), §23.3 and §23.5 (what review feedback may contain, and its own safety check), §8.1 (file types), Appendix A (Draft version, Feedback item); the review skill file. **Workplan:** WP-117a (server), WP-117b (page); the spelling panel moves to WP-118.
+
+**1. Feedback style (owner's choice A).** The review gives one specific strength, then the two or three most important improvements, most important first. Each is a plain statement against the question, the command word, the assessment objectives and any mark scheme: where it is (quoting no more than eight of his words), what the problem is, and one action. It may name the assessment objective, and may show the move once on a clearly different topic. It never writes a replacement sentence, rewords or reorders his work, or gives the analysis or judgement on the question. If he has a saved plan, the review says briefly where the draft follows it and what it leaves out.
+
+**2. Drafts and versions (owner's choice B1, with PowerPoint).** He adds a draft by pasting it, or as a Word file, a PDF, photos or **PowerPoint slides** (slide text and speaker notes are read; layout and images are not). Each is a numbered version on the task, his own words exactly as written. "Submit a revised version" adds the next version, and the review of a revision says which earlier improvements it has addressed. A review is one call to the capable review model; the draft is never rated for wellbeing.
+
+**3. Its own safety check.** The review passes a check written for feedback: describing the draft against the criteria, quoting a few of his words, naming what is missing and suggesting actions are not leaks; a replacement sentence, a rewording, the analysis or judgement on the question, or an example about the task's own anchors is. A failing review is written again once with stricter instructions, then replaced by the fixed review reply. The feedback is saved as a Feedback item; only its title reaches the snapshot.
+
+**4. The paste check.** Plain code (no AI) compares the draft with AI-written text stored for the task (tutor replies and AI summaries). Sentences that closely match are listed beside the feedback with a gentle prompt to put them in his own words. Nothing is blocked.
+
+**5. Spelling moves to WP-118 (owner's choice C1).** The spelling panel beside the review is built with Check my spelling.
+
+**6. No attempt first (owner's choice D).** The draft is his go: the attempt-first ladder no longer applies on Review my work. It still applies to Learn something on a task.
+
+**7. Unchanged.** The line in the core skill, wellbeing and safeguarding, privacy (A-017), and the build-up check (A-015 §6) on review chats.
+
 ---
 
 ## Folded into the build spec

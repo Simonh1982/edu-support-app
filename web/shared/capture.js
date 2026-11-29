@@ -15,6 +15,7 @@ export const INBOX_TYPES = Object.freeze({
   "image/gif": Object.freeze({ ext: "gif", image: true }),
   "application/pdf": Object.freeze({ ext: "pdf", image: false }),
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document": Object.freeze({ ext: "docx", image: false }),
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation": Object.freeze({ ext: "pptx", image: false }),
 });
 export const INBOX_SOURCES = Object.freeze(["camera", "gallery", "file"]);
 export const INBOX_KINDS = Object.freeze(["brief", "own", "source"]);
@@ -41,7 +42,7 @@ export const POLL_LIMIT_MS = 15 * 60 * 1000; // stop checking 15 minutes after t
 export const MAX_FILES_AT_ONCE = 10;
 export const MAX_ROWS = 12;
 export const FILE_ACCEPT =
-  "image/*,.pdf,application/pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  "image/*,.pdf,application/pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation";
 
 export const CAPTURE_MESSAGES = Object.freeze({
   preparingPhoto: "Getting your photo ready…",
@@ -150,6 +151,7 @@ const EXT_ROUTES = Object.freeze({
   heif: "image",
   pdf: "application/pdf",
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
 });
 
 /**

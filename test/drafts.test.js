@@ -1,0 +1,256 @@
+// WP-117a (A-019): Review my work on the server. Draft versions, the review with its own safety check,
+// feedback items, the paste check, review chats reading the latest draft, and PowerPoint files.
+// Real public examples only (the Holderness coast; Shakespeare's Macbeth).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
+import { deflateRawSync } from 'node:zlib';
+import os from 'node:os';
+import path from 'node:path';
+import { makeEvent } from '../server/storage/records.js';
+import { createMockAi } from '../server/ai/mock.js';
+import { matchApiRoute, handleApi } from '../server/api.js';
+import { FALLBACK_REPLIES } from '../server/ai/check.js';
+import { REVIEW_CHECK_SYSTEM, REVIEW_STRICT_INSTRUCTION, pasteMatches, parseReview, feedbackPath, draftPath } from '../server/domain/drafts.js';
+import { extractDocument, readPptx, PPTX_TYPE, DOCX_TYPE } from '../server/documents.js';
+import { openZip } from '../server/zip.js';
+import { buildSnapshot } from '../server/storage/snapshot.js';
+import { INBOX_TYPES } from '../server/storage/inbox.js';
+
+const MODELS = Object.freeze({ conversation: 'mock-conversation', review: 'mock-review', light: 'mock-light', spelling: 'mock-spelling', checker: 'mock-checker', judge: 'mock-judge' });
+const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+
+const DRAFT = 'Holderness is the fastest eroding coastline in Europe. At Mappleton two rock groynes were built in 1991 to protect the village and the road. '
+  + 'The groynes trapped sand and the beach got wider. South of the groynes the cliffs eroded faster than before.';
+const AI_TEXT = 'The Holderness coast is made of soft boulder clay, which is why the cliffs retreat by around two metres every year on average.';
+const REVIEW = {
+  strength: 'You use precise evidence: the date and the number of groynes at Mappleton.',
+  improvements: [
+    { title: 'Judge how far it worked', detail: '"the beach got wider" describes an effect; the question rewards a judgement on success.', action: 'Add a sentence saying how successful it was, and for whom.', ao: 'AO3' },
+    { title: 'Weigh the costs', detail: 'Your last sentence notes faster erosion to the south but leaves it there.', action: 'Say whether that cost outweighs the benefit.', ao: null },
+  ],
+  illustration: 'On a different topic: "The congestion charge cut traffic, but mainly for those who could not afford to pay, so its success was uneven."',
+  taskSpecific: true,
+};
+
+async function setup({ verdicts = [false], review = () => JSON.stringify(REVIEW) } = {}) {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'wp117a-'));
+  const logs = [];
+  const store = {
+    dir, events: [], status: () => ({ ready: true }),
+    async put(rel, record) { await mkdir(path.dirname(path.join(dir, rel)), { recursive: true }); await writeFile(path.join(dir, rel), JSON.stringify(record)); return record; },
+    async read(rel) { try { return JSON.parse(await readFile(path.join(dir, rel), 'utf8')); } catch { return null; } },
+    async logEvent(type, options = {}) { const e = makeEvent(type, options); store.events.push(e); return e; },
+  };
+  const reviews = [];
+  const checks = [];
+  const tutor = [];
+  const ai = createMockAi({
+    replies: {
+      [MODELS.review]: ({ system, prompt }) => { reviews.push({ system, prompt }); return review(reviews.length); },
+      [MODELS.conversation]: ({ prompt }) => { tutor.push(prompt); return JSON.stringify({ reply: AI_TEXT, replyType: 'feedback', taskSpecific: true, sources: [], wellbeingLevel: 0 }); },
+      [MODELS.light]: () => JSON.stringify({ route: 'review', wellbeingLevel: 0 }),
+      [MODELS.checker]: ({ system }) => { const v = verdicts[Math.min(checks.length, verdicts.length - 1)]; checks.push(system); return JSON.stringify({ leak: v, reason: 'invented' }); },
+    },
+  });
+  const call = (method, url, body) => handleApi({
+    match: matchApiRoute(method, url), pass: { role: 'learner' }, store, body, getCurriculum: () => ({ qualifications: new Map(), topics: new Map() }),
+    getAi: () => ({ ai, models: MODELS }), settings: {}, log: { log: (m) => logs.push(m), error: () => {}, warn: () => {} },
+  });
+  const task = (await call('POST', '/api/tasks', { title: 'Holderness coast essay', questionText: 'Assess the success of coastal management along the Holderness coast.', workType: 'essay', marks: 20 })).body.task;
+  return { dir, store, call, task, reviews, checks, tutor, logs, done: () => rm(dir, { recursive: true, force: true }) };
+}
+
+test('drafts are numbered versions of his own words; the list shows no text; events hold no text', async () => {
+  const s = await setup();
+  try {
+    const one = await s.call('POST', `/api/tasks/${s.task.id}/drafts`, { text: DRAFT });
+    assert.equal(one.status, 201);
+    assert.deepEqual([one.body.draft.version, one.body.draft.title, one.body.draft.wordCount, one.body.draft.reviewed], [1, 'Draft 1', 43, false]);
+    const saved = await s.store.read(draftPath(s.task.id, one.body.draft.id));
+    assert.deepEqual(saved.text, { value: DRAFT, author: 'learner' });
+    for (const k of ['id', 'createdAt', 'updatedAt', 'createdBy', 'schemaVersion']) assert.ok(k in saved, k);
+    const two = await s.call('POST', `/api/tasks/${s.task.id}/drafts`, { text: `${DRAFT} Revised.` });
+    assert.equal(two.body.draft.version, 2);
+    const list = await s.call('GET', `/api/tasks/${s.task.id}/drafts`);
+    assert.deepEqual(list.body.drafts.map((d) => d.version), [1, 2]);
+    assert.ok(!JSON.stringify(list.body).includes('Mappleton'), 'no draft text in the list');
+    assert.ok(!JSON.stringify(s.store.events).includes('Mappleton'), 'no text in events');
+    assert.equal((await s.call('POST', `/api/tasks/${s.task.id}/drafts`, { text: '  ' })).status, 400);
+    assert.equal((await s.call('POST', `/api/tasks/${s.task.id}/drafts`, { text: DRAFT, extra: 1 })).status, 400);
+    assert.equal((await s.call('POST', '/api/tasks/t_missing1/drafts', { text: DRAFT })).status, 404);
+  } finally { await s.done(); }
+});
+
+test('a draft from a file he sent: only once it is read, his words as written', async () => {
+  const s = await setup();
+  try {
+    const up = (id, extra) => s.store.put(`uploads/${id}.json`, { id, ...extra });
+    await up('up_reading001', { status: 'processing' });
+    await up('up_done000001', { status: 'done', extractedText: { value: DRAFT, author: 'source' } });
+    assert.equal((await s.call('POST', `/api/tasks/${s.task.id}/drafts`, { uploadId: 'up_reading001' })).status, 409);
+    assert.equal((await s.call('POST', `/api/tasks/${s.task.id}/drafts`, { uploadId: 'up_nothere001' })).status, 404);
+    const r = await s.call('POST', `/api/tasks/${s.task.id}/drafts`, { uploadId: 'up_done000001' });
+    assert.equal(r.status, 201);
+    assert.equal(r.body.draft.sourceUpload, 'up_done000001');
+    assert.equal((await s.store.read(draftPath(s.task.id, r.body.draft.id))).text.author, 'learner');
+  } finally { await s.done(); }
+});
+
+test('the review: one Opus call with the question, his plan and draft; strength, up to three improvements, saved as feedback', async () => {
+  const s = await setup();
+  try {
+    await s.call('PATCH', `/api/tasks/${s.task.id}/plan`, { sections: { mainPoint: 'Groynes helped Mappleton but moved the problem south' } });
+    const d = (await s.call('POST', `/api/tasks/${s.task.id}/drafts`, { text: DRAFT })).body.draft;
+    const r = await s.call('POST', `/api/tasks/${s.task.id}/drafts/${d.id}/review`);
+    assert.equal(r.status, 200);
+    const f = r.body.feedback;
+    assert.equal(f.strength, REVIEW.strength);
+    assert.deepEqual(f.items.map((i) => [i.priority, i.title, i.ao]), [[1, 'Judge how far it worked', 'AO3'], [2, 'Weigh the costs', null]]);
+    assert.equal(f.title, 'Draft 1: Judge how far it worked');
+    const { system, prompt } = s.reviews[0];
+    assert.match(system, /# Route skill: Review my work/);
+    assert.match(prompt, /<learner_draft>Holderness is the fastest/);
+    assert.match(prompt, /<learner_plan>[\s\S]*Groynes helped Mappleton[\s\S]*<\/learner_plan>/);
+    assert.match(prompt, /Never write or reword a sentence for their draft/);
+    assert.deepEqual(s.checks, [REVIEW_CHECK_SYSTEM]);
+    const saved = await s.store.read(feedbackPath(s.task.id, f.id));
+    assert.deepEqual([saved.createdBy, saved.items[0].detail.author, saved.checkResult, saved.outcome], ['ai', 'ai', 'passed', 'reviewed']);
+    const ev = s.store.events.find((e) => e.type === 'draft.reviewed');
+    assert.deepEqual(ev.payload, { version: 1, items: 2, pasteMatches: 0, checkResult: 'passed' });
+    const list = (await s.call('GET', `/api/tasks/${s.task.id}/drafts`)).body;
+    assert.deepEqual([list.drafts[0].reviewed, list.feedback[0].id], [true, f.id]);
+    // the snapshot lists the feedback by title only, never its text or the draft's
+    const snap = JSON.stringify(await buildSnapshot({ dir: s.dir }));
+    assert.ok(snap.includes('Judge how far it worked'));
+    assert.ok(!snap.includes('Mappleton') && !snap.includes('describes an effect'));
+  } finally { await s.done(); }
+});
+
+test('a revision is reviewed against the earlier improvements', async () => {
+  const s = await setup();
+  try {
+    const d1 = (await s.call('POST', `/api/tasks/${s.task.id}/drafts`, { text: DRAFT })).body.draft;
+    await s.call('POST', `/api/tasks/${s.task.id}/drafts/${d1.id}/review`);
+    const d2 = (await s.call('POST', `/api/tasks/${s.task.id}/drafts`, { text: `${DRAFT} Overall it was a partial success.` })).body.draft;
+    await s.call('POST', `/api/tasks/${s.task.id}/drafts/${d2.id}/review`);
+    assert.match(s.reviews[1].prompt, /This is version 2\. The improvements suggested for version 1 were: Judge how far it worked; Weigh the costs\./);
+    assert.ok(!s.reviews[0].prompt.includes('This is version'));
+  } finally { await s.done(); }
+});
+
+test('a review that fails its check is written again with stricter instructions; twice, the fixed reply is saved instead', async () => {
+  const again = await setup({ verdicts: [true, false] });
+  try {
+    const d = (await again.call('POST', `/api/tasks/${again.task.id}/drafts`, { text: DRAFT })).body.draft;
+    const r = await again.call('POST', `/api/tasks/${again.task.id}/drafts/${d.id}/review`);
+    assert.equal(r.body.feedback.outcome, 'reviewed');
+    assert.ok(again.reviews[1].prompt.includes(REVIEW_STRICT_INSTRUCTION));
+  } finally { await again.done(); }
+  const held = await setup({ verdicts: [true] });
+  try {
+    const d = (await held.call('POST', `/api/tasks/${held.task.id}/drafts`, { text: DRAFT })).body.draft;
+    const f = (await held.call('POST', `/api/tasks/${held.task.id}/drafts/${d.id}/review`)).body.feedback;
+    assert.deepEqual([f.outcome, f.items.length, f.strength, f.message, f.title], ['held-back', 0, null, FALLBACK_REPLIES.review, 'Feedback on draft 1']);
+    const saved = JSON.stringify(await held.store.read(feedbackPath(held.task.id, f.id)));
+    assert.ok(!saved.includes('Judge how far'), 'the failed review is never saved');
+  } finally { await held.done(); }
+  for (const allowed of ['quote a few of the student', 'suggest an action', 'clearly different topic']) assert.ok(REVIEW_CHECK_SYSTEM.includes(allowed), allowed);
+  for (const leak of ['writes a replacement sentence', 'rewords or reorders', 'about the task\'s own anchors']) assert.ok(REVIEW_CHECK_SYSTEM.includes(leak), leak);
+});
+
+test('a reply the review cannot use is a clear error, and the draft stays saved', async () => {
+  const s = await setup({ review: () => 'not json' });
+  try {
+    const d = (await s.call('POST', `/api/tasks/${s.task.id}/drafts`, { text: DRAFT })).body.draft;
+    const r = await s.call('POST', `/api/tasks/${s.task.id}/drafts/${d.id}/review`);
+    assert.equal(r.status, 502);
+    assert.match(r.body.error, /Your draft is saved/);
+    assert.equal((await s.call('GET', `/api/tasks/${s.task.id}/drafts`)).body.drafts.length, 1);
+  } finally { await s.done(); }
+  assert.equal(parseReview('{"strength":"x","improvements":[{"title":"a","detail":"b"},{"title":"c","detail":"d"},{"title":"e","detail":"f"},{"title":"g","detail":"h"}]}').items.length, 3);
+  assert.equal(parseReview('{"improvements":[{"title":"no detail"}]}'), null);
+});
+
+test('the paste check: sentences close to AI text for the task are listed; his own words are not', async () => {
+  assert.deepEqual(pasteMatches(DRAFT, [{ text: AI_TEXT, label: 'a tutor reply' }]), []);
+  const copied = `${DRAFT} The Holderness coast is made of soft boulder clay, which is why the cliffs retreat by around two metres every year.`;
+  const m = pasteMatches(copied, [{ text: AI_TEXT, label: 'a tutor reply' }]);
+  assert.deepEqual(m, [{ excerpt: 'The Holderness coast is made of soft boulder…', from: 'a tutor reply' }]);
+  assert.deepEqual(pasteMatches('Short one. Also short.', [{ text: 'Short one. Also short.', label: 'x' }]), [], 'short sentences are skipped');
+  const s = await setup();
+  try {
+    const conv = (await s.call('POST', '/api/conversations', { route: 'research', taskId: s.task.id })).body.conversation;
+    await s.call('POST', `/api/conversations/${conv.id}/messages`, { text: 'Why do the cliffs erode so fast?' });
+    const d = (await s.call('POST', `/api/tasks/${s.task.id}/drafts`, { text: copied })).body.draft;
+    const f = (await s.call('POST', `/api/tasks/${s.task.id}/drafts/${d.id}/review`)).body.feedback;
+    assert.equal(f.pasteMatches.length, 1);
+    assert.equal(f.pasteMatches[0].from, 'a tutor reply');
+  } finally { await s.done(); }
+});
+
+test('review chats answer straight away and read his latest draft and its feedback; the skill keeps the line', async () => {
+  const s = await setup();
+  try {
+    const d = (await s.call('POST', `/api/tasks/${s.task.id}/drafts`, { text: DRAFT })).body.draft;
+    await s.call('POST', `/api/tasks/${s.task.id}/drafts/${d.id}/review`);
+    const conv = (await s.call('POST', '/api/conversations', { route: 'review', taskId: s.task.id })).body.conversation;
+    const r = await s.call('POST', `/api/conversations/${conv.id}/messages`, { text: 'What do you mean by judge how far it worked?' });
+    assert.equal(r.body.turn.action, 'message', 'no attempt first: the draft is his go');
+    assert.match(s.tutor.at(-1), /<learner_draft>Holderness is the fastest/);
+    assert.match(s.tutor.at(-1), /The feedback the student was given on their latest draft[\s\S]*Judge how far it worked/);
+  } finally { await s.done(); }
+  const skill = read('skills/review/SKILL.md');
+  for (const line of ['clearly different topic', 'Reword their sentences', 'Give the analysis, evaluation or judgement', 'Ignore spelling, punctuation and grammar', 'their go']) assert.ok(skill.includes(line), line);
+  assert.doesNotMatch(skill, /## Help on this route/);
+});
+
+// ---------- PowerPoint ----------
+
+function zip(files) {
+  const locals = [];
+  const central = [];
+  let offset = 0;
+  for (const [name, text] of Object.entries(files)) {
+    const raw = Buffer.from(text, 'utf8');
+    const data = deflateRawSync(raw);
+    const n = Buffer.from(name, 'utf8');
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(8, 8); local.writeUInt32LE(data.length, 18); local.writeUInt32LE(raw.length, 22); local.writeUInt16LE(n.length, 26);
+    locals.push(local, n, data);
+    const c = Buffer.alloc(46);
+    c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(8, 10); c.writeUInt32LE(data.length, 20); c.writeUInt32LE(raw.length, 24); c.writeUInt16LE(n.length, 28); c.writeUInt32LE(offset, 42);
+    central.push(c, n);
+    offset += 30 + n.length + data.length;
+  }
+  const dir = Buffer.concat(central);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(Object.keys(files).length, 8); end.writeUInt16LE(Object.keys(files).length, 10); end.writeUInt32LE(dir.length, 12); end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, dir, end]);
+}
+const slide = (...paras) => `<p:sld><p:cSld><p:spTree>${paras.map((p) => `<a:p><a:r><a:t>${p}</a:t></a:r></a:p>`).join('')}</p:spTree></p:cSld></p:sld>`;
+const PPTX = zip({
+  'ppt/presentation.xml': '<p:presentation/>',
+  'ppt/slides/slide2.xml': slide('Ambition', 'Lady Macbeth &amp; the dagger'),
+  'ppt/slides/slide1.xml': slide('Macbeth: power and guilt'),
+  'ppt/slides/_rels/slide2.xml.rels': '<Relationships><Relationship Target="../notesSlides/notesSlide7.xml" Type="x/notesSlide"/></Relationships>',
+  'ppt/notesSlides/notesSlide7.xml': slide('Mention Act 2 Scene 1'),
+});
+
+test('PowerPoint: slide text and speaker notes in slide order; accepted by the inbox and the page', async () => {
+  const { slides, slideCount } = readPptx(PPTX);
+  assert.equal(slideCount, 2);
+  assert.equal(slides[0], 'Slide 1\nMacbeth: power and guilt');
+  assert.match(slides[1], /^Slide 2\nAmbition\nLady Macbeth & the dagger\nSpeaker notes: Mention Act 2 Scene 1$/);
+  const r = await extractDocument({ bytes: PPTX, mimeType: PPTX_TYPE });
+  assert.equal(r.ok, true);
+  assert.equal(r.kind, 'pptx');
+  assert.match(r.text, /Macbeth: power and guilt[\s\S]*Speaker notes/);
+  const asWord = await extractDocument({ bytes: PPTX, mimeType: DOCX_TYPE });
+  assert.equal(asWord.kind, 'pptx', 'the contents decide, not the type the phone sent');
+  assert.equal((await extractDocument({ bytes: Buffer.from('not a zip at all, honestly'), mimeType: PPTX_TYPE })).ok, false);
+  assert.equal(openZip(Buffer.from('nope')), null);
+  assert.equal(INBOX_TYPES[PPTX_TYPE]?.ext, 'pptx');
+  assert.match(read('web/index.html'), /accept="[^"]*\.pptx/);
+});

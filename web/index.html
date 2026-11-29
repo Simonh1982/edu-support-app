@@ -59,7 +59,7 @@
         </ul>
         <input type="file" id="camera-input" accept="image/*" capture="environment" hidden>
         <input type="file" id="gallery-input" accept="image/*" multiple hidden>
-        <input type="file" id="file-input" accept="image/*,.pdf,application/pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple hidden>
+        <input type="file" id="file-input" accept="image/*,.pdf,application/pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation" multiple hidden>
         <p class="composer-note" id="composer-note" role="status" aria-live="polite"></p>
         <p class="composer-hint">The tutor helps you think. It won't write your answers.</p>
       </form>
@@ -97,7 +97,7 @@
           </div>
           <input type="file" id="capture-camera-input" accept="image/*" capture="environment" hidden>
           <input type="file" id="capture-gallery-input" accept="image/*" multiple hidden>
-          <input type="file" id="capture-file-input" accept="image/*,.pdf,application/pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple hidden>
+          <input type="file" id="capture-file-input" accept="image/*,.pdf,application/pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation" multiple hidden>
           <p id="capture-status" class="status" role="status" aria-live="polite"></p>
           <p id="captures-empty" class="hint">Nothing added yet.</p>
           <ul id="captures-list" class="captures" aria-labelledby="captures-heading"></ul>
@@ -159,7 +159,7 @@
                 <input type="url" id="own-source-url" maxlength="500" autocomplete="off" inputmode="url">
                 <label for="own-source-files">A copy of it, if you have one</label>
                 <p class="hint" id="own-source-files-hint">Up to 5: a PDF, a Word file or photos of the pages. The tutor reads the copy when the page won't open.</p>
-                <input type="file" id="own-source-files" accept="image/*,.pdf,application/pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple aria-describedby="own-source-files-hint">
+                <input type="file" id="own-source-files" accept="image/*,.pdf,application/pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation" multiple aria-describedby="own-source-files-hint">
                 <div class="actions">
                   <button type="submit" id="own-source-add" class="primary">Add this source</button>
                 </div>

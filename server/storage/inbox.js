@@ -20,6 +20,7 @@ const INBOX_TYPES = Object.freeze({
   'image/gif': Object.freeze({ ext: 'gif', image: true }),
   'application/pdf': Object.freeze({ ext: 'pdf', image: false }),
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': Object.freeze({ ext: 'docx', image: false }),
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': Object.freeze({ ext: 'pptx', image: false }),
 });
 const INBOX_SOURCES = Object.freeze(['camera', 'gallery', 'file']);
 // A-001: the route decides. Anything unclear counts as the learner's own writing, so nothing is changed.
