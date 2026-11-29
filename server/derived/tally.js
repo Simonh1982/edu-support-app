@@ -11,6 +11,8 @@ export function taskTally(turns, taskId) {
   let chars = 0;
   for (const t of Array.isArray(turns) ? turns : []) {
     if (!t || !taskId || t.taskId !== taskId || t.role !== 'conversation' || t.taskSpecific !== true) continue;
+    // WP-136 (A-015 §6): planning replies don't count
+    if (t.feature === 'plan') continue;
     if (t.textRemoved === true) continue;
     replies += 1;
     chars += typeof t.text?.value === 'string' ? t.text.value.length : 0;

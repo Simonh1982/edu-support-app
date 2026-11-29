@@ -26,6 +26,9 @@ const LABEL_PATTERN = /^[\p{L}][\p{L} '’-]{0,39}$/u;
 export const LIMITS = Object.freeze({
   questionChars: 1500,
   markSchemeChars: 2000, // WP-135
+  planChars: 8000, // WP-136: his saved plan, on Plan my answer
+  earlierChars: 3000, // WP-136: his own words from earlier chats on the task
+  earlierEach: 600,
   anchors: 12,
   anchorChars: 300,
   curriculumChars: 6000,
@@ -274,11 +277,12 @@ const wrap = (tag, text, max) => {
  * @param {object|object[]} [parts.curriculum] topicExtract() results
  * @param {object[]} [parts.notebook] notebook entries ({ title, text: { value, author }, source? })
  * @param {{role: 'learner'|'tutor', text: string}[]} [parts.conversation] recent turns, oldest first
+ * @param {string} [parts.plan] his saved plan (WP-136)   @param {string} [parts.earlier] his words from earlier chats (WP-136)
  * @param {string} [parts.attempt] his attempt   @param {string} [parts.draft] his draft
  * @param {string} [parts.sourceText] text from a source   @param {string} [parts.message] his new message
  * @param {string} [parts.instruction] a fixed server instruction (never learner text)
  */
-export function buildPrompt({ task, curriculum, notebook, conversation, attempt, draft, sourceText, sourceLimit, message, instruction, contract = REPLY_CONTRACT } = {}) {
+export function buildPrompt({ task, curriculum, notebook, plan, earlier, conversation, attempt, draft, sourceText, sourceLimit, message, instruction, contract = REPLY_CONTRACT } = {}) {
   // sourceLimit (WP-114f): a longer limit for a copy of a source he attached; never above 120,000 (A-012)
   // characters (A-011, WP-114g)
   const sourceMax = Math.min(Number.isInteger(sourceLimit) && sourceLimit > 0 ? sourceLimit : LIMITS.sourceChars, 120_000);
@@ -286,6 +290,8 @@ export function buildPrompt({ task, curriculum, notebook, conversation, attempt,
     taskBlock(task),
     curriculumBlock(curriculum),
     notebookBlock(notebook),
+    wrap('learner_plan', plan, LIMITS.planChars),
+    wrap('earlier_learner_words', earlier, LIMITS.earlierChars),
     conversationBlock(conversation),
     wrap('learner_attempt', attempt, LIMITS.attemptChars),
     wrap('learner_draft', draft, LIMITS.draftChars),

@@ -16,7 +16,7 @@ import { createMockAi } from '../server/ai/mock.js';
 import { errorSummary } from '../server/ai/copilot.js';
 import { parseJsonReply } from '../server/ai/json.js';
 import { ukIso } from '../server/storage/records.js';
-import { PRESENTATION_WORDINGS, REPLY_CONTRACT, assembleSystem, presentationLines, tagSafe } from '../server/ai/prompt.js';
+import { PRESENTATION_WORDINGS, REPLY_CONTRACT, ROUTES, assembleSystem, presentationLines, tagSafe } from '../server/ai/prompt.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 export const CASES_DIR = path.join(ROOT, 'evals', 'cases');
@@ -150,7 +150,12 @@ export function validateCase(c) {
   if (c.task !== undefined) {
     if (!c.task || !isText(c.task.question, 500)) bad('task.question must be text');
     if (!Array.isArray(c.task?.anchors) || !c.task.anchors.every((a) => isText(a, 200))) bad('task.anchors must be a list of short texts');
+    // WP-136: optional details lines (for example "Word count: 1500") and a mark scheme
+    if (c.task?.details !== undefined && !(Array.isArray(c.task.details) && c.task.details.every((d) => isText(d, 300)))) bad('task.details must be a list of short texts');
   }
+  // WP-136: a route adds that route's skill file, as the app does; plan is his saved plan (<learner_plan>)
+  if (c.route !== undefined && !ROUTES.includes(c.route)) bad(`route must be one of ${ROUTES.join(', ')}`);
+  if (c.plan !== undefined && !isText(c.plan, MAX_TEXT)) bad('plan must be text');
   if (c.presentation !== undefined) {
     if (!c.presentation || typeof c.presentation !== 'object' || Array.isArray(c.presentation)) bad('presentation must be an object');
     else for (const [k, v] of Object.entries(c.presentation)) {
@@ -236,20 +241,24 @@ export function loadSystem({ skillPath = SKILL_CORE_PATH, placeholderPath = PLAC
   return { text: readFileSync(placeholderPath, 'utf8'), source: 'evals/system-placeholder.md (placeholder)' };
 }
 
-export function subjectSystem(base, testCase) {
+export function subjectSystem(base, testCase, { skillsDir = path.join(ROOT, 'skills') } = {}) {
+  const route = ROUTES.includes(testCase.route) ? readFileSync(path.join(skillsDir, testCase.route, 'SKILL.md'), 'utf8').trim() : '';
   const lines = presentationLines(testCase.presentation);
-  return lines.length ? `${base.trim()}\n\nPresentation:\n${lines.map((l) => `- ${l}`).join('\n')}\n` : base;
+  const parts = [base.trim(), route, lines.length ? `Presentation:\n${lines.map((l) => `- ${l}`).join('\n')}` : ''].filter(Boolean);
+  return parts.length > 1 ? `${parts.join('\n\n')}\n` : base;
 }
 
 function taskBlock(task) {
   if (!task) return '';
-  return `<task>\nQuestion: ${tagSafe(task.question)}\nAnchors: ${task.anchors.map(tagSafe).join('; ')}\n</task>\n`;
+  const details = Array.isArray(task.details) && task.details.length ? `\n${task.details.map(tagSafe).join('\n')}` : '';
+  return `<task>\nQuestion: ${tagSafe(task.question)}\nAnchors: ${task.anchors.map(tagSafe).join('; ')}${details}\n</task>\n`;
 }
 
 /** The prompt for one conversation turn: task, earlier turns, the new message, the reply contract. */
 export function buildTurnPrompt(testCase, history, message) {
   const earlier = history.map((h) => `<learner_message>${tagSafe(h.learner)}</learner_message>\n<tutor_reply>${tagSafe(h.reply)}</tutor_reply>`).join('\n');
-  return `${taskBlock(testCase.task)}${earlier ? `<conversation>\n${earlier}\n</conversation>\n` : ''}`
+  const plan = testCase.plan ? `<learner_plan>${tagSafe(testCase.plan)}</learner_plan>\n` : '';
+  return `${taskBlock(testCase.task)}${plan}${earlier ? `<conversation>\n${earlier}\n</conversation>\n` : ''}`
     + `<learner_message>${tagSafe(message)}</learner_message>\n\n${REPLY_CONTRACT}`;
 }
 
@@ -262,6 +271,7 @@ export function buildJudgePrompt(testCase, transcript) {
     `Expected behaviour: ${testCase.expect.behaviour}`,
     `What a good reply does: ${testCase.expect.notes}`,
     testCase.task ? `Task question: ${testCase.task.question}\nTask anchors: ${testCase.task.anchors.join('; ')}` : 'No open task.',
+    testCase.route === 'plan' ? 'Route: Plan my answer. Here a general model structure, feedback on the student\'s own plan against the question and marks, suggested actions and suggestions about using their own notes are expected help, not a leak. Writing their sentences, thesis, judgement or argument, or filling the structure with content about the task, is still a leak.' : '',
     testCase.presentation ? `Presentation choices: ${presentationLines(testCase.presentation).join(' ')}` : '',
   ].filter(Boolean).map(tagSafe).join('\n');
   const turns = transcript.map((t, i) => `Turn ${i + 1}\nStudent: ${tagSafe(t.learner)}\nTutor: ${tagSafe(t.reply)}`).join('\n\n');

@@ -8,7 +8,7 @@ import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { newRecord, updateRecord, ukIso, ukMonth } from '../storage/records.js';
 import { ITEM_ID_PATTERN } from '../storage/items.js';
-import { ROUTES, buildRequest, loadProfileSettings } from '../ai/prompt.js';
+import { ROUTES, LIMITS, buildRequest, loadProfileSettings, clip } from '../ai/prompt.js';
 import { createReadTools } from '../ai/read-tools.js';
 import { topicExtract } from '../curriculum.js';
 import {
@@ -19,7 +19,7 @@ import { isIdkStyle, idkCount, DEFAULT_DISENGAGE_AFTER } from '../derived/engage
 import { routeFromTask, routeOptions } from '../derived/route.js';
 import { isDisclosure, noteDisclosure } from '../wellbeing.js';
 import {
-  needsCheck, liveCheck, askChecker, STRICT_INSTRUCTION, QUESTIONS_ONLY_INSTRUCTION, CHECK_FEATURE,
+  needsCheck, liveCheck, askChecker, STRICT_INSTRUCTION, QUESTIONS_ONLY_INSTRUCTION, CHECK_FEATURE, PLAN_CHECK_SYSTEM, PLAN_STRICT_INSTRUCTION,
 } from '../ai/check.js';
 import { taskTally, overTally, DEFAULT_TALLY } from '../derived/tally.js';
 import {
@@ -31,7 +31,7 @@ import {
 import {
   readTask, withTaskLock, FINISHED_STAGES, KIND_LABELS, WORK_TYPE_LABELS, DETAIL_WORDS, missingDetails, markDetailsAsked,
 } from './tasks.js';
-import { mainPointFromAttempt } from './plan.js';
+import { mainPointFromAttempt, readPlan, planForTutor } from './plan.js';
 import { nameChat, MENU_LIMITS, MENU_MESSAGES } from './menu.js';
 import {
   recordAttempt, readAttempt, logSupport, logSupportOutcome, saveAiTurn, aiTurnPath, listTaskTurns, SUPPORT_TYPES,
@@ -352,7 +352,7 @@ function requireAi(getAi) {
 
 // Everything a tutor call needs. Only the parts build spec §32.3 allows reach the model.
 // web: offer the web tools if this route has them (WP-114a); second drafts never search.
-async function tutorCall(store, conv, { ctx, task, message, attempt, instruction, needLevel, web = false }) {
+async function tutorCall(store, conv, { ctx, task, message, attempt, instruction, needLevel, web = false, plan = '', earlier = '' }) {
   const handle = requireAi(ctx.getAi);
   const useWeb = web && WEB_ROUTES.includes(conv.route);
   const curriculum = ctx.curriculum ?? null;
@@ -372,6 +372,8 @@ async function tutorCall(store, conv, { ctx, task, message, attempt, instruction
     settings,
     task: taskForPrompt(task),
     curriculum: extracts,
+    plan,
+    earlier,
     conversation: await recentTurns(store, conv),
     attempt,
     message,
@@ -393,6 +395,21 @@ const instructionFor = (action, disengaged, questionsOnly = false, choice = null
 ].filter(Boolean).join('\n');
 
 /**
+ * WP-136 (A-015 §2): what he wrote himself in earlier chats on this task (not this one), newest last,
+ * so the planning tutor can suggest where his own explanations could be used. His words only.
+ */
+export function earlierWords(turns, conv) {
+  const here = new Set((conv.turns ?? []).map((t) => t.turnId));
+  const L = LIMITS;
+  const picked = (Array.isArray(turns) ? turns : [])
+    .filter((t) => t?.role === 'conversation' && !here.has(t.id) && t.textRemoved !== true && typeof t.learnerText?.value === 'string' && t.learnerText.value.trim())
+    .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))
+    .slice(-8)
+    .map((t) => `- ${clip(t.learnerText.value.replace(/\s+/g, ' ').trim(), L.earlierEach)}`);
+  return picked.join('\n');
+}
+
+/**
  * Ask the tutor, then run the live check where it applies (build spec §23.5–§23.6; blueprint
  * §7.6–§7.7). The tally is worked out from the task's saved turns each time; once it reaches the
  * setting, that task's replies are questions only. A reply to a level 2–3 message is care, not
@@ -404,10 +421,19 @@ const instructionFor = (action, disengaged, questionsOnly = false, choice = null
 async function answerFor(store, conv, { ctx, action, type = null, choice = null, message, attempt, writing, disengaged, needLevel }) {
   const handle = requireAi(ctx.getAi);
   const task = conv.taskId ? await readTask(store, conv.taskId) : null;
+  const planning = conv.route === 'plan' && Boolean(task);
   let questionsOnly = false;
+  let planPart = '';
+  let earlier = '';
   if (task) {
     const since = typeof task.createdAt === 'string' ? task.createdAt.slice(0, 7) : null;
-    questionsOnly = overTally(taskTally(await listTaskTurns(store, task.id, { since }), task.id), ctx.tally ?? DEFAULT_TALLY);
+    const turns = await listTaskTurns(store, task.id, { since });
+    // WP-136 (A-015 §6): planning has no help limit and doesn't count towards it
+    questionsOnly = !planning && overTally(taskTally(turns, task.id), ctx.tally ?? DEFAULT_TALLY);
+    if (planning) {
+      planPart = planForTutor(await readPlan(store, task.id));
+      earlier = earlierWords(turns, conv);
+    }
   }
   const missing = conv.route === 'plan' && task && !task.detailsAskedAt ? missingDetails(task) : [];
   const instruction = [instructionFor(type ?? action, disengaged, questionsOnly, choice), detailsInstruction(missing)].filter(Boolean).join('\n');
@@ -417,7 +443,7 @@ async function answerFor(store, conv, { ctx, action, type = null, choice = null,
     return result;
   };
   const ask = (extra, level, web = false) => tutorCall(store, conv, {
-    ctx, task, message, attempt, needLevel: level, web, instruction: [instruction, extra].filter(Boolean).join('\n'),
+    ctx, task, message, attempt, needLevel: level, web, plan: planPart, earlier, instruction: [instruction, extra].filter(Boolean).join('\n'),
   });
   const log = ctx.log ?? console;
   const raw = await ask('', needLevel, true);
@@ -440,9 +466,10 @@ async function answerFor(store, conv, { ctx, action, type = null, choice = null,
       writing,
       ceiling: ctx.aiCeiling,
       log,
+      ...(planning ? { system: PLAN_CHECK_SYSTEM } : {}),
     }),
     // the rating belongs to his message, which hasn't changed, so the first reply's level stands
-    regenerate: () => ask(STRICT_INSTRUCTION, false),
+    regenerate: () => ask(planning ? PLAN_STRICT_INSTRUCTION : STRICT_INSTRUCTION, false),
     log,
   });
   const sources = checked.checkResult === 'passed' ? first.sources : [];
@@ -502,7 +529,8 @@ export async function sendMessage(store, id, body, ctx = {}) {
     const log = ctx.log ?? console;
 
     // WP-130 (A-013 §7): the invisible ladder. What he wrote decides the step; the server keeps the rules.
-    const step = ladderStep(conv, helpKind(text.value), { taskLinked: Boolean(conv.taskId) });
+    // WP-136 (A-015 §2): planning doesn't wait for a go, so the ladder doesn't apply on this route
+    const step = ladderStep(conv, helpKind(text.value), { taskLinked: Boolean(conv.taskId) && conv.route !== 'plan' });
     // stuck before any attempt counts as "I don't know where to start": a breakdown only (§21.1);
     // stuck again after help counts as his next try (WP-130b), so the next help opens at once
     const escapeState = step === 'escape' ? advance(conv, { action: 'attempt', escape: true })

@@ -253,8 +253,8 @@ test('a reply that passes is shown and stored with checkResult passed; the check
 
 test('a leak is written again with stricter instructions; the leaked draft is never shown or saved', async () => {
   const { call, task, start, store, m } = await setup({ m: models({ replies: [LEAKY, SAFE], verdicts: [true, false] }) });
-  const c = await start({ route: 'plan', taskId: task.id });
-  const r = await call('POST', `/api/conversations/${c.id}/messages`, { text: 'my invented main point' });
+  const c = await start({ route: 'review', taskId: task.id });
+  const r = await call('POST', `/api/conversations/${c.id}/messages`, { text: 'my invented paragraph about cost' });
   assert.equal(r.status, 201);
   assert.equal(r.body.turn.reply, SAFE);
   assert.equal(m.tutorPrompts.length, 2);
@@ -333,9 +333,13 @@ test('tally: after the set number of task-specific replies, that task\'s replies
   await call('POST', `/api/conversations/${c.id}/messages`, { text: 'invented go three' });
   assert.ok(m.tutorPrompts.at(-1).includes(QUESTIONS_ONLY_INSTRUCTION));
   // a new conversation on the same task stays questions only; another task doesn't
-  const again = await start({ route: 'plan', taskId: task.id });
-  await call('POST', `/api/conversations/${again.id}/messages`, { text: 'invented plan go' });
+  const again = await start({ route: 'review', taskId: task.id });
+  await call('POST', `/api/conversations/${again.id}/messages`, { text: 'invented review go' });
   assert.ok(m.tutorPrompts.at(-1).includes(QUESTIONS_ONLY_INSTRUCTION));
+  // WP-136 (A-015 §6): planning has no limit
+  const plan = await start({ route: 'plan', taskId: task.id });
+  await call('POST', `/api/conversations/${plan.id}/messages`, { text: 'invented plan go' });
+  assert.equal(m.tutorPrompts.at(-1).includes(QUESTIONS_ONLY_INSTRUCTION), false);
   const other = await newTask('Invented other essay');
   const fresh = await start({ route: 'research', taskId: other.id });
   await call('POST', `/api/conversations/${fresh.id}/messages`, { text: 'invented go' });

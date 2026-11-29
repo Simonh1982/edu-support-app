@@ -211,7 +211,7 @@ test('attempt before help: the attempt opens the first pair', async () => {
 test('second pair only after a fresh attempt; outcome logged; events hold no text', async () => {
   // WP-134b: through messages, as the chat page asks (the ladder, WP-130)
   const { call, task, store, ai } = await setup();
-  const c = await start(call, { route: 'plan', taskId: task.id });
+  const c = await start(call, { route: 'review', taskId: task.id });
   await call('POST', `/api/conversations/${c.id}/messages`, { text: 'my main point is cost' });
   const hint = await call('POST', `/api/conversations/${c.id}/messages`, { text: "I'm stuck" });
   assert.equal(hint.status, 201);
