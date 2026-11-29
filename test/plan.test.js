@@ -125,25 +125,17 @@ test('notebook entries are pinned as references; gaps can be added, ticked and r
   } finally { await done(); }
 });
 
-test('his first Plan my answer attempt starts the plan with his main point, and never overwrites it', async () => {
+test("WP-136: Plan my answer doesn't wait for a go, so nothing he says is turned into his plan for him", async () => {
   const { store, call, task, done } = await setup();
   try {
     const conv = (await call('POST', '/api/conversations', { route: 'plan', taskId: task.id })).body.conversation;
     const r = await call('POST', `/api/conversations/${conv.id}/messages`, { text: 'Invented main point in one sentence.' });
     assert.equal(r.status, 201);
-    assert.equal((await store.read(server.planPath(task.id))).sections.mainPoint.value, 'Invented main point in one sentence.');
-    assert.equal((await thesisOf(store, task.id))[0].text.value, 'Invented main point in one sentence.');
-    await call('PATCH', `/api/tasks/${task.id}/plan`, { sections: { mainPoint: 'His own rewritten invented point.' } });
-    const second = (await call('POST', '/api/conversations', { route: 'plan', taskId: task.id })).body.conversation;
-    await call('POST', `/api/conversations/${second.id}/messages`, { text: 'Another invented attempt.' });
-    assert.equal((await store.read(server.planPath(task.id))).sections.mainPoint.value, 'His own rewritten invented point.');
-    // another route's attempt is not a main point
-    const other = await setup();
-    try {
-      const research = (await other.call('POST', '/api/conversations', { route: 'research', taskId: other.task.id })).body.conversation;
-      await other.call('POST', `/api/conversations/${research.id}/messages`, { text: 'Invented research attempt.' });
-      assert.equal(await other.store.read(server.planPath(other.task.id)), null);
-    } finally { await other.done(); }
+    assert.equal(r.body.turn.action, 'message', 'no attempt first on this route');
+    assert.equal(r.body.attemptId, null);
+    assert.equal(await store.read(server.planPath(task.id)), null, 'the plan holds only what he writes in it');
+    await call('PATCH', `/api/tasks/${task.id}/plan`, { sections: { mainPoint: 'His own invented point.' } });
+    assert.equal((await thesisOf(store, task.id))[0].text.value, 'His own invented point.', 'his main point is still his thesis anchor');
   } finally { await done(); }
 });
 

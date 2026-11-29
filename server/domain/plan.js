@@ -189,6 +189,22 @@ export function planText(plan) {
     .filter(Boolean).join('\n\n');
 }
 
+/**
+ * WP-136 (A-015 §2): his plan as the planning tutor reads it: each section he has written, which are
+ * still empty, and his open gaps. Only his own words (and the gaps' questions). '' when there is no plan.
+ */
+export function planForTutor(plan) {
+  if (!plan) return '';
+  const written = planText(plan);
+  const empty = PLAN_SECTIONS.filter((s) => !plan.sections?.[s.key]?.value).map((s) => s.label);
+  const gaps = (plan.gaps ?? []).filter((g) => g && g.done !== true && g.text?.value).map((g) => `- ${g.text.value}`);
+  return [
+    written,
+    empty.length ? `Not written yet: ${empty.join(' / ')}` : '',
+    gaps.length ? `Gaps to look into:\n${gaps.join('\n')}` : '',
+  ].filter(Boolean).join('\n\n');
+}
+
 /** { gaps: [string] } from the tutor's reply, or null. Short questions only. */
 export function parseGaps(text) {
   const raw = parseJsonReply(text);
