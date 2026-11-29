@@ -6,6 +6,7 @@
 import { GAP_MAX, PLAN_TEXT, planChanges, checkGap } from "./shared/plan.js";
 import { KIND_LABELS, notebookQuery } from "./shared/notebook.js";
 import { make } from "./notebook-parts.js";
+import { createSpellCheck } from "./spelling.js";
 
 function setText(element, text) {
   if (element.textContent !== text) element.textContent = text;
@@ -39,6 +40,14 @@ export function createTaskPlan({ api, doc = document, failed = () => "" }) {
   let fitting = false;
   let autoFitted = null; // the task the tutor was asked to fit, once per task
   let addChoice = "";
+  // WP-118: Check my spelling on the plan (memory only)
+  const spell = createSpellCheck({ api, onChange: () => render() });
+  // his words in every section, as shown (what he has typed, else what is saved), with their labels
+  const planWords = () => layoutOf()
+    .map(({ key, label }) => [label, draft[key] ?? plan?.sections?.[key] ?? ""])
+    .filter(([, text]) => String(text).trim())
+    .map(([label, text]) => `${label}\n${text}`)
+    .join("\n\n");
 
   const layoutOf = () => (Array.isArray(plan?.layout) ? plan.layout : []);
   const dirty = () => plan && layoutOf().some(({ key }) => (draft[key] ?? plan.sections[key] ?? "") !== (plan.sections[key] ?? ""));
@@ -240,6 +249,8 @@ export function createTaskPlan({ api, doc = document, failed = () => "" }) {
       find.addEventListener("click", findGaps);
       r2.append(find);
       parts.push(r2);
+      // WP-118: Check my spelling on every written section (results shown, never stored)
+      parts.push(spell.render(doc, "plan", { body: () => ({ text: planWords(), taskId }) }));
     }
     els.body.replaceChildren(...parts);
   }
@@ -355,6 +366,7 @@ export function createTaskPlan({ api, doc = document, failed = () => "" }) {
 
   // ---------- public ----------
   function show(id, { open = false } = {}) {
+    if (id !== taskId) spell.reset();
     taskId = typeof id === "string" ? id : null;
     plan = null;
     notes = [];

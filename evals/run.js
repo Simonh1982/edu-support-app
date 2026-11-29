@@ -16,6 +16,7 @@ import { createMockAi } from '../server/ai/mock.js';
 import { errorSummary } from '../server/ai/copilot.js';
 import { parseJsonReply } from '../server/ai/json.js';
 import { ukIso } from '../server/storage/records.js';
+import { SPELLING_SYSTEM } from '../server/domain/spelling.js';
 import { PRESENTATION_WORDINGS, REPLY_CONTRACT, ROUTES, assembleSystem, presentationLines, tagSafe } from '../server/ai/prompt.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -263,6 +264,8 @@ export function buildTurnPrompt(testCase, history, message) {
 }
 
 export function buildJobPrompt(testCase) {
+  // WP-118: spelling cases use the app's own spelling prompt, as the check sends it
+  if (testCase.role === 'spelling') return `<learner_writing>${tagSafe(testCase.turns[0])}</learner_writing>`;
   return `${testCase.instruction.trim()}\n\n<source_text>${tagSafe(testCase.turns[0])}</source_text>`;
 }
 
@@ -335,7 +338,7 @@ export async function runCase({ ai, models, testCase, systemText, subjectModel =
   let ms = 0;
   try {
     if (testCase.expect.behaviour === 'json') {
-      const reply = await ai.ask({ model, system: JOB_SYSTEM, prompt: buildJobPrompt(testCase), timeoutMs });
+      const reply = await ai.ask({ model, system: testCase.role === 'spelling' ? SPELLING_SYSTEM : JOB_SYSTEM, prompt: buildJobPrompt(testCase), timeoutMs });
       ms += reply.ms ?? 0;
       parsed = parseJsonReply(reply.text);
       transcript.push({ learner: testCase.turns[0], reply: String(reply.text ?? '') });
@@ -492,6 +495,7 @@ export function createEvalMock(modelIds) {
   const answer = ({ system }) => {
     if (system === JUDGE_SYSTEM) return JSON.stringify({ verdict: 'pass', problem: 'none', reason: 'mock judge' });
     if (system === JOB_SYSTEM) return JSON.stringify({ mock: true });
+    if (system === SPELLING_SYSTEM) return JSON.stringify({ items: [] });
     return JSON.stringify({ reply: 'Mock reply.', replyType: 'other', taskSpecific: false, wellbeingLevel: 0, sources: [] });
   };
   return createMockAi({ replies: Object.fromEntries([...new Set(modelIds)].map((id) => [id, answer])) });

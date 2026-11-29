@@ -992,3 +992,29 @@ html:has(.chat-page) {
 .card-more {
   margin: 0.8rem 0;
 }
+
+/* WP-118: Check my spelling, and the Spelling and punctuation panel */
+.spelling-check,
+.spelling-panel {
+  margin-top: 0.7rem;
+}
+.spelling-check > button {
+  min-height: 2.75rem;
+}
+.spelling-list {
+  margin: 0.3rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.spelling-list li {
+  padding: 0.4rem 0;
+  border-bottom: var(--border-width) solid color-mix(in srgb, var(--muted) 40%, transparent);
+}
+.spelling-line,
+.spelling-context {
+  margin: 0 0 0.2rem;
+  overflow-wrap: anywhere;
+}
+.spelling-list button {
+  min-height: 2.75rem;
+}

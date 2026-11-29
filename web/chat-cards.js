@@ -8,6 +8,7 @@
 import { CAPTURE_MESSAGES, FILE_ACCEPT, failureMessage, newClientId, prepareCapture, sendCapture, uploadIdFor } from "./shared/capture.js";
 import { DRAFT_MAX, DRAFT_POLL, DRAFT_TEXT, draftInput } from "./shared/drafts.js";
 import { feedbackCard } from "./task-drafts.js";
+import { createSpellCheck } from "./spelling.js";
 import {
   ANCHOR_LABELS, CHECK_MESSAGES, KIND_LABELS, OFFERED_KINDS, WORK_TYPES, WORK_TYPE_LABELS, checkPlan, chipText, confirmationBody,
   formatDeadline, initialChips, initialUndone, pasteBody,
@@ -175,7 +176,11 @@ export function createChatCards({
 
   // ---------- drafts (WP-117b, A-019) ----------
   function addDraft(taskId, { revised = false } = {}) {
-    return newCard({ kind: "draft", taskId, revised, state: "form", values: { text: "" }, files: [] });
+    // WP-118: Check my spelling on what he pasted, and the Spelling and punctuation panel beside the review
+    return newCard({
+      kind: "draft", taskId, revised, state: "form", values: { text: "" }, files: [],
+      spellBefore: createSpellCheck({ api, onChange: change }), spell: createSpellCheck({ api, onChange: change }),
+    });
   }
 
   // Waits until the files are read (the draft says "reading" until then), then asks for the review.
@@ -197,6 +202,8 @@ export function createChatCards({
 
   async function reviewCard(card) {
     card.state = "reviewing"; card.message = ""; change();
+    // B1: the spelling check runs beside the review, every time; its panel starts closed
+    if (card.spell.state.status === "idle") card.spell.run({ taskId: card.taskId, draftId: card.draftId });
     const r = await api.reviewDraft(card.taskId, card.draftId);
     if (r.kind !== "ok" || !r.body?.feedback) { card.state = "retry"; card.message = apiErrorMessage(r); change(); return; }
     card.state = "feedback";
@@ -260,6 +267,7 @@ export function createChatCards({
     area.value = card.values.text;
     area.addEventListener("input", () => { card.values.text = area.value; });
     form.append(area);
+    form.append(card.spellBefore.render(doc, `${card.key}-before`, { body: () => ({ text: area.value, taskId: card.taskId }) }));
     const filesId = `${card.key}-files`;
     form.append(
       make(doc, "label", { text: DRAFT_TEXT.filesLabel, attrs: { for: filesId } }),
@@ -304,6 +312,7 @@ export function createChatCards({
       return box;
     }
     box.append(feedbackCard(doc, card.feedback, { id: `${card.key}-fb` }));
+    box.append(card.spell.render(doc, `${card.key}-spell`, { panel: true, body: { taskId: card.taskId, draftId: card.draftId } }));
     box.append(make(doc, "p", { className: "hint", text: DRAFT_TEXT.askHint }));
     const revise = make(doc, "button", { className: "secondary", text: DRAFT_TEXT.revise, attrs: { type: "button", id: `${card.key}-revise` } });
     revise.addEventListener("click", () => {

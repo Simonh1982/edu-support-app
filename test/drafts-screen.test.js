@@ -71,6 +71,7 @@ test('the chat card: pasted draft → saved → reviewed → feedback, with Subm
   const api = {
     addDraft: async (taskId, body) => { calls.push(['add', taskId, body]); return { kind: 'ok', body: { draft: { id: 'draft_x', version: 2, state: 'ready' } } }; },
     reviewDraft: async (taskId, id) => { calls.push(['review', taskId, id]); return { kind: 'ok', body: { feedback: FEEDBACK } }; },
+    checkSpelling: async (body) => { calls.push(['spelling', body]); return { kind: 'ok', body: { suggestions: [{ original: 'groines', suggestion: 'groynes', type: 'spelling', count: 2, context: 'two rock groines were' }], checked: 'all' } }; },
   };
   const reviewed = [];
   const cards = createChatCards({ doc: doc(), api, workerUrl: 'https://w.example', getToken: () => 't', onReviewed: (id) => reviewed.push(id) });
@@ -85,7 +86,10 @@ test('the chat card: pasted draft → saved → reviewed → feedback, with Subm
   area.value = 'At Mappleton two rock groynes were built in 1991.';
   area.listeners.input();
   await cards.render(card).find((e) => e.tagName === 'FORM').listeners.submit({ preventDefault() {} });
-  assert.deepEqual(calls, [['add', 'task_1', { text: 'At Mappleton two rock groynes were built in 1991.' }], ['review', 'task_1', 'draft_x']]);
+  assert.deepEqual(calls, [['add', 'task_1', { text: 'At Mappleton two rock groynes were built in 1991.' }], ['spelling', { taskId: 'task_1', draftId: 'draft_x' }], ['review', 'task_1', 'draft_x']], 'the spelling check runs beside the review (WP-118, B1)');
+  const panel = cards.render(card).find((e) => e.tagName === 'DETAILS' && e.className.includes('spelling-panel'));
+  assert.equal(panel.open, false, 'the panel starts closed');
+  assert.match(panel.textContent, /Spelling and punctuation \(1\)[\s\S]*‘groynes’ instead of ‘groines’ \(2 times\)/);
   assert.deepEqual(reviewed, ['task_1']);
   li = cards.render(card);
   assert.ok(li.textContent.includes('Draft 2') && li.textContent.includes('Judge how far it worked') && li.textContent.includes(DRAFT_TEXT.revise));
