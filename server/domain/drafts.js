@@ -7,11 +7,12 @@
 // close to AI-written text stored for the task. Events hold ids and counts only, never text.
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
-import { newRecord } from '../storage/records.js';
+import { newRecord, ukIso } from '../storage/records.js';
 import { DomainError, bad, notFound, plainObject, onlyKeys, recordId, textField } from './fields.js';
 import { readTask, withTaskLock } from './tasks.js';
 import { readPlan, planForTutor } from './plan.js';
 import { openUpload } from './uploads.js';
+import { CLIENT_ID_PATTERN, uploadIdFor } from '../storage/inbox.js';
 import { saveAiTurn, listTaskTurns } from './work.js';
 import { taskForPrompt } from './conversations.js';
 import { buildRequest, loadProfileSettings, tagSafe, clip } from '../ai/prompt.js';
@@ -22,7 +23,7 @@ import { topicExtract } from '../curriculum.js';
 
 const ITEM_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/;
 
-export const DRAFT_LIMITS = Object.freeze({ text: 60_000, title: 80, items: 3, itemTitle: 80, itemText: 1200, strength: 600, illustration: 1500, pasteMatches: 5 });
+export const DRAFT_LIMITS = Object.freeze({ text: 60_000, title: 80, items: 3, itemTitle: 80, itemText: 1200, strength: 600, illustration: 1500, pasteMatches: 5, files: 10 });
 export const REVIEW_FEATURE = 'review';
 export const REVIEW_TIMEOUT_MS = 120_000;
 export const DRAFT_MESSAGES = Object.freeze({
@@ -31,6 +32,9 @@ export const DRAFT_MESSAGES = Object.freeze({
   noText: "That upload has no text to review.",
   notReady: "The tutor isn't ready yet. Your draft is saved; try again in a minute.",
   failed: "The tutor couldn't review your draft just now. Your draft is saved, so try again.",
+  badFiles: 'files must be a list of up to 10 capture IDs.',
+  stillReading: "Your draft is still being read. Try again in a moment.",
+  unreadable: "Your draft couldn't be read. Try photos of the pages, or paste it instead.",
 });
 
 export const draftPath = (taskId, id) => `tasks/${taskId}/drafts/${id}.json`;
@@ -53,12 +57,43 @@ async function requireTask(store, taskId) {
   return task;
 }
 
-/** His drafts for a task, oldest version first. */
-export async function listDrafts(store, taskId) {
+// WP-117b: a draft sent as files (photos of the pages, or a document) waits until each one is read.
+// Its state is worked out, never stored: ready (it has text), reading, or failed.
+async function uploadState(store, id) {
+  const r = await openUpload(store, id);
+  if (!r) return { status: 'waiting' };
+  if (r.contentKind !== 'own') return { status: 'failed', reason: 'not-own' };
+  if (r.status === 'done') return { status: 'done', text: typeof r.extractedText?.value === 'string' ? r.extractedText.value.trim() : '' };
+  if (r.status === 'failed') return { status: 'failed', reason: typeof r.failureReason === 'string' ? r.failureReason.slice(0, 40) : 'unreadable' };
+  return { status: 'reading' };
+}
+
+/**
+ * A draft whose files are all read gets their text (joined in the order sent) and is saved; one with
+ * a file that failed, or with no text, is marked failed. Returns the draft with `state` and `failureReason`.
+ */
+export async function settleDraft(store, d, { now = new Date() } = {}) {
+  if (d.text?.value) return { ...d, state: 'ready', failureReason: null };
+  const ids = Array.isArray(d.uploadIds) ? d.uploadIds : [];
+  if (!ids.length) return { ...d, state: 'failed', failureReason: 'empty' };
+  const states = [];
+  for (const id of ids) states.push(await uploadState(store, id));
+  const bad = states.find((x) => x.status === 'failed');
+  if (bad) return { ...d, state: 'failed', failureReason: bad.reason };
+  if (!states.every((x) => x.status === 'done')) return { ...d, state: 'reading', failureReason: null };
+  const value = states.map((x) => x.text).filter(Boolean).join('\n\n').slice(0, DRAFT_LIMITS.text);
+  if (!value) return { ...d, state: 'failed', failureReason: 'empty' };
+  const saved = { ...d, text: { value, author: 'learner' }, wordCount: wordCount(value), updatedAt: ukIso(now) };
+  await store.put(draftPath(d.taskId, d.id), saved);
+  return { ...saved, state: 'ready', failureReason: null };
+}
+
+/** His drafts for a task, oldest version first, each settled (see settleDraft). */
+export async function listDrafts(store, taskId, { settle = true } = {}) {
   const out = [];
   for (const id of await jsonIds(store, `tasks/${taskId}/drafts`)) {
     const d = await store.read(draftPath(taskId, id));
-    if (d && !d.deletedAt) out.push(d);
+    if (d && !d.deletedAt) out.push(settle ? await settleDraft(store, d) : d);
   }
   return out.sort((a, b) => a.version - b.version);
 }
@@ -77,7 +112,8 @@ export async function listFeedback(store, taskId) {
 export function draftView(d, feedback = []) {
   const mine = feedback.filter((f) => f.draftId === d.id).at(-1);
   return {
-    id: d.id, taskId: d.taskId, version: d.version, title: d.title, wordCount: d.wordCount, sourceUpload: d.sourceUpload ?? null,
+    id: d.id, taskId: d.taskId, version: d.version, title: d.title, wordCount: d.wordCount ?? null, sourceUpload: d.sourceUpload ?? null,
+    files: Array.isArray(d.uploadIds) ? d.uploadIds.length : 0, state: d.state ?? (d.text?.value ? 'ready' : 'reading'), failureReason: d.failureReason ?? null,
     createdAt: d.createdAt, reviewed: Boolean(mine), feedbackId: mine?.id ?? null,
   };
 }
@@ -97,16 +133,27 @@ export function feedbackView(f) {
 }
 
 /**
- * A new draft version on a task: body { text } (pasted) or { uploadId } (a file or photos he sent,
- * already read). His own words, exactly as written. Returns the draft view.
+ * A new draft version on a task: body { text } (pasted), { uploadId } (a file he sent, already read)
+ * or { files: [clientId] } (WP-117b: up to 10 files or photos sent to the inbox as his own writing,
+ * read in the background; the draft is "reading" until then). His own words, exactly as written.
+ * Returns the draft view.
  */
 export async function addDraft(store, taskId, body, { now = new Date() } = {}) {
   plainObject(body, 'draft');
-  onlyKeys(body, ['text', 'uploadId'], 'draft');
+  onlyKeys(body, ['text', 'uploadId', 'files'], 'draft');
   const task = await requireTask(store, taskId);
-  let text;
+  let text = null;
   let sourceUpload = null;
-  if (body.uploadId !== undefined) {
+  let uploadIds = null;
+  if (body.files !== undefined) {
+    if (!Array.isArray(body.files) || !body.files.length || body.files.length > DRAFT_LIMITS.files) throw bad(DRAFT_MESSAGES.badFiles);
+    uploadIds = [];
+    for (const clientId of body.files) {
+      if (typeof clientId !== 'string' || !CLIENT_ID_PATTERN.test(clientId)) throw bad(DRAFT_MESSAGES.badFiles);
+      const id = uploadIdFor(clientId);
+      if (!uploadIds.includes(id)) uploadIds.push(id);
+    }
+  } else if (body.uploadId !== undefined) {
     const uploadId = typeof body.uploadId === 'string' ? body.uploadId : '';
     const upload = await openUpload(store, uploadId);
     if (!upload) throw notFound('Upload');
@@ -120,13 +167,15 @@ export async function addDraft(store, taskId, body, { now = new Date() } = {}) {
     text = textField(body.text, 'text', { max: DRAFT_LIMITS.text, authors: ['learner'], defaultAuthor: 'learner', required: true });
   }
   return withTaskLock(`drafts:${task.id}`, async () => {
-    const version = (await listDrafts(store, task.id)).reduce((m, d) => Math.max(m, d.version ?? 0), 0) + 1;
+    const version = (await listDrafts(store, task.id, { settle: false })).reduce((m, d) => Math.max(m, d.version ?? 0), 0) + 1;
     const draft = newRecord('draft', {
-      taskId: task.id, version, title: `Draft ${version}`, text, wordCount: wordCount(text.value), sourceUpload, sharedWithParent: null,
+      taskId: task.id, version, title: `Draft ${version}`, text, wordCount: text ? wordCount(text.value) : null, sourceUpload,
+      ...(uploadIds ? { uploadIds } : {}), sharedWithParent: null,
     }, { createdBy: 'learner', now });
     await store.put(draftPath(task.id, draft.id), draft);
-    await store.logEvent('draft.added', { createdBy: 'learner', links: { taskId: task.id, draftId: draft.id }, payload: { version, words: draft.wordCount, from: sourceUpload ? 'upload' : 'paste' } });
-    return draftView(draft);
+    const from = uploadIds ? 'files' : sourceUpload ? 'upload' : 'paste';
+    await store.logEvent('draft.added', { createdBy: 'learner', links: { taskId: task.id, draftId: draft.id }, payload: { version, words: draft.wordCount, from, ...(uploadIds ? { files: uploadIds.length } : {}) } });
+    return draftView(uploadIds ? await settleDraft(store, draft, { now }) : draft);
   });
 }
 
@@ -245,8 +294,11 @@ export function reviewText(r) {
 export async function reviewDraft(store, taskId, draftId, ctx = {}) {
   const task = await requireTask(store, taskId);
   const id = recordId(draftId, 'draftId', { required: true });
-  const draft = await store.read(draftPath(task.id, id));
-  if (!draft || draft.deletedAt) throw notFound('Draft');
+  const stored = await store.read(draftPath(task.id, id));
+  if (!stored || stored.deletedAt) throw notFound('Draft');
+  const draft = await settleDraft(store, stored);
+  if (draft.state === 'reading') throw new DomainError(409, DRAFT_MESSAGES.stillReading);
+  if (draft.state === 'failed') throw new DomainError(409, DRAFT_MESSAGES.unreadable);
   const handle = ctx.getAi?.() ?? null;
   const model = handle?.models?.review;
   if (!handle?.ai || !model) throw new DomainError(503, DRAFT_MESSAGES.notReady);
@@ -319,7 +371,7 @@ export async function reviewDraft(store, taskId, draftId, ctx = {}) {
 
 /** The latest draft and its review, for a Review my work chat (WP-117a). */
 export async function reviewContext(store, taskId) {
-  const drafts = await listDrafts(store, taskId);
+  const drafts = (await listDrafts(store, taskId)).filter((d) => d.text?.value);
   const draft = drafts.at(-1);
   if (!draft) return { draft: '', feedback: '' };
   const f = (await listFeedback(store, taskId)).filter((x) => x.draftId === draft.id).at(-1);

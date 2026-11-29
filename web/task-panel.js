@@ -33,6 +33,7 @@ import { NOTEBOOK_TEXT, checkQuote } from "./shared/notebook.js";
 import { quoteForm } from "./notebook-parts.js";
 import { createTaskNotes } from "./task-notes.js";
 import { createTaskPlan } from "./task-plan.js";
+import { createTaskDrafts } from "./task-drafts.js";
 import { createTaskDetails } from "./task-details.js";
 
 const READY_STATES = new Set(["ready", "readyNoAi"]);
@@ -178,7 +179,7 @@ export function sourceItems(doc, sources, {
  * to the Worker inbox; without it, nothing can be attached. onTaskChanged() runs after a stage change.
  */
 export function createTaskPanel({
-  api, doc = document, now = () => new Date(), onSignedOut, onUnreachable, attach = null, onTaskChanged,
+  api, doc = document, now = () => new Date(), onSignedOut, onUnreachable, attach = null, onTaskChanged, onAddDraft = () => {},
   setTimer = (fn, ms) => setTimeout(fn, ms), clearTimer = (id) => clearTimeout(id),
 }) {
   const byId = (id) => doc.getElementById(id);
@@ -216,6 +217,8 @@ export function createTaskPanel({
   const notes = createTaskNotes({ api, doc, failed: (result) => failedCall(result) ?? "" });
   // WP-116: optional too
   const plan = createTaskPlan({ api, doc, failed: (result) => failedCall(result) ?? "" });
+  // WP-117b: his drafts and their feedback (optional too); Add a draft opens the card in a chat
+  const drafts = createTaskDrafts({ api, doc, now, failed: (result) => failedCall(result) ?? "", onAdd: (taskId) => onAddDraft(taskId) });
   // WP-135: optional too; a save updates the panel's copy of the task
   const details = createTaskDetails({
     api, doc, failed: (result) => failedCall(result) ?? "",
@@ -608,11 +611,13 @@ export function createTaskPanel({
       els.panel.hidden = true;
       notes?.clear();
       plan?.clear();
+      drafts?.clear();
       details?.clear();
       return undefined;
     }
     notes?.show(item.taskId);
     plan?.show(item.taskId, { open: openPlan });
+    drafts?.show(item.taskId);
     current = { item, task: null, sources: null, failed: false };
     // each part starts closed, so the conversation stays near the top on a phone
     for (const box of [els.question, els.sources, els.own, hasStage ? stageEls.box : null]) if (box) box.open = false;
@@ -642,6 +647,7 @@ export function createTaskPanel({
     if (!ready) stopPolling();
     notes?.setTutor(ready);
     plan?.setTutor(ready);
+    drafts?.setTutor(ready);
     details?.setTutor(ready);
     render();
     if (ready && !wasReady && current && (!current.task || !current.sources)) return load();
@@ -652,6 +658,7 @@ export function createTaskPanel({
   function clear() {
     notes?.clear();
     plan?.clear();
+    drafts?.clear();
     details?.clear();
     current = null;
     busy = false;
@@ -687,6 +694,8 @@ export function createTaskPanel({
   // WP-116: after a Plan my answer attempt, the plan may have its main point; quotes and notes can be pinned
   const refreshPlan = () => plan?.refresh();
   const openPlan = () => plan?.open();
+  // WP-117b: after a review in the chat
+  const refreshDrafts = () => drafts?.refresh();
 
-  return { show, setTutor, refresh, clear, openAttach, canAttach, refreshPlan, openPlan };
+  return { show, setTutor, refresh, clear, openAttach, canAttach, refreshPlan, openPlan, refreshDrafts };
 }

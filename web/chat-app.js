@@ -54,6 +54,7 @@ export const CHAT_TEXT = Object.freeze({
   pasteChip: "Adding a task",
   placeholderPaste: "Paste or type the task here: the whole thing, with any instructions…",
   sourceNeedsTask: "A source belongs to a task. Open the task (or add one with Paste a task) first.",
+  draftNeedsTask: "A draft belongs to a task. Open the task (or add one with Paste a task) first.",
   placeholderKind: (label) => `Start a new chat: ${label}…`,
   you: "You",
   tutor: "Tutor",
@@ -102,6 +103,8 @@ export function initChat({ doc = document, win = window } = {}) {
   const cards = createChatCards({
     doc, api, workerUrl: config.workerUrl, getToken: () => token, isReady: () => ready, resizeImage,
     onChange: () => render(), onAdded: (task) => taskAdded(task),
+    // WP-117b: the task panel's drafts list shows the new feedback too
+    onReviewed: (taskId) => { if (panelTask === taskId) panel?.refreshDrafts?.(); loadMenu(); },
   });
   const sources = createSourceCards({
     doc, api, isReady: () => ready, onChange: () => render(), onSignedOut: () => signedOut(), onUnreachable: () => wakeAgain(),
@@ -115,6 +118,7 @@ export function initChat({ doc = document, win = window } = {}) {
   const panel = createTaskPanel({
     api, doc, onSignedOut: () => signedOut(), onUnreachable: () => wakeAgain(),
     attach: { workerUrl: config.workerUrl, getToken: () => token, resizeImage }, onTaskChanged: () => loadMenu(),
+    onAddDraft: (taskId) => startDraft(taskId),
   });
   let panelTask = null;
   let sideOpen = false;
@@ -665,8 +669,7 @@ export function initChat({ doc = document, win = window } = {}) {
   }
   function openPlus() {
     closeHelp();
-    const source = els.plusMenu.querySelector('[data-add="source"]');
-    source?.setAttribute("aria-disabled", String(!taskContext()));
+    for (const what of ["source", "draft"]) els.plusMenu.querySelector(`[data-add="${what}"]`)?.setAttribute("aria-disabled", String(!taskContext()));
     els.plusMenu.hidden = false;
     els.plus.setAttribute("aria-expanded", "true");
     els.plusMenu.querySelector("button")?.focus();
@@ -695,8 +698,28 @@ export function initChat({ doc = document, win = window } = {}) {
       if (!taskId) { setText(els.note, CHAT_TEXT.sourceNeedsTask); els.plus.focus(); return; }
       const card = cards.addSource(taskId);
       win.setTimeout(() => doc.getElementById(`${card.key}-title`)?.focus(), 0);
-    }
+    } else if (what === "draft") startDraft(taskContext());
   });
+
+  // WP-117b (A-019): Add my draft opens the draft card in a Review my work chat on the task, so the
+  // chat that follows reads the draft and its feedback. Another kind of chat (or the task page)
+  // starts a new Review my work chat first.
+  async function startDraft(taskId) {
+    if (!taskId) { setText(els.note, CHAT_TEXT.draftNeedsTask); els.plus.focus(); return; }
+    if (!ready) { setText(els.note, CHAT_TEXT.waiting); return; }
+    closeSide();
+    if (!(view.kind === "chat" && conv?.taskId === taskId && conv.route === "review")) {
+      const started = await api.startConversation({ route: "review", taskId });
+      if (started.kind !== "ok" || typeof started.body?.conversation?.id !== "string") { failed(started); return; }
+      const id = started.body.conversation.id;
+      conv = { id, route: "review", taskId, name: null, turns: [], loaded: true };
+      pendingRoute = null;
+      side.setFocus({ kind: "chat", id });
+      show({ kind: "chat", id });
+    }
+    const card = cards.addDraft(taskId);
+    win.setTimeout(() => { doc.getElementById(`${card.key}-text`)?.focus(); jumpTo(els.view.scrollHeight); }, 0);
+  }
   for (const [input, source] of [[els.cameraInput, "camera"], [els.galleryInput, "gallery"], [els.fileInput, "file"]]) {
     input.addEventListener("change", () => {
       const files = Array.from(input.files ?? []);

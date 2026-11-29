@@ -56,6 +56,7 @@
           <li role="none"><button type="button" role="menuitem" data-add="file">Attach a file</button></li>
           <li role="none"><button type="button" role="menuitem" data-add="paste">Paste a task</button></li>
           <li role="none"><button type="button" role="menuitem" data-add="source">Add a source</button></li>
+          <li role="none"><button type="button" role="menuitem" data-add="draft">Add my draft</button></li>
         </ul>
         <input type="file" id="camera-input" accept="image/*" capture="environment" hidden>
         <input type="file" id="gallery-input" accept="image/*" multiple hidden>
@@ -183,6 +184,12 @@
             <summary>Your plan for this task</summary>
             <p id="task-panel-plan-status" class="status" role="status" aria-live="polite"></p>
             <div id="task-panel-plan-body"></div>
+          </details>
+          <!-- WP-117b (A-019): his drafts, each version with the tutor's feedback (build spec §9.3) -->
+          <details id="task-panel-drafts" class="more" hidden>
+            <summary id="task-panel-drafts-label">Your drafts for this task</summary>
+            <p id="task-panel-drafts-status" class="status" role="status" aria-live="polite"></p>
+            <div id="task-panel-drafts-body"></div>
           </details>
         </section>
       </div>

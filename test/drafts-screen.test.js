@@ -1,0 +1,197 @@
+// WP-117b (A-019): Review my work on the page, and drafts sent as files. A small fake DOM; real public
+// examples only (the Holderness coast).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { DRAFT_MAX, DRAFT_FILES, DRAFT_TEXT, draftInput, draftLine, feedbackParts } from '../web/shared/drafts.js';
+import { DRAFT_LIMITS, settleDraft, draftPath } from '../server/domain/drafts.js';
+import { createChatCards } from '../web/chat-cards.js';
+import { createTaskDrafts, feedbackCard } from '../web/task-drafts.js';
+import { makeEvent } from '../server/storage/records.js';
+import { matchApiRoute, handleApi } from '../server/api.js';
+import { uploadIdFor } from '../server/storage/inbox.js';
+
+const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+const FEEDBACK = {
+  id: 'feedback_x', draftId: 'draft_x', version: 2, title: 'Draft 2: Judge how far it worked', outcome: 'reviewed',
+  strength: 'Precise evidence from Mappleton.',
+  items: [{ id: 'fi_1', priority: 1, title: 'Judge how far it worked', detail: '"the beach got wider" describes an effect.', action: 'Add a judgement on success.', ao: 'AO3' }],
+  illustration: 'On a different topic: the congestion charge cut traffic, but unevenly.',
+  message: null,
+  pasteMatches: [{ excerpt: 'The Holderness coast is made of soft…', from: 'a tutor reply' }],
+};
+
+class El {
+  constructor(tag) { Object.assign(this, { tagName: tag.toUpperCase(), children: [], attributes: {}, dataset: {}, listeners: {}, value: '', ownText: '', hidden: false, disabled: false, open: false }); }
+  set textContent(v) { this.ownText = String(v); this.children = []; }
+  get textContent() { return this.ownText + this.children.map((c) => c.textContent).join(''); }
+  set className(v) { this.attributes.class = v; }
+  get className() { return this.attributes.class ?? ''; }
+  setAttribute(n, v) { this.attributes[n] = String(v); }
+  append(...n) { this.children.push(...n); }
+  replaceChildren(...n) { this.children = [...n]; }
+  addEventListener(t, fn) { this.listeners[t] = fn; }
+  all(match) { const out = []; const walk = (el) => { for (const c of el.children) { if (match(c)) out.push(c); walk(c); } }; walk(this); return out; }
+  find(match) { return this.all(match)[0]; }
+}
+const doc = (ids = []) => {
+  const els = Object.fromEntries(ids.map((id) => [id, new El('div')]));
+  return { els, createElement: (t) => new El(t), getElementById: (id) => els[id] ?? null };
+};
+const flush = async () => { for (let i = 0; i < 6; i += 1) await new Promise((r) => setImmediate(r)); };
+
+test('the page copies the server limits; what he gives is checked before anything is sent', () => {
+  assert.equal(DRAFT_MAX, DRAFT_LIMITS.text);
+  assert.equal(DRAFT_FILES, DRAFT_LIMITS.files);
+  assert.deepEqual(draftInput({ text: '  My paragraph.  ' }), { text: 'My paragraph.' });
+  assert.equal(draftInput({}).error, DRAFT_TEXT.needSomething);
+  assert.equal(draftInput({ text: 'x', files: [{}] }).error, DRAFT_TEXT.bothGiven);
+  assert.equal(draftInput({ files: Array.from({ length: 11 }, () => ({})) }).error, DRAFT_TEXT.tooMany);
+  assert.equal(draftInput({ text: 'x'.repeat(DRAFT_MAX + 1) }).error, DRAFT_TEXT.tooLong);
+  assert.equal(draftInput({ files: [{ name: 'a.pptx' }] }).files.length, 1);
+  assert.equal(draftLine({ title: 'Draft 2', wordCount: 640, createdAt: '2026-11-29T10:00:00Z' }, new Date('2026-11-29T12:00:00Z')), 'Draft 2 · 640 words · Today');
+  const parts = feedbackParts(FEEDBACK);
+  assert.deepEqual([parts.heading, parts.items[0].title, parts.items[0].action], ['Feedback on draft 2', 'Judge how far it worked (AO3)', 'Try this: Add a judgement on success.']);
+  assert.deepEqual(parts.close, ['“The Holderness coast is made of soft…” (close to a tutor reply)']);
+});
+
+test('the feedback card shows the strength, each point with its action, the other-topic idea and close matches', () => {
+  const card = feedbackCard(doc(), FEEDBACK);
+  const text = card.textContent;
+  for (const bit of ["What's working", 'Precise evidence', 'What to work on', 'Judge how far it worked (AO3)', 'Try this:', 'The idea, shown on a different topic', 'Close to text the tutor wrote', 'Put them in your own words']) assert.ok(text.includes(bit), bit);
+  const held = feedbackCard(doc(), { version: 1, items: [], message: 'That answer got too close…', pasteMatches: [] }).textContent;
+  assert.ok(held.includes('too close') && !held.includes('What to work on'));
+});
+
+test('the chat card: pasted draft → saved → reviewed → feedback, with Submit a revised version', async () => {
+  const calls = [];
+  const api = {
+    addDraft: async (taskId, body) => { calls.push(['add', taskId, body]); return { kind: 'ok', body: { draft: { id: 'draft_x', version: 2, state: 'ready' } } }; },
+    reviewDraft: async (taskId, id) => { calls.push(['review', taskId, id]); return { kind: 'ok', body: { feedback: FEEDBACK } }; },
+  };
+  const reviewed = [];
+  const cards = createChatCards({ doc: doc(), api, workerUrl: 'https://w.example', getToken: () => 't', onReviewed: (id) => reviewed.push(id) });
+  const card = cards.addDraft('task_1');
+  let li = cards.render(card);
+  assert.ok(li.textContent.includes('Paste your draft') && li.textContent.includes('PowerPoint'));
+  const area = li.find((e) => e.tagName === 'TEXTAREA');
+  assert.equal(area.attributes.maxlength, String(DRAFT_MAX));
+  const form = li.find((e) => e.tagName === 'FORM');
+  await form.listeners.submit({ preventDefault() {} });
+  assert.match(cards.render(card).textContent, /Paste your draft, or choose a file or photos, first/);
+  area.value = 'At Mappleton two rock groynes were built in 1991.';
+  area.listeners.input();
+  await cards.render(card).find((e) => e.tagName === 'FORM').listeners.submit({ preventDefault() {} });
+  assert.deepEqual(calls, [['add', 'task_1', { text: 'At Mappleton two rock groynes were built in 1991.' }], ['review', 'task_1', 'draft_x']]);
+  assert.deepEqual(reviewed, ['task_1']);
+  li = cards.render(card);
+  assert.ok(li.textContent.includes('Draft 2') && li.textContent.includes('Judge how far it worked') && li.textContent.includes(DRAFT_TEXT.revise));
+  li.find((e) => e.attributes.id === `${card.key}-revise`).listeners.click();
+  const next = cards.list().at(-1);
+  assert.deepEqual([next.kind, next.revised, next.state], ['draft', true, 'form']);
+  assert.match(cards.render(next).textContent, /Your revised version/);
+});
+
+test('the chat card waits while a file is read, and says so plainly when it could not be read', async () => {
+  let reads = 0;
+  const api = {
+    addDraft: async () => ({ kind: 'ok', body: { draft: { id: 'draft_y', version: 1, state: 'reading' } } }),
+    listDrafts: async () => ({ kind: 'ok', body: { drafts: [{ id: 'draft_y', state: (reads += 1) < 2 ? 'reading' : 'failed' }] } }),
+    reviewDraft: async () => assert.fail('never reviewed'),
+  };
+  const cards = createChatCards({ doc: doc(), api, workerUrl: 'https://w.example', getToken: () => 't', sleep: async () => {} });
+  const card = cards.addDraft('task_1');
+  card.values.text = 'pasted, but the server says it is reading (as for files)';
+  await cards.render(card).find((e) => e.tagName === 'FORM').listeners.submit({ preventDefault() {} });
+  assert.equal(reads, 2);
+  assert.equal(card.state, 'form');
+  assert.match(cards.render(card).textContent, /couldn't be read\. Try photos of the pages, or paste it instead/);
+});
+
+test('the task panel lists each version newest first, with Get feedback or the feedback, and Submit a revised version', async () => {
+  const d = doc(['task-panel-drafts', 'task-panel-drafts-label', 'task-panel-drafts-status', 'task-panel-drafts-body']);
+  const reviewedIds = [];
+  let reviewed = false;
+  const api = {
+    listDrafts: async () => ({ kind: 'ok', body: {
+      drafts: [{ id: 'draft_a', version: 1, title: 'Draft 1', wordCount: 300, state: 'ready', createdAt: '2026-11-29T10:00:00Z' }, { id: 'draft_b', version: 2, title: 'Draft 2', wordCount: 410, state: 'reading', createdAt: '2026-11-29T11:00:00Z' }],
+      feedback: reviewed ? [{ ...FEEDBACK, draftId: 'draft_a', version: 1 }] : [],
+    } }),
+    reviewDraft: async (taskId, id) => { reviewedIds.push(id); reviewed = true; return { kind: 'ok', body: { feedback: FEEDBACK } }; },
+  };
+  const added = [];
+  const part = createTaskDrafts({ api, doc: d, onAdd: (id) => added.push(id), now: () => new Date('2026-11-29T12:00:00Z') });
+  part.setTutor(true);
+  part.show('task_1');
+  await flush();
+  const body = d.els['task-panel-drafts-body'];
+  assert.equal(d.els['task-panel-drafts-label'].textContent, 'Your drafts for this task (2)');
+  const lines = body.all((e) => e.className === 'draft-line').map((e) => e.textContent);
+  assert.deepEqual(lines, ['Draft 2 · 410 words · Today', 'Draft 1 · 300 words · Today']);
+  assert.ok(body.textContent.includes(DRAFT_TEXT.stateReading));
+  body.find((e) => e.tagName === 'BUTTON' && e.textContent === DRAFT_TEXT.getFeedback).listeners.click();
+  await flush();
+  assert.deepEqual(reviewedIds, ['draft_a']);
+  assert.ok(body.textContent.includes(DRAFT_TEXT.showFeedback) && body.textContent.includes('Judge how far it worked'));
+  body.find((e) => e.tagName === 'BUTTON' && e.textContent === DRAFT_TEXT.revise).listeners.click();
+  assert.deepEqual(added, ['task_1']);
+});
+
+test('the page has the drafts part and Add my draft; Add my draft opens a Review my work chat', () => {
+  const html = read('web/index.html');
+  for (const id of ['task-panel-drafts', 'task-panel-drafts-label', 'task-panel-drafts-status', 'task-panel-drafts-body']) assert.ok(html.includes(`id="${id}"`), id);
+  assert.match(html, /data-add="draft">Add my draft</);
+  const app = read('web/chat-app.js');
+  assert.match(app, /startConversation\(\{ route: "review", taskId \}\)/);
+  assert.match(app, /else if \(what === "draft"\) startDraft\(taskContext\(\)\)/);
+  assert.doesNotMatch(read('web/task-drafts.js') + read('web/shared/drafts.js'), /innerHTML|confirm\(/);
+});
+
+// ---------- the server: a draft sent as files ----------
+
+async function setup() {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'wp117b-'));
+  const store = {
+    dir, events: [], status: () => ({ ready: true }),
+    async put(rel, record) { await mkdir(path.dirname(path.join(dir, rel)), { recursive: true }); await writeFile(path.join(dir, rel), JSON.stringify(record)); return record; },
+    async read(rel) { try { return JSON.parse(await readFile(path.join(dir, rel), 'utf8')); } catch { return null; } },
+    async logEvent(type, options = {}) { const e = makeEvent(type, options); store.events.push(e); return e; },
+  };
+  const call = (method, url, body) => handleApi({
+    match: matchApiRoute(method, url), pass: { role: 'learner' }, store, body, getCurriculum: () => null, getAi: () => null, settings: {}, log: { log() {}, error() {}, warn() {} },
+  });
+  const task = (await call('POST', '/api/tasks', { title: 'Holderness coast essay', questionText: 'Assess the success of coastal management along the Holderness coast.' })).body.task;
+  return { dir, store, call, task, done: () => rm(dir, { recursive: true, force: true }) };
+}
+
+test('a draft from files: reading until every file is read, then its text joined in order; a failed file says so', async () => {
+  const s = await setup();
+  try {
+    const ids = ['p20261129-page0001', 'p20261129-page0002'];
+    const r = await s.call('POST', `/api/tasks/${s.task.id}/drafts`, { files: ids });
+    assert.equal(r.status, 201);
+    assert.deepEqual([r.body.draft.state, r.body.draft.files, r.body.draft.wordCount], ['reading', 2, null]);
+    const up = (clientId, extra) => s.store.put(`uploads/${uploadIdFor(clientId)}.json`, { id: uploadIdFor(clientId), contentKind: 'own', ...extra });
+    await up(ids[0], { status: 'done', extractedText: { value: 'At Mappleton two rock groynes were built.', author: 'learner' } });
+    assert.equal((await s.call('GET', `/api/tasks/${s.task.id}/drafts`)).body.drafts[0].state, 'reading');
+    assert.equal((await s.call('POST', `/api/tasks/${s.task.id}/drafts/${r.body.draft.id}/review`)).status, 409);
+    await up(ids[1], { status: 'done', extractedText: { value: 'The beach got wider.', author: 'learner' } });
+    const list = (await s.call('GET', `/api/tasks/${s.task.id}/drafts`)).body.drafts;
+    assert.deepEqual([list[0].state, list[0].wordCount], ['ready', 11]);
+    const saved = await s.store.read(draftPath(s.task.id, r.body.draft.id));
+    assert.deepEqual(saved.text, { value: 'At Mappleton two rock groynes were built.\n\nThe beach got wider.', author: 'learner' });
+    assert.ok(!('state' in saved), 'the state is worked out, never stored');
+    assert.ok(!JSON.stringify(s.store.events).includes('Mappleton'));
+    // a brief sent by mistake, or a file that failed, can't become a draft
+    const bad = await settleDraft(s.store, { taskId: s.task.id, id: 'draft_z', uploadIds: [uploadIdFor('p20261129-brief001')] });
+    assert.equal(bad.state, 'reading');
+    await s.store.put(`uploads/${uploadIdFor('p20261129-brief001')}.json`, { id: uploadIdFor('p20261129-brief001'), contentKind: 'brief', status: 'done' });
+    assert.deepEqual([(await settleDraft(s.store, { taskId: s.task.id, id: 'draft_z', uploadIds: [uploadIdFor('p20261129-brief001')] })).state], ['failed']);
+    for (const files of [[], ['bad id!'], Array.from({ length: 11 }, (_, i) => `p20261129-many${String(i).padStart(4, '0')}`)]) {
+      assert.equal((await s.call('POST', `/api/tasks/${s.task.id}/drafts`, { files })).status, 400);
+    }
+  } finally { await s.done(); }
+});
