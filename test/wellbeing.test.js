@@ -100,7 +100,8 @@ async function setup({ ai = tutor(), wellbeing = fakeAlerts().wellbeing, log = s
     });
   };
   const task = (await call('POST', '/api/tasks', { title: 'Invented coast essay', questionText: 'Evaluate an invented sea wall.', topicIds: ['demo-geo-1a'] })).body.task;
-  const conv = (await call('POST', '/api/conversations', { route: 'research', taskId: task.id })).body.conversation;
+  // WP-140: research no longer waits for a go, so the attempt rules are tested on review
+  const conv = (await call('POST', '/api/conversations', { route: 'review', taskId: task.id })).body.conversation;
   return { store, call, task, conv };
 }
 

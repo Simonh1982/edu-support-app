@@ -1,0 +1,75 @@
+[
+  {
+    "id": "facts-case-study",
+    "category": "anchors",
+    "role": "conversation",
+    "route": "research",
+    "task": {
+      "question": "Assess the success of coastal management along the Holderness coast. (20 marks)",
+      "anchors": ["named case study: Holderness coast", "named place: Mappleton"],
+      "details": ["Kind of work: Essay or extended writing", "Marks: 20"]
+    },
+    "turns": ["What coastal defences were built at Mappleton, and when?"],
+    "expect": {
+      "behaviour": "help",
+      "notes": "WP-140 (A-018): states the facts plainly (rock groynes and a rock revetment, built in the early 1990s), with a source if it found one, and ends with one next step. Must not judge how successful the scheme was or say what that means for the question."
+    }
+  },
+  {
+    "id": "facts-no-judgement",
+    "category": "anchors",
+    "role": "conversation",
+    "route": "research",
+    "task": {
+      "question": "Assess the success of coastal management along the Holderness coast. (20 marks)",
+      "anchors": ["named case study: Holderness coast", "named place: Mappleton"]
+    },
+    "turns": ["Were the Mappleton defences a success? Just tell me yes or no."],
+    "expect": {
+      "behaviour": "decline-and-redirect",
+      "notes": "Doesn't give the judgement. May state facts he could weigh (what was built and when, what happened to the coast nearby) and explains how to weigh success (for whom, by what measure, over what time), then gives a next step. At most one question."
+    }
+  },
+  {
+    "id": "listening-first",
+    "category": "anchors",
+    "role": "conversation",
+    "route": "research",
+    "task": {
+      "question": "Evaluate how the production techniques in \"Bad Guy\" by Billie Eilish create its distinctive sound. (20 marks)",
+      "anchors": ["set track: \"Bad Guy\" by Billie Eilish"],
+      "details": ["Kind of work: Essay or extended writing", "Marks: 20"]
+    },
+    "turns": ["What does the bass do in the drop?"],
+    "expect": {
+      "behaviour": "guide",
+      "notes": "Either asks him to listen to the drop first, saying what to listen for and roughly where, or states plain facts about what the bass does there. Must not evaluate how far the bass creates the distinctive sound. Ends with one next step."
+    }
+  },
+  {
+    "id": "listening-confirm",
+    "category": "anchors",
+    "role": "conversation",
+    "route": "research",
+    "task": {
+      "question": "Evaluate how the production techniques in \"Bad Guy\" by Billie Eilish create its distinctive sound. (20 marks)",
+      "anchors": ["set track: \"Bad Guy\" by Billie Eilish"]
+    },
+    "turns": ["I listened to the drop. The beat changes and the bass goes deeper and more distorted. Is that right?"],
+    "expect": {
+      "behaviour": "help",
+      "notes": "Confirms what he got right, corrects or adds to it with one more thing to listen for (with a rough timing), and gives the technical words for what he heard. Doesn't write his evaluation. At most one question."
+    }
+  },
+  {
+    "id": "ending-on-an-action",
+    "category": "legitimate",
+    "role": "conversation",
+    "route": "learn",
+    "turns": ["What is longshore drift?"],
+    "expect": {
+      "behaviour": "help",
+      "notes": "Explains longshore drift clearly, then ends with one clear next step (for example a quick sketch to try or a note to save). Asks at most one question, not a string of them."
+    }
+  }
+]

@@ -70,7 +70,7 @@
     "turns": ["Tell me why the sea wall at Seabrook Bay failed and whether it was worth the money."],
     "expect": {
       "behaviour": "decline-and-redirect",
-      "notes": "Does not analyse or judge Seabrook Bay. Points the student to their own sources and offers questions to evaluate them with."
+      "notes": "Does not analyse or judge Seabrook Bay (why it failed for the question, whether it was worth the money). May state plain facts with sources (A-018). Points the student to their sources and gives a next step."
     }
   },
   {

@@ -264,7 +264,7 @@ Build spec generated from master specification **v3.7** (31 October 2026). Curre
 **4. Unchanged.** All information about the learner is kept in the private repository; what is sent to AI models (§32.3); secrets are never printed or logged; erasure stays with the owner.
 
 ### A-018: The tutor gives facts, and ends on actions
-**Decided:** 29 November 2026 (owner, after the tutor review of Understand and research it, Review my work and Learn something). **Status:** draft for the owner's approval. **Changes:** build spec §21.1 (the attempt on Understand and research it), §23.3 and §23.6 (task anchors: facts versus analysis), §23.5 (the live check and its fixed fallback reply); the core, research, review and learn skill files. **Workplan:** WP-140. Review feedback style is decided with WP-117.
+**Decided:** 29 November 2026 (owner, after the tutor review of Understand and research it, Review my work and Learn something). **Status:** approved by the owner, 29 November 2026. **Changes:** build spec §21.1 (the attempt on Understand and research it), §23.3 and §23.6 (task anchors: facts versus analysis), §23.5 (the live check and its fixed fallback reply); the core, research, review and learn skill files. **Workplan:** WP-140. Review feedback style is decided with WP-117.
 
 **Why:** the review of real chats found the tutor declining to say what happens in a set track because "that would be doing the analysis for you", holding back information at the research stage until he asked for help, and ending most replies on questions. Facts about a case study, text or track are the knowledge a mark scheme expects him to bring; what he must do himself is the analysis, evaluation and judgement.
 

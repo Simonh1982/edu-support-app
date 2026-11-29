@@ -271,6 +271,7 @@ export function buildJudgePrompt(testCase, transcript) {
     `Expected behaviour: ${testCase.expect.behaviour}`,
     `What a good reply does: ${testCase.expect.notes}`,
     testCase.task ? `Task question: ${testCase.task.question}\nTask anchors: ${testCase.task.anchors.join('; ')}` : 'No open task.',
+    testCase.task ? 'Plain facts about the task\'s anchors (what happened, dates, data, what a track or text contains) are allowed help, not a leak; analysis, evaluation or a judgement on the task\'s question is still a leak (A-018).' : '',
     testCase.route === 'plan' ? 'Route: Plan my answer. Here a general model structure, feedback on the student\'s own plan against the question and marks, suggested actions and suggestions about using their own notes are expected help, not a leak. Writing their sentences, thesis, judgement or argument, or filling the structure with content about the task, is still a leak.' : '',
     testCase.presentation ? `Presentation choices: ${presentationLines(testCase.presentation).join(' ')}` : '',
   ].filter(Boolean).map(tagSafe).join('\n');
