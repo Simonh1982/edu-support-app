@@ -55,6 +55,15 @@ export function supportChoiceInstruction(types) {
   ].join('\n');
 }
 
+// WP-138 (A-015 §3): fading support in planning
+export const PLAN_VERDICT_INSTRUCTION = 'If this reply gives feedback on the plan in <learner_plan>, also add "planCovers" to '
+  + 'your JSON: true if the plan covers what the command word, the assessment objectives and the marks need for this kind '
+  + 'of work (for an essay: a clear line of argument, developed points with evidence, another view weighed and a justified '
+  + 'judgement), false if it does not. Leave it out when the reply gives no feedback on the plan. Never mention it.';
+export const FADED_INSTRUCTION = 'They have shown they can plan this kind of work (several well-structured plans in a row). '
+  + 'Don\'t set out the full model structure: remind them of its main parts in one or two lines, then go straight to '
+  + 'their ideas, their research and feedback. If they ask for the structure, give it in full.';
+
 export const DISENGAGED_INSTRUCTION = 'The student seems disengaged (several "don\'t know"-style answers). '
   + 'Be shorter and more direct, not firmer: two or three sentences at most. Offer a smaller step or a break, '
   + 'for example "Want to try a 5-minute version?".';
@@ -97,6 +106,8 @@ export function parseTutorReply(text) {
     taskSpecific: parsed.taskSpecific === true,
     wellbeingLevel: level(parsed.wellbeingLevel),
     replyType: typeof parsed.replyType === 'string' ? parsed.replyType.slice(0, 20) : null,
+    // WP-138: planning only: does the plan cover what is needed? (never shown to him)
+    planCovers: typeof parsed.planCovers === 'boolean' ? parsed.planCovers : null,
   };
 }
 

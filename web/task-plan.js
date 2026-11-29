@@ -107,7 +107,17 @@ export function createTaskPlan({ api, doc = document, failed = () => "" }) {
       const addRow = make(doc, "div", { className: "plan-add" });
       addRow.append(make(doc, "label", { text: PLAN_TEXT.addSection, attrs: { for: "plan-add-section" } }));
       const select = make(doc, "select", { attrs: { id: "plan-add-section" } });
-      for (const { key, label } of plan.canAdd) select.append(make(doc, "option", { text: label, attrs: { value: key } }));
+      // WP-138: grouped under a heading for each kind of work, so the long list is easy to scan
+      let group = null;
+      let parent = select;
+      for (const { key, label, group: heading } of plan.canAdd) {
+        if (heading && heading !== group) {
+          group = heading;
+          parent = make(doc, "optgroup", { attrs: { label: heading } });
+          select.append(parent);
+        }
+        parent.append(make(doc, "option", { text: label, attrs: { value: key } }));
+      }
       select.value = plan.canAdd.some((x) => x.key === addChoice) ? addChoice : plan.canAdd[0].key;
       addChoice = select.value;
       select.addEventListener("change", () => { addChoice = select.value; });

@@ -121,8 +121,9 @@ export async function planView(store, plan, taskId, task = null) {
     id: p.id ?? null,
     taskId: p.taskId ?? taskId,
     sections: Object.fromEntries(layout.map((k) => [k, p.sections?.[k]?.value ?? ''])),
-    layout: layout.map((k) => ({ ...sectionInfo(k), max: sectionMax(k) })),
-    canAdd: addable(layout).map(({ key, label }) => ({ key, label })),
+    layout: layout.map((k) => { const { group, ...info } = sectionInfo(k); return { ...info, max: sectionMax(k) }; }),
+    // WP-138: grouped under headings in the Add a section list
+    canAdd: addable(layout).map(({ key, label, group }) => ({ key, label, group })),
     // no saved plan yet: the tutor can choose; older plans and changed task details can be fitted again
     layoutChosen: Boolean(plan && Array.isArray(plan.layout) && plan.layout.length),
     canRefit: Boolean(plan && (!Array.isArray(plan.layout) || (task && plan.layoutFor !== layoutFingerprint(task)))),
