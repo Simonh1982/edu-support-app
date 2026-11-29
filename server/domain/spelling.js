@@ -48,6 +48,7 @@ function changedWords(a, b) {
 }
 
 const lower = (s) => s.toLowerCase().replace(/’/g, "'");
+const wordsOf = (s) => lower(String(s)).split(/[^a-z0-9'-]+/).filter(Boolean);
 
 /** The surrounding words of text[at, at+len), on one line. */
 function contextAt(text, at, len) {
@@ -59,6 +60,11 @@ function contextAt(text, at, len) {
   if (cutBefore) before = before.replace(/^\S*\s/, '');
   if (cutAfter) after = after.replace(/\s\S*$/, '');
   return `${cutBefore ? '…' : ''}${before}${text.slice(at, at + len)}${after}${cutAfter ? '…' : ''}`.replace(/\s+/g, ' ').trim();
+}
+
+function sentenceStart(text, p) {
+  const before = text.slice(0, p).replace(/[ \t"'“‘(]+$/, '');
+  return before === '' || /[.!?:\n]$/.test(before);
 }
 
 /** Every place original appears in text as whole words. */
@@ -76,7 +82,7 @@ function places(text, original) {
  * Returns [{ original, suggestion, type, count, context }] in the order they first appear.
  */
 export function filterSpelling(items, text, keep = []) {
-  const keepSet = keep.map(lower).filter(Boolean);
+  const keepWordSet = new Set(keep.flatMap(wordsOf));
   const groups = new Map();
   for (const item of Array.isArray(items) ? items : []) {
     if (!item || typeof item !== 'object') continue;
@@ -87,9 +93,13 @@ export function filterSpelling(items, text, keep = []) {
     if (words(original).length > 4 || changedWords(original, suggestion) > 3) continue;
     if (editDistance(lower(original), lower(suggestion)) > Math.max(3, Math.ceil(original.length * 0.3))) continue;
     if (words(suggestion).some((w) => isUsSpelling(w.replace(/[^A-Za-z'’-]/g, '')))) continue;
-    if (keepSet.some((k) => k.includes(lower(original)) || words(lower(original)).some((w) => w.length > 3 && k.split(/\s+/).includes(w)))) continue;
+    // whole words only: a short word such as "its" is never kept because it is inside another word
+    const mine = wordsOf(original);
+    if (mine.length && (mine.every((w) => keepWordSet.has(w)) || mine.some((w) => w.length > 3 && keepWordSet.has(w)))) continue;
     const found = places(text, original);
     if (!found.length) continue;
+    // a capital letter mid-sentence is probably a name or a place (as for briefs, A-001): left alone
+    if (/^[A-Z]/.test(original) && !found.some((p) => sentenceStart(text, p))) continue;
     const key = `${original}\u0000${suggestion}`;
     if (!groups.has(key)) groups.set(key, { original, suggestion, type, count: found.length, context: contextAt(text, found[0], original.length), first: found[0] });
     if (groups.size >= SPELLING_LIMITS.items) break;
@@ -112,11 +122,15 @@ export function chunks(text) {
   return out.slice(0, SPELLING_LIMITS.chunks);
 }
 
-/** Names and terms to leave alone: the task's anchors and title, and its topics' titles. */
+// The named details to leave alone. Never the question or his main point (a thesis anchor is his own
+// writing, kept from his plan: live check, 29 Nov, where it hid every mistake in that sentence).
+export const KEEP_ANCHOR_TYPES = Object.freeze(['location', 'text', 'track']);
+
+/** Names and terms to leave alone: the task's named details and title, and its topics' titles. */
 export function keepWords(task, curriculum = null) {
   const out = [];
   if (task) {
-    for (const a of Array.isArray(task.anchors) ? task.anchors : []) if (a?.type !== 'question' && typeof a?.text?.value === 'string') out.push(a.text.value);
+    for (const a of Array.isArray(task.anchors) ? task.anchors : []) if (KEEP_ANCHOR_TYPES.includes(a?.type) && typeof a?.text?.value === 'string') out.push(a.text.value);
     if (typeof task.title === 'string') out.push(task.title);
     for (const id of Array.isArray(task.topicIds) ? task.topicIds : []) {
       const t = curriculum?.topics?.get?.(id);
