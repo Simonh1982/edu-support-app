@@ -314,10 +314,10 @@ test('not checked: a learn conversation, research with no task, and a reply to a
 test('checker calls count towards the daily limit; at the limit the fallback is shown, not an error', async () => {
   const ceiling = createAiCeiling({ limit: 1 });
   const { call, task, start, store } = await setup({ ceiling });
-  const c = await start({ route: 'plan', taskId: task.id });
+  const c = await start({ route: 'review', taskId: task.id });
   const r = await call('POST', `/api/conversations/${c.id}/messages`, { text: 'invented go' });
   assert.equal(r.status, 201);
-  assert.equal(r.body.turn.reply, FALLBACK_REPLIES.plan);
+  assert.equal(r.body.turn.reply, FALLBACK_REPLIES.review);
   assert.equal((await store.read(aiTurnPath(r.body.turn.id))).checkResult, 'fallback');
   await rm(store.dir, { recursive: true, force: true });
 });

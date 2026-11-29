@@ -1,8 +1,9 @@
-// WP-116: the task panel's "Your plan for this task" part (build spec §9.2): the five planning
-// prompts, each answered in his own words; notebook entries pinned beside the plan as references
+// WP-116: the task panel's "Your plan for this task" part (build spec §9.2): the planning sections
+// (WP-137, A-016: fitted to the kind of work by the tutor, from a fixed library; he can add and remove
+// them, and each saves when he leaves it), each answered in his own words; notebook entries pinned beside the plan as references
 // (never copied in, §29); and gaps to look into, his own or the tutor's questions from "What's
 // missing?". Needs the tutor; nothing is kept on the device except what he is typing, in memory.
-import { PLAN_SECTIONS, PLAN_SECTION_MAX, GAP_MAX, PLAN_TEXT, planChanges, checkGap } from "./shared/plan.js";
+import { GAP_MAX, PLAN_TEXT, planChanges, checkGap } from "./shared/plan.js";
 import { KIND_LABELS, notebookQuery } from "./shared/notebook.js";
 import { make } from "./notebook-parts.js";
 
@@ -35,10 +36,29 @@ export function createTaskPlan({ api, doc = document, failed = () => "" }) {
   let gapDraft = "";
   let busy = false;
   let finding = false;
+  let fitting = false;
+  let autoFitted = null; // the task the tutor was asked to fit, once per task
+  let addChoice = "";
 
-  const dirty = () => plan && PLAN_SECTIONS.some(({ key }) => (draft[key] ?? plan.sections[key] ?? "") !== (plan.sections[key] ?? ""));
+  const layoutOf = () => (Array.isArray(plan?.layout) ? plan.layout : []);
+  const dirty = () => plan && layoutOf().some(({ key }) => (draft[key] ?? plan.sections[key] ?? "") !== (plan.sections[key] ?? ""));
 
+  // redrawing replaces the boxes, so the one he is in keeps his place (an autosave runs as he moves on)
   function render() {
+    const active = doc.activeElement;
+    const keep = active && typeof active.id === "string" && els.body.contains?.(active)
+      ? { id: active.id, start: active.selectionStart, end: active.selectionEnd } : null;
+    draw();
+    if (keep) {
+      const again = byId(keep.id);
+      if (again && again !== active) {
+        again.focus?.({ preventScroll: true });
+        if (typeof keep.start === "number") { try { again.setSelectionRange(keep.start, keep.end); } catch { /* not a text box */ } }
+      }
+    }
+  }
+
+  function draw() {
     els.box.hidden = !taskId;
     if (!taskId) return;
     if (!plan) {
@@ -47,20 +67,55 @@ export function createTaskPlan({ api, doc = document, failed = () => "" }) {
     }
     const parts = [make(doc, "p", { className: "hint", text: PLAN_TEXT.intro })];
 
-    // the five prompts, his words only
+    // WP-137: older plans, or changed task details, can be fitted to the kind of work again
+    if (plan.canRefit && ready) {
+      const fitBox = make(doc, "div", { className: "plan-fit" });
+      fitBox.append(make(doc, "p", { className: "hint", text: PLAN_TEXT.fitNote }));
+      const b = button(doc, fitting ? PLAN_TEXT.fitting : PLAN_TEXT.fit, { action: "fit-layout" });
+      b.disabled = busy || fitting;
+      b.addEventListener("click", () => fit(true));
+      fitBox.append(b);
+      parts.push(fitBox);
+    }
+
+    // the sections, his words only
     const form = make(doc, "form", { className: "plan-form", attrs: { novalidate: "" } });
-    for (const { key, label } of PLAN_SECTIONS) {
+    for (const { key, label, hint, max } of layoutOf()) {
       const id = `plan-${key}`;
       form.append(make(doc, "label", { text: label, attrs: { for: id } }));
-      form.append(make(doc, "p", { className: "hint", text: PLAN_TEXT.hints[key], attrs: { id: `${id}-hint` } }));
-      const area = make(doc, "textarea", { attrs: { id, rows: key === "mainPoint" ? "2" : "4", maxlength: String(PLAN_SECTION_MAX), "aria-describedby": `${id}-hint` } });
+      if (hint) form.append(make(doc, "p", { className: "hint", text: hint, attrs: { id: `${id}-hint` } }));
+      const area = make(doc, "textarea", { attrs: { id, rows: key === "mainPoint" ? "2" : "4", maxlength: String(max ?? 3000), ...(hint ? { "aria-describedby": `${id}-hint` } : {}) } });
       area.value = draft[key] ?? plan.sections[key] ?? "";
       area.readOnly = !ready;
       area.addEventListener("input", () => {
         draft[key] = area.value;
         setText(els.status, dirty() ? PLAN_TEXT.unsaved : "");
       });
+      // WP-137: saved as he leaves the box, so the tutor always sees what he has written
+      // after the tap that moved him on has finished, so the redraw keeps the box he tapped
+      area.addEventListener("change", () => { setTimeout(() => { if (dirty()) saveSections({ auto: true }); }, 0); });
       form.append(area);
+      if (key !== "otherNotes" && ready) {
+        const remove = make(doc, "button", { className: "link-button", text: PLAN_TEXT.removeSection, attrs: { type: "button", "aria-label": `${PLAN_TEXT.removeSection}: ${label}` } });
+        remove.dataset.action = "remove-section";
+        remove.disabled = busy;
+        remove.addEventListener("click", () => removeSection(key));
+        form.append(remove);
+      }
+    }
+    if (ready && Array.isArray(plan.canAdd) && plan.canAdd.length) {
+      const addRow = make(doc, "div", { className: "plan-add" });
+      addRow.append(make(doc, "label", { text: PLAN_TEXT.addSection, attrs: { for: "plan-add-section" } }));
+      const select = make(doc, "select", { attrs: { id: "plan-add-section" } });
+      for (const { key, label } of plan.canAdd) select.append(make(doc, "option", { text: label, attrs: { value: key } }));
+      select.value = plan.canAdd.some((x) => x.key === addChoice) ? addChoice : plan.canAdd[0].key;
+      addChoice = select.value;
+      select.addEventListener("change", () => { addChoice = select.value; });
+      const add = button(doc, PLAN_TEXT.addSectionButton, { action: "add-section", label: PLAN_TEXT.addSection });
+      add.disabled = busy;
+      add.addEventListener("click", () => addSection(select.value));
+      addRow.append(select, add);
+      form.append(addRow);
     }
     const row = make(doc, "div", { className: "actions" });
     const save = make(doc, "button", { className: "primary", text: busy ? PLAN_TEXT.saving : PLAN_TEXT.save, attrs: { type: "submit" } });
@@ -194,9 +249,47 @@ export function createTaskPlan({ api, doc = document, failed = () => "" }) {
     }
     notes = n.kind === "ok" && Array.isArray(n.body?.entries) ? n.body.entries : [];
     render();
+    // WP-137 (A-016 §2): no plan yet, so the tutor fits the sections to the task (once per task)
+    if (plan && !plan.layoutChosen && autoFitted !== taskId) {
+      autoFitted = taskId;
+      await fit(false);
+    }
   }
 
-  async function send(body, after = () => {}) {
+  async function fit(refresh) {
+    if (fitting || busy || !ready || !taskId) return;
+    if (refresh && dirty()) await saveSections({ auto: true });
+    const mine = generation;
+    fitting = true;
+    setText(els.status, PLAN_TEXT.fitting);
+    render();
+    const result = await api.fitPlanLayout(taskId, { refresh });
+    fitting = false;
+    if (mine !== generation) return;
+    if (result.kind === "ok" && result.body?.plan) {
+      plan = result.body.plan;
+      setText(els.status, "");
+    } else {
+      setText(els.status, failed(result) || (typeof result.body?.error === "string" ? result.body.error : PLAN_TEXT.failed));
+    }
+    render();
+  }
+
+  async function addSection(key) {
+    if (!key) return;
+    if (dirty()) await saveSections({ auto: true });
+    await send({ addSection: key }, () => { addChoice = ""; });
+  }
+
+  async function removeSection(key) {
+    if (dirty()) await saveSections({ auto: true });
+    await send({ removeSection: key }, () => {
+      delete draft[key];
+      setText(els.status, PLAN_TEXT.removed);
+    });
+  }
+
+  async function send(body, after = () => {}, { auto = false } = {}) {
     if (busy || !ready || !taskId) return;
     busy = true;
     render();
@@ -206,8 +299,9 @@ export function createTaskPlan({ api, doc = document, failed = () => "" }) {
       plan = result.body.plan;
       after();
       if (body.sections) {
-        draft = {};
-        setText(els.status, PLAN_TEXT.saved);
+        // keep anything typed since this save began
+        for (const [k, v] of Object.entries(body.sections)) if ((draft[k] ?? "").trim() === v) delete draft[k];
+        setText(els.status, auto ? PLAN_TEXT.autosaved : PLAN_TEXT.saved);
       }
     } else {
       setText(els.status, failed(result) || (typeof result.body?.error === "string" ? result.body.error : PLAN_TEXT.failed));
@@ -215,10 +309,10 @@ export function createTaskPlan({ api, doc = document, failed = () => "" }) {
     render();
   }
 
-  function saveSections() {
+  function saveSections({ auto = false } = {}) {
     if (!plan) return undefined;
-    const merged = Object.fromEntries(PLAN_SECTIONS.map(({ key }) => [key, draft[key] ?? plan.sections[key] ?? ""]));
-    const changes = planChanges(merged, plan.sections);
+    const merged = Object.fromEntries(layoutOf().map(({ key }) => [key, draft[key] ?? plan.sections[key] ?? ""]));
+    const changes = planChanges(merged, plan.sections, layoutOf());
     if (changes.error) {
       setText(els.status, changes.error);
       byId(`plan-${changes.field}`)?.focus();
@@ -228,7 +322,7 @@ export function createTaskPlan({ api, doc = document, failed = () => "" }) {
       setText(els.status, PLAN_TEXT.saved);
       return undefined;
     }
-    return send({ sections: changes.sections });
+    return send({ sections: changes.sections }, () => {}, { auto });
   }
 
   async function findGaps() {
@@ -258,6 +352,8 @@ export function createTaskPlan({ api, doc = document, failed = () => "" }) {
     gapDraft = "";
     busy = false;
     finding = false;
+    fitting = false;
+    addChoice = "";
     els.box.open = open;
     setText(els.status, "");
     return load();

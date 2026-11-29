@@ -191,7 +191,7 @@ Build spec generated from master specification **v3.7** (31 October 2026). Curre
 **4. Review point:** if a way to flag a poor reply is wanted later, add it behind the reply's own menu rather than under every reply.
 
 ### A-015: Planning that teaches structure and gives feedback, and a build-up check instead of the help limit
-**Decided:** 29 November 2026 (owner, after the tutor review of Plan my answer). **Status:** draft for the owner's approval. **Changes:** build spec §8 and §8.1 (task details), §9.2 (Plan my answer), §21.1 (the attempt on this route), §23.3 (what counts as a plan, on this route only), §23.5 (the live check for planning), §23.6 and Appendix C.2 item 3 (the per-task tally); blueprint §7.7. **Workplan:** new packages after WP-134, before WP-117.
+**Decided:** 29 November 2026 (owner, after the tutor review of Plan my answer). **Status:** approved by the owner, 29 November 2026. **Changes:** build spec §8 and §8.1 (task details), §9.2 (Plan my answer), §21.1 (the attempt on this route), §23.3 (what counts as a plan, on this route only), §23.5 (the live check for planning), §23.6 and Appendix C.2 item 3 (the per-task tally); blueprint §7.7. **Workplan:** new packages after WP-134, before WP-117.
 
 **Why:** the guardrails were written mainly to stop the app being used to cheat. On planning they went further than that: the tutor may not show any structure, gives gaps only as questions, can't see his plan, and falls back to questions only. Students who find it hard to turn knowledge into an argued essay need the opposite: a clear model of what a good answer contains, direct feedback against what the question rewards, and help using their own research. The help limit (§23.6) was set provisionally, without discussion, and makes long, ordinary chats frustrating.
 
@@ -229,7 +229,7 @@ Build spec generated from master specification **v3.7** (31 October 2026). Curre
 **Open points for the packages:** how many plans count as "a few" (proposed: three in a row); exactly when the build-up step-back relaxes (proposed: after three replies in that chat pass the check); whether the fixed questions-only fallback after a second failed draft should also change (to be looked at in the review of the research route).
 
 ### A-016: A plan panel that fits the kind of work
-**Decided:** 29 November 2026 (owner). **Status:** draft for the owner's approval. **Changes:** build spec §9.2 (the planning prompts), together with A-015. **Workplan:** WP-137.
+**Decided:** 29 November 2026 (owner). **Status:** approved by the owner, 29 November 2026. **Changes:** build spec §9.2 (the planning prompts), together with A-015. **Workplan:** WP-137.
 
 **Why:** the five planning prompts (§9.2) suit an argued essay. They fit a presentation, a performance, a production or a short worksheet badly, and they take no account of how much space or how many marks there are.
 
@@ -251,7 +251,7 @@ Build spec generated from master specification **v3.7** (31 October 2026). Curre
 **4. Unchanged.** Every section holds only his own words (§9.2, §29); pinned references, Gaps to look into and What's missing? stay; existing plans keep their five sections as the essay layout. The tutor reads the panel and gives feedback on it as A-015 §2 sets out.
 
 ### A-017: Privacy: real curriculum examples allowed in public; standing permission to read records
-**Decided:** 29 November 2026 (owner). **Status:** draft for the owner's approval. **Changes:** build spec §32.2 ("holds only code, the AI's skill files and invented test data", and "Keeping the public repository clean"); the privacy sections of both repositories' `CLAUDE.md`.
+**Decided:** 29 November 2026 (owner). **Status:** approved by the owner, 29 November 2026. **Changes:** build spec §32.2 ("holds only code, the AI's skill files and invented test data", and "Keeping the public repository clean"); the privacy sections of both repositories' `CLAUDE.md`.
 
 **Why:** the strict rule (invented examples only, nothing from the private repository) made live checks, evals and tests less realistic, and made every diagnosis wait for permission. The real concern is personal information about the learner, not curriculum content: he uses the app with real curriculum material anyway.
 

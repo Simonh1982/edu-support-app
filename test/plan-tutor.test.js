@@ -54,7 +54,7 @@ test('planning: no go first, the Plan skill, his saved plan and his earlier word
   try {
     const research = (await s.call('POST', '/api/conversations', { route: 'research', taskId: s.task.id })).body.conversation;
     await s.call('POST', `/api/conversations/${research.id}/messages`, { text: 'Invented: groynes trap sand so the beach stays wider' });
-    await s.call('PATCH', `/api/tasks/${s.task.id}/plan`, { sections: { mainPoint: 'Invented point about cost', evidence: 'Invented evidence list' } });
+    await s.call('PATCH', `/api/tasks/${s.task.id}/plan`, { sections: { mainPoint: 'Invented point about cost', point1: 'Invented evidence list' } });
     const plan = (await s.call('POST', '/api/conversations', { route: 'plan', taskId: s.task.id })).body.conversation;
     const r = await s.call('POST', `/api/conversations/${plan.id}/messages`, { text: "I'm stuck" });
     assert.equal(r.status, 201);
@@ -62,7 +62,7 @@ test('planning: no go first, the Plan skill, his saved plan and his earlier word
     const { system, prompt } = s.tutor.at(-1);
     assert.match(system, /Show a model structure/);
     assert.match(system, /Don't wait for a go first, and don't reply only with questions/);
-    assert.match(prompt, /<learner_plan>What is your main point\?\nInvented point about cost[\s\S]*Not written yet: Is there another view\?[\s\S]*<\/learner_plan>/);
+    assert.match(prompt, /<learner_plan>Your overall argument, in a sentence or two\nInvented point about cost\n\nPoint 1: [^\n]*\nInvented evidence list[\s\S]*Not written yet: What is the task asking you to do\?[\s\S]*<\/learner_plan>/);
     assert.match(prompt, /<earlier_learner_words>- Invented: groynes trap sand so the beach stays wider<\/earlier_learner_words>/);
     assert.match(prompt, /Kind of work: Essay or extended writing/);
     assert.equal(s.store.events.filter((e) => e.type === 'attempt.recorded').length, 1, 'only the research go was an attempt');
@@ -105,8 +105,9 @@ test('planning replies are not limited and do not count towards the help limit',
 test('planForTutor and earlierWords: his words only, empty sections named, this chat and removed text left out', () => {
   assert.equal(planForTutor(null), '');
   const text = planForTutor({ sections: { judgement: { value: 'Invented judgement', author: 'learner' } }, gaps: [{ text: { value: 'Invented gap?' }, done: false }, { text: { value: 'Done gap?' }, done: true }] });
-  assert.match(text, /What judgement can you justify\?\nInvented judgement/);
-  assert.match(text, /Not written yet: What is your main point\? \/ What evidence supports it\?/);
+  // an older plan with no layout keeps the original five sections
+  assert.match(text, /Your judgement, and why\nInvented judgement/);
+  assert.match(text, /Not written yet: Your overall argument, in a sentence or two \/ What evidence supports it\?/);
   assert.match(text, /Gaps to look into:\n- Invented gap\?/);
   assert.doesNotMatch(text, /Done gap/);
   const turns = [

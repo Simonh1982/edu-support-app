@@ -12,6 +12,9 @@ import { parseJsonReply } from '../ai/json.js';
 import { errorSummary } from '../ai/copilot.js';
 import { liveCheck, askChecker, CHECK_FEATURE } from '../ai/check.js';
 import { saveAiTurn } from './work.js';
+import {
+  LAYOUT_FEATURE, LAYOUT_LIMITS, addable, chooseLayout, cleanLayout, layoutFingerprint, parseInstance, resolveLayout, sectionInfo,
+} from './plan-layout.js';
 
 // The §9.2 planning prompts, in order. The screen shows the question; the plan keeps his answer.
 export const PLAN_SECTIONS = Object.freeze([
@@ -32,6 +35,11 @@ export const PLAN_MESSAGES = Object.freeze({
   tooClose: "I couldn't suggest gaps without getting too close to your answer. Look again at the question: what would you need to show?",
   noGaps: "Nothing obvious is missing. Check each point has evidence you could name.",
   gapsFull: `A plan can list up to ${PLAN_LIMITS.gaps} gaps. Tick off or remove some first.`,
+  // WP-137 (A-016)
+  notInLayout: 'That section is not in this plan. Add it first.',
+  cantAdd: 'That section is already in the plan, or is not one you can add.',
+  cantRemove: "Other notes can't be removed.",
+  otherNotesFull: `Other notes would be over ${LAYOUT_LIMITS.otherNotes.toLocaleString('en-GB')} characters. Tidy them first, then remove the section.`,
   notInNotebook: 'That notebook entry is no longer there.',
 });
 
@@ -61,19 +69,49 @@ async function requireTask(store, taskId) {
   return task;
 }
 
-function emptyPlan(taskId, now) {
+// WP-137: a new plan starts with the task's default layout (the tutor's choice replaces it, see fitLayout)
+function emptyPlan(task, now, layout = null) {
   return newRecord('plan', {
-    taskId,
-    sections: Object.fromEntries(PLAN_KEYS.map((k) => [k, null])),
+    taskId: task.id,
+    sections: {},
+    layout: layout ?? resolveLayout(null, task),
+    layoutFor: layoutFingerprint(task),
+    layoutBy: layout ? 'tutor' : 'default',
     pinned: [],
     gaps: [],
     sharedWithParent: null,
   }, { createdBy: 'learner', now });
 }
 
-/** The plan for the screen: its sections, pinned entries (as list views) and gaps. */
-export async function planView(store, plan, taskId) {
+const sectionMax = (key) => (key === 'otherNotes' ? LAYOUT_LIMITS.otherNotes : PLAN_LIMITS.section);
+
+/**
+ * Sections that leave the layout keep his words: their text is added to Other notes, under its label.
+ * Returns the new sections, or throws when Other notes would be too long.
+ */
+function keepRemovedText(sections, layout) {
+  const out = { ...sections };
+  const moved = [];
+  for (const [key, value] of Object.entries(sections)) {
+    if (key === 'otherNotes' || layout.includes(key) || !value?.value) continue;
+    moved.push(`${sectionInfo(key)?.label ?? key}: ${value.value}`);
+    delete out[key];
+  }
+  if (moved.length) {
+    const text = [out.otherNotes?.value ?? '', ...moved].filter(Boolean).join('\n\n');
+    if (text.length > LAYOUT_LIMITS.otherNotes) throw bad(PLAN_MESSAGES.otherNotesFull);
+    out.otherNotes = { value: text, author: 'learner' };
+  }
+  return out;
+}
+
+/**
+ * The plan for the screen: its layout (label, hint and limit for each section), his words in each,
+ * the sections he can add, whether the layout could be fitted to the task again, pinned entries and gaps.
+ */
+export async function planView(store, plan, taskId, task = null) {
   const p = plan ?? { taskId, sections: {}, pinned: [], gaps: [] };
+  const layout = resolveLayout(plan, task);
   const pinned = [];
   for (const id of p.pinned ?? []) {
     const entry = await readEntry(store, id);
@@ -82,7 +120,12 @@ export async function planView(store, plan, taskId) {
   return {
     id: p.id ?? null,
     taskId: p.taskId ?? taskId,
-    sections: Object.fromEntries(PLAN_KEYS.map((k) => [k, p.sections?.[k]?.value ?? ''])),
+    sections: Object.fromEntries(layout.map((k) => [k, p.sections?.[k]?.value ?? ''])),
+    layout: layout.map((k) => ({ ...sectionInfo(k), max: sectionMax(k) })),
+    canAdd: addable(layout).map(({ key, label }) => ({ key, label })),
+    // no saved plan yet: the tutor can choose; older plans and changed task details can be fitted again
+    layoutChosen: Boolean(plan && Array.isArray(plan.layout) && plan.layout.length),
+    canRefit: Boolean(plan && (!Array.isArray(plan.layout) || (task && plan.layoutFor !== layoutFingerprint(task)))),
     pinned,
     gaps: (p.gaps ?? []).map((g) => ({ id: g.id, text: g.text?.value ?? '', author: g.text?.author ?? null, done: g.done === true })),
     updatedAt: p.updatedAt ?? null,
@@ -110,22 +153,39 @@ async function syncThesis(store, taskId, mainPoint, { now }) {
  */
 export async function updatePlan(store, taskId, body, { now = new Date() } = {}) {
   plainObject(body, 'plan');
-  onlyKeys(body, ['sections', 'pin', 'addGap', 'gap'], 'plan');
+  onlyKeys(body, ['sections', 'pin', 'addGap', 'gap', 'addSection', 'removeSection'], 'plan');
   const task = await requireTask(store, taskId);
   let mainPointChanged = false;
   const result = await withTaskLock(`plan:${task.id}`, async () => {
-    const current = (await readPlan(store, task.id)) ?? emptyPlan(task.id, now);
+    const current = (await readPlan(store, task.id)) ?? emptyPlan(task, now);
     const changes = {};
+    let layout = resolveLayout(current, task);
+    // WP-137 (A-016 §3): he can add a section from the library, or remove one (its words go to Other notes)
+    if (body.addSection !== undefined) {
+      const key = typeof body.addSection === 'string' ? body.addSection : '';
+      if (!addable(layout).some((x) => x.key === key)) throw bad(PLAN_MESSAGES.cantAdd);
+      layout = cleanLayout([...layout.filter((k) => k !== 'otherNotes'), key]);
+      changes.layout = layout;
+    }
+    if (body.removeSection !== undefined) {
+      const key = typeof body.removeSection === 'string' ? body.removeSection : '';
+      if (key === 'otherNotes') throw bad(PLAN_MESSAGES.cantRemove);
+      if (!layout.includes(key)) throw bad(PLAN_MESSAGES.notInLayout);
+      layout = layout.filter((k) => k !== key);
+      changes.layout = layout;
+      changes.sections = keepRemovedText(current.sections ?? {}, layout);
+      mainPointChanged = key === 'mainPoint' && Boolean(current.sections?.mainPoint?.value);
+    }
     if (body.sections !== undefined) {
       plainObject(body.sections, 'sections');
-      onlyKeys(body.sections, PLAN_KEYS, 'sections');
-      const sections = { ...current.sections };
+      const sections = { ...(changes.sections ?? current.sections ?? {}) };
       for (const key of Object.keys(body.sections)) {
+        if (!layout.includes(key)) throw bad(PLAN_MESSAGES.notInLayout);
         const value = body.sections[key];
         sections[key] = value === '' || value === null ? null
-          : textField(value, key, { max: PLAN_LIMITS.section, authors: ['learner'], defaultAuthor: 'learner' });
+          : textField(value, key, { max: sectionMax(key), authors: ['learner'], defaultAuthor: 'learner' });
       }
-      mainPointChanged = (sections.mainPoint?.value ?? '') !== (current.sections?.mainPoint?.value ?? '');
+      mainPointChanged = mainPointChanged || (sections.mainPoint?.value ?? '') !== (current.sections?.mainPoint?.value ?? '');
       changes.sections = sections;
     }
     if (body.pin !== undefined) {
@@ -159,7 +219,7 @@ export async function updatePlan(store, taskId, body, { now = new Date() } = {})
       createdBy: 'learner',
       links: { taskId: task.id },
       payload: {
-        sections: PLAN_KEYS.filter((k) => next.sections?.[k]).length,
+        sections: resolveLayout(next, task).filter((k) => next.sections?.[k]).length,
         pinned: (next.pinned ?? []).length,
         gaps: (next.gaps ?? []).length,
       },
@@ -167,7 +227,44 @@ export async function updatePlan(store, taskId, body, { now = new Date() } = {})
     return next;
   });
   if (mainPointChanged) await syncThesis(store, task.id, result.sections?.mainPoint?.value ?? '', { now });
-  return planView(store, result, task.id);
+  return planView(store, result, task.id, task);
+}
+
+/**
+ * WP-137 (A-016 §2–§3): the tutor fits the plan's sections to the task. With no plan yet it chooses
+ * (or the default rule does); refresh fits an existing plan again (an older five-section plan, or
+ * after the task details changed). His words are always kept: text in sections that leave the
+ * layout moves to Other notes. Returns the plan view.
+ */
+export async function fitLayout(store, taskId, ctx = {}, { refresh = false } = {}) {
+  const task = await requireTask(store, taskId);
+  const now = ctx.now ?? new Date();
+  const before = await readPlan(store, task.id);
+  if (before && !refresh) return planView(store, before, task.id, task);
+  const chosen = await chooseLayout(task, ctx);
+  if (chosen.model) {
+    await saveAiTurn(store, { feature: LAYOUT_FEATURE, role: 'light', model: chosen.model, taskId: task.id, latencyMs: chosen.ms ?? 0, success: chosen.by === 'tutor' }, { now });
+  }
+  let mainPointGone = false;
+  const result = await withTaskLock(`plan:${task.id}`, async () => {
+    const current = await readPlan(store, task.id);
+    if (current && !refresh) return current;
+    const next = current
+      ? updateRecord(current, {
+        layout: chosen.layout,
+        layoutFor: layoutFingerprint(task),
+        layoutBy: chosen.by,
+        sections: keepRemovedText(current.sections ?? {}, chosen.layout),
+      }, { now })
+      : emptyPlan(task, now, chosen.by === 'tutor' ? chosen.layout : null);
+    mainPointGone = Boolean(current?.sections?.mainPoint?.value) && !chosen.layout.includes('mainPoint');
+    await store.put(planPath(task.id), next);
+    await store.logEvent('plan.layout', { createdBy: 'learner', links: { taskId: task.id }, payload: { by: chosen.by, sections: next.layout.length } });
+    return next;
+  });
+  if (mainPointGone) await syncThesis(store, task.id, '', { now });
+  ctx.log?.log?.(`[plan] layout: ${chosen.by}, ${result.layout?.length ?? 0} sections`);
+  return planView(store, result, task.id, task);
 }
 
 /**
@@ -184,8 +281,9 @@ export async function mainPointFromAttempt(store, taskId, text, { now = new Date
 
 /** The plan as text for the tutor, his words only, in his section order. */
 export function planText(plan) {
-  return PLAN_SECTIONS
-    .map((s) => (plan?.sections?.[s.key]?.value ? `${s.label}\n${plan.sections[s.key].value}` : ''))
+  if (!plan) return '';
+  return resolveLayout(plan)
+    .map((k) => (plan.sections?.[k]?.value ? `${sectionInfo(k)?.label ?? k}\n${plan.sections[k].value}` : ''))
     .filter(Boolean).join('\n\n');
 }
 
@@ -196,7 +294,7 @@ export function planText(plan) {
 export function planForTutor(plan) {
   if (!plan) return '';
   const written = planText(plan);
-  const empty = PLAN_SECTIONS.filter((s) => !plan.sections?.[s.key]?.value).map((s) => s.label);
+  const empty = resolveLayout(plan).filter((k) => k !== 'otherNotes' && !plan.sections?.[k]?.value).map((k) => sectionInfo(k)?.label ?? k);
   const gaps = (plan.gaps ?? []).filter((g) => g && g.done !== true && g.text?.value).map((g) => `- ${g.text.value}`);
   return [
     written,
@@ -279,14 +377,14 @@ export async function findGaps(store, taskId, ctx = {}) {
   log.log(`[plan] gaps: ${checkResult === 'fallback' ? 'too close' : `${chosen.gaps.length} found`}`);
   if (checkResult === 'fallback') {
     await store.logEvent('plan.gaps', { createdBy: 'learner', links: { taskId: task.id }, payload: { outcome: 'too-close', count: 0 } });
-    return { outcome: 'too-close', message: PLAN_MESSAGES.tooClose, plan: await planView(store, plan, task.id) };
+    return { outcome: 'too-close', message: PLAN_MESSAGES.tooClose, plan: await planView(store, plan, task.id, task) };
   }
   if (!chosen.gaps.length) {
     await store.logEvent('plan.gaps', { createdBy: 'learner', links: { taskId: task.id }, payload: { outcome: 'none', count: 0 } });
-    return { outcome: 'none', message: PLAN_MESSAGES.noGaps, plan: await planView(store, plan, task.id) };
+    return { outcome: 'none', message: PLAN_MESSAGES.noGaps, plan: await planView(store, plan, task.id, task) };
   }
   const saved = await withTaskLock(`plan:${task.id}`, async () => {
-    const current = (await readPlan(store, task.id)) ?? emptyPlan(task.id, now);
+    const current = (await readPlan(store, task.id)) ?? emptyPlan(task, now);
     // the AI's earlier open questions are replaced; his own gaps and ticked ones stay
     const kept = (current.gaps ?? []).filter((g) => g.text?.author !== 'ai' || g.done === true);
     const room = Math.max(0, PLAN_LIMITS.gaps - kept.length);
@@ -296,6 +394,6 @@ export async function findGaps(store, taskId, ctx = {}) {
     return next;
   });
   await store.logEvent('plan.gaps', { createdBy: 'learner', links: links({ taskId: task.id }), payload: { outcome: 'saved', count: chosen.gaps.length } });
-  return { outcome: 'saved', message: null, plan: await planView(store, saved, task.id) };
+  return { outcome: 'saved', message: null, plan: await planView(store, saved, task.id, task) };
 }
 

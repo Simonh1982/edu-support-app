@@ -31,7 +31,8 @@ import {
 import {
   readTask, withTaskLock, FINISHED_STAGES, KIND_LABELS, WORK_TYPE_LABELS, DETAIL_WORDS, missingDetails, markDetailsAsked,
 } from './tasks.js';
-import { mainPointFromAttempt, readPlan, planForTutor } from './plan.js';
+import { mainPointFromAttempt, readPlan, planForTutor, fitLayout } from './plan.js';
+import { resolveLayout } from './plan-layout.js';
 import { nameChat, MENU_LIMITS, MENU_MESSAGES } from './menu.js';
 import {
   recordAttempt, readAttempt, logSupport, logSupportOutcome, saveAiTurn, aiTurnPath, listTaskTurns, SUPPORT_TYPES,
@@ -431,8 +432,19 @@ async function answerFor(store, conv, { ctx, action, type = null, choice = null,
     // WP-136 (A-015 §6): planning has no help limit and doesn't count towards it
     questionsOnly = !planning && overTally(taskTally(turns, task.id), ctx.tally ?? DEFAULT_TALLY);
     if (planning) {
-      planPart = planForTutor(await readPlan(store, task.id));
+      // WP-137 (A-016 §2): when planning starts, the tutor fits the plan's sections to the task
+      let plan = await readPlan(store, task.id);
+      if (!plan) {
+        await fitLayout(store, task.id, ctx);
+        plan = await readPlan(store, task.id);
+      }
+      planPart = planForTutor(plan);
       earlier = earlierWords(turns, conv);
+      // counts only, so a live check can confirm what the tutor was given
+      const layout = resolveLayout(plan, task);
+      const written = layout.filter((k) => plan?.sections?.[k]?.value).length;
+      const gaps = (plan?.gaps ?? []).filter((g) => g && g.done !== true).length;
+      (ctx.log ?? console).log(`[plan] tutor given ${written} of ${layout.length} plan sections written, ${gaps} gaps, ${earlier ? earlier.split('\n').length : 0} earlier messages`);
     }
   }
   const missing = conv.route === 'plan' && task && !task.detailsAskedAt ? missingDetails(task) : [];
