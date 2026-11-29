@@ -94,7 +94,7 @@ export async function logSupportOutcome(store, { supportEventId, outcome } = {})
 export function newAiTurn(fields, { now = new Date() } = {}) {
   plainObject(fields, 'AI turn');
   onlyKeys(fields, ['feature', 'role', 'model', 'taskId', 'topicId', 'attemptId', 'learnerText', 'text', 'tokens',
-    'credits', 'latencyMs', 'success', 'taskSpecific', 'checkResult', 'wellbeingLevel', 'sources'], 'AI turn');
+    'credits', 'latencyMs', 'success', 'taskSpecific', 'checkResult', 'wellbeingLevel', 'sources', 'planCovers', 'stuck'], 'AI turn');
   if (typeof fields.feature !== 'string' || !FEATURE_PATTERN.test(fields.feature)) throw bad('feature is not valid');
   const role = oneOf(fields.role, 'role', ROLES, { required: true });
   if (typeof fields.model !== 'string' || fields.model.length > 80) throw bad('model is not valid');
@@ -126,6 +126,9 @@ export function newAiTurn(fields, { now = new Date() } = {}) {
     wellbeingLevel: level,
     // source cards shown with the reply (WP-114a); none are kept when the text isn't
     sources: keepText ? parseSources(fields.sources) : [],
+    // WP-138: on planning replies only: the tutor's verdict on his plan, and whether he said he was stuck
+    ...(fields.planCovers === true || fields.planCovers === false ? { planCovers: fields.planCovers } : {}),
+    ...(fields.stuck === true ? { stuck: true } : {}),
   }, { createdBy: 'ai', now });
 }
 
@@ -133,6 +136,27 @@ export async function saveAiTurn(store, fields, { now = new Date() } = {}) {
   const turn = newAiTurn(fields, { now });
   await store.put(aiTurnPath(turn.id), turn);
   return turn;
+}
+
+/** WP-138: every saved AI turn for one feature (for example 'plan'), from all months. */
+export async function listFeatureTurns(store, feature) {
+  const root = path.join(store.dir, 'ai-turns');
+  let months = [];
+  try {
+    months = await readdir(root, { withFileTypes: true });
+  } catch (err) {
+    if (err.code !== 'ENOENT') throw err;
+  }
+  const out = [];
+  for (const month of months) {
+    if (!month.isDirectory() || !/^\d{4}-\d{2}$/.test(month.name)) continue;
+    for (const name of await readdir(path.join(root, month.name))) {
+      if (!name.endsWith('.json') || !ITEM_ID_PATTERN.test(name.slice(0, -5))) continue;
+      const turn = await store.read(`ai-turns/${month.name}/${name}`);
+      if (turn?.feature === feature) out.push(turn);
+    }
+  }
+  return out;
 }
 
 /**
