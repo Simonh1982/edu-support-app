@@ -80,16 +80,17 @@ async function setup(aiOptions) {
 
 const thesisOf = async (store, id) => (await readTask(store, id)).anchors.filter((a) => a.type === 'thesis');
 
-test('the plan holds his words in five sections; his main point is the thesis anchor, kept in step', async () => {
+test('the plan holds his words in its sections; his main point is the thesis anchor, kept in step', async () => {
   const { store, call, task, done } = await setup();
   try {
     const empty = await call('GET', `/api/tasks/${task.id}/plan`);
-    assert.deepEqual(empty.body.plan.sections, { mainPoint: '', evidence: '', otherView: '', answersQuestion: '', judgement: '' });
-    const r = await call('PATCH', `/api/tasks/${task.id}/plan`, { sections: { mainPoint: 'Invented defences mostly moved the problem.', evidence: 'Invented notes.' } });
+    // WP-137: a new plan has the default layout for the task until the tutor fits it
+    assert.deepEqual(Object.keys(empty.body.plan.sections), ['taskFocus', 'mainPoint', 'introduction', 'point1', 'point2', 'point3', 'otherView', 'judgement', 'otherNotes']);
+    const r = await call('PATCH', `/api/tasks/${task.id}/plan`, { sections: { mainPoint: 'Invented defences mostly moved the problem.', point1: 'Invented notes.' } });
     assert.equal(r.status, 200);
     assert.equal(r.body.plan.sections.mainPoint, 'Invented defences mostly moved the problem.');
     const saved = await store.read(server.planPath(task.id));
-    assert.deepEqual(saved.sections.evidence, { value: 'Invented notes.', author: 'learner' });
+    assert.deepEqual(saved.sections.point1, { value: 'Invented notes.', author: 'learner' });
     for (const k of ['id', 'createdAt', 'updatedAt', 'createdBy', 'schemaVersion']) assert.ok(saved[k] !== undefined, k);
     assert.deepEqual((await thesisOf(store, task.id)).map((a) => [a.text.value, a.text.author, a.confirmed]), [['Invented defences mostly moved the problem.', 'learner', true]]);
     await call('PATCH', `/api/tasks/${task.id}/plan`, { sections: { mainPoint: 'A changed invented point.' } });
@@ -133,7 +134,9 @@ test("WP-136: Plan my answer doesn't wait for a go, so nothing he says is turned
     assert.equal(r.status, 201);
     assert.equal(r.body.turn.action, 'message', 'no attempt first on this route');
     assert.equal(r.body.attemptId, null);
-    assert.equal(await store.read(server.planPath(task.id)), null, 'the plan holds only what he writes in it');
+    const made = await store.read(server.planPath(task.id));
+    assert.ok(made.layout.length > 1, 'planning starting fits the sections (WP-137)');
+    assert.ok(Object.values(made.sections).every((v) => !v?.value), 'the plan holds only what he writes in it');
     await call('PATCH', `/api/tasks/${task.id}/plan`, { sections: { mainPoint: 'His own invented point.' } });
     assert.equal((await thesisOf(store, task.id))[0].text.value, 'His own invented point.', 'his main point is still his thesis anchor');
   } finally { await done(); }
@@ -188,7 +191,11 @@ function pageDoc() {
 const ok = (body) => ({ kind: 'ok', status: 200, body });
 const settle = async () => { for (let i = 0; i < 5; i += 1) await new Promise((r) => setImmediate(r)); };
 const byAction = (root, a) => root.all((el) => el.dataset.action === a);
-const PLAN = { id: 'plan_x', taskId: 't_inv1', sections: { mainPoint: 'Invented point.', evidence: '', otherView: '', answersQuestion: '', judgement: '' }, pinned: [], gaps: [] };
+// WP-137: the server sends the plan's layout; an older plan keeps the original five sections
+const PLAN = {
+  id: 'plan_x', taskId: 't_inv1', sections: { mainPoint: 'Invented point.', evidence: '', otherView: '', answersQuestion: '', judgement: '' },
+  layout: PLAN_SECTIONS.map((x) => ({ key: x.key, label: x.label, hint: '', max: 3000 })), layoutChosen: true, canAdd: [], canRefit: false, pinned: [], gaps: [],
+};
 
 test("the page's copies match the server; changes and gaps are checked", () => {
   assert.deepEqual(PLAN_SECTIONS.map((s) => [s.key, s.label]), server.PLAN_SECTIONS.map((s) => [s.key, s.label]));

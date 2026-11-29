@@ -12,7 +12,7 @@ import {
 import { listSources, saveSource, summariseSource, addOwnSource, attachToSource } from './domain/sources.js';
 import { withAttachments } from './domain/attachments.js';
 import { listNotebook, createNote, updateNote, createQuote, pinEntry, earlierResearch } from './domain/notebook.js';
-import { readPlan, planView, updatePlan, findGaps } from './domain/plan.js';
+import { readPlan, planView, updatePlan, findGaps, fitLayout } from './domain/plan.js';
 import { buildMenu } from './domain/menu.js';
 
 const ID = '([A-Za-z0-9][A-Za-z0-9_-]{0,99})';
@@ -62,6 +62,8 @@ export const API_ROUTES = Object.freeze([
   route('GET', `/api/tasks/${ID}/plan`, 'getPlan'),
   route('PATCH', `/api/tasks/${ID}/plan`, 'updatePlan'),
   route('POST', `/api/tasks/${ID}/plan/gaps`, 'findGaps'),
+  // WP-137 (A-016): the tutor fits the plan's sections to the task ({ refresh? })
+  route('POST', `/api/tasks/${ID}/plan/layout`, 'fitLayout'),
 ]);
 
 export const API_MESSAGES = Object.freeze({
@@ -148,10 +150,15 @@ const HANDLERS = {
   async getPlan({ store, params: [id] }) {
     const task = await readTask(store, id);
     if (!task) return { status: 404, body: { error: 'Task not found.' } };
-    return { status: 200, body: { plan: await planView(store, await readPlan(store, id), id) } };
+    return { status: 200, body: { plan: await planView(store, await readPlan(store, id), id, task) } };
   },
   async updatePlan({ store, params: [id], body }) {
     return { status: 200, body: { plan: await updatePlan(store, id, object(body)) } };
+  },
+  async fitLayout({ store, params: [id], body, ctx }) {
+    const b = object(body ?? {});
+    if (Object.keys(b).some((k) => k !== 'refresh')) return { status: 400, body: { error: 'Only refresh can be sent.' } };
+    return { status: 200, body: { plan: await fitLayout(store, id, ctx, { refresh: b.refresh === true }) } };
   },
   async findGaps({ store, params: [id], ctx }) {
     return { status: 200, body: await findGaps(store, id, ctx) };

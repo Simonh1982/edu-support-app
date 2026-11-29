@@ -16,6 +16,7 @@ import { matchApiRoute, handleApi } from './api.js';
 import { createRateLimiter, createAiCeiling, passKey, RATE_LIMIT_MESSAGE } from './rate-limits.js';
 import { startReader } from './reader.js';
 import { createWellbeing } from './wellbeing.js';
+import { codeVersion } from './version.js';
 
 export class HttpError extends Error {
   constructor(status, message) {
@@ -250,7 +251,7 @@ async function main() {
   });
   console.log(`[limits] ${config.rateLimitPerMin} requests a minute per pass; ${aiCeiling.status().limit} AI requests a day; `
     + `questions only after ${config.tallyReplies} task-specific replies or ${config.tallyChars} characters per task`);
-  console.log(`${new Date().toISOString()} starting: pid ${process.pid}; started by: ${processChain(process.ppid)}`);
+  console.log(`${new Date().toISOString()} starting: pid ${process.pid}; started by: ${processChain(process.ppid)}; code ${codeVersion()}`);
   if (!auth.settings) console.log(`[auth] off: ${auth.errors.join('; ')}`);
   // a closing terminal sends SIGHUP; the server must survive it (blueprint §3.2)
   process.on('SIGHUP', () => console.log(`${new Date().toISOString()} SIGHUP received: ignored`));

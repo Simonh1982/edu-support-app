@@ -48,14 +48,27 @@ export const PLAN_TEXT = Object.freeze({
   finding: "Looking at your plan… this can take a minute.",
   findHint: "The tutor reads your plan and asks what you still need to find out. It won't answer for you.",
   needText: "Type something first.",
+  // WP-137 (A-016)
+  fitting: "Fitting the sections to this task…",
+  fitNote: "Fit the sections to this kind of work? Your words are kept: anything that doesn't fit moves to Other notes.",
+  fit: "Fit the sections",
+  addSection: "Add a section",
+  addSectionButton: "Add",
+  removeSection: "Remove this section",
+  removed: "Section removed. Anything you'd written is in Other notes.",
+  autosaved: "Saved.",
 });
 
-/** The sections he has changed, ready to send, or { error }. values: { key: text }. */
-export function planChanges(values, saved = {}) {
+/**
+ * The sections he has changed, ready to send, or { error }. values: { key: text }. layout (WP-137):
+ * the plan's sections as the server sends them ({ key, max }); the original five when not given.
+ */
+export function planChanges(values, saved = {}, layout = null) {
   const sections = {};
-  for (const { key } of PLAN_SECTIONS) {
+  const list = Array.isArray(layout) && layout.length ? layout : PLAN_SECTIONS.map(({ key }) => ({ key, max: PLAN_SECTION_MAX }));
+  for (const { key, max = PLAN_SECTION_MAX } of list) {
     const value = String(values?.[key] ?? "").trim();
-    if (value.length > PLAN_SECTION_MAX) return { error: PLAN_TEXT.tooLong(PLAN_SECTION_MAX), field: key };
+    if (value.length > max) return { error: PLAN_TEXT.tooLong(max), field: key };
     if (value !== String(saved?.[key] ?? "").trim()) sections[key] = value;
   }
   return { sections };
