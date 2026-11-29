@@ -16,9 +16,11 @@ The owner, **Simon**, chooses what comes next, merges pull requests, and does ma
 - **Read the build spec and blueprint only for the sections a package needs.** Exception: for anything touching the no-answers rules, wellbeing and safeguarding, or privacy, always read the sections the workplan cites.
 - `docs/STATE.md`: the facts about the code, which you keep up to date.
 
-## Privacy: absolute rules
-- **This repository is public.** Nothing about the learner ever goes here: no name, personal details, subjects, real work, real writing or real conversations. That covers code, comments, tests, prompts, commit messages, pull requests and docs. Use invented examples only.
-- Personal data, curriculum files, private settings and `docs/private-notes.md` live only in the private repository `edu-support-data`. Never copy anything from there into this repository.
+## Privacy: absolute rules (A-017)
+- **This repository is public.** Nothing personal about the learner ever goes here: his name or personal details; his school, teachers or class; his own tasks and briefs; his writing, notes, plans, chats, marks or teacher feedback; his presentation profile and tone examples; private settings. That covers code, comments, tests, evals, prompts, skill files, commit messages, pull requests and docs.
+- **Allowed here:** curriculum content (topics, command words, assessment objectives) and real public examples (real places, case studies, events, songs, set texts, exam-style questions you write) for tests, evals and live checks. Use your own words, never long passages copied from the specifications. It's fine that these show which subjects are covered.
+- Personal data, records, curriculum files, private settings and `docs/private-notes.md` live in the private repository `edu-support-data`. Never copy records, private settings or private notes into this repository.
+- **Standing permission:** you may read the learner's records in `edu-support-data` to diagnose problems and plan work, without asking each time. Anything from there may be quoted in chat replies to Simon, never in this repository (pull requests and commit messages count as the repository).
 - The storage repository's name lives only in the `STORAGE_REPO` setting. The app's display name and the parent labels come from private settings.
 - Never print, log or ask Simon for a token or secret. To check that one exists, print only its name.
 
@@ -69,7 +71,7 @@ Before planning a package that builds or changes a main feature (anything the le
 ## Never
 - Push to `main`, merge, force-push, or delete branches you didn't create.
 - Add a dependency without saying why, or without pinning its exact version.
-- Write anything about the learner in this repository.
+- Write anything personal about the learner in this repository (see Privacy).
 
 ## Writing for Simon
 - Keep replies short. No restating the scope, and no long summaries.

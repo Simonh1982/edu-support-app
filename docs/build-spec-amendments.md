@@ -250,6 +250,19 @@ Build spec generated from master specification **v3.7** (31 October 2026). Curre
 
 **4. Unchanged.** Every section holds only his own words (§9.2, §29); pinned references, Gaps to look into and What's missing? stay; existing plans keep their five sections as the essay layout. The tutor reads the panel and gives feedback on it as A-015 §2 sets out.
 
+### A-017: Privacy: real curriculum examples allowed in public; standing permission to read records
+**Decided:** 29 November 2026 (owner). **Status:** draft for the owner's approval. **Changes:** build spec §32.2 ("holds only code, the AI's skill files and invented test data", and "Keeping the public repository clean"); the privacy sections of both repositories' `CLAUDE.md`.
+
+**Why:** the strict rule (invented examples only, nothing from the private repository) made live checks, evals and tests less realistic, and made every diagnosis wait for permission. The real concern is personal information about the learner, not curriculum content: he uses the app with real curriculum material anyway.
+
+**1. Never in the public repository** (code, comments, tests, evals, prompts, skill files, docs, commit messages and pull requests): the learner's name or personal details; his school, teachers or class; his own tasks and briefs; his writing, notes, plans, chats, marks or teacher feedback; his presentation profile and tone examples; private settings; and the storage repository's name.
+
+**2. Allowed in the public repository:** curriculum content (topics, command words, assessment objectives) and real public examples (real places, case studies, events, songs, set texts, and exam-style questions written for testing). Curriculum content is put in our own words, never long passages copied from the specifications. It's accepted that tests and examples may show which subjects and exam boards are covered (owner's choice).
+
+**3. Reading records.** The developer may read the learner's records in the private repository, without asking each time, to diagnose problems and to plan work. Anything from there may be quoted in chat replies to the owner, never in the public repository.
+
+**4. Unchanged.** All information about the learner is kept in the private repository; what is sent to AI models (§32.3); secrets are never printed or logged; erasure stays with the owner.
+
 ---
 
 ## Folded into the build spec
