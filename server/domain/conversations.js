@@ -34,6 +34,7 @@ import {
   readTask, withTaskLock, FINISHED_STAGES, KIND_LABELS, WORK_TYPE_LABELS, DETAIL_WORDS, missingDetails, markDetailsAsked,
 } from './tasks.js';
 import { mainPointFromAttempt, readPlan, planForTutor, fitLayout } from './plan.js';
+import { reviewContext } from './drafts.js';
 import { resolveLayout, workGroup } from './plan-layout.js';
 import { planRun, FADE_AFTER } from '../derived/fading.js';
 import { nameChat, MENU_LIMITS, MENU_MESSAGES } from './menu.js';
@@ -356,7 +357,7 @@ function requireAi(getAi) {
 
 // Everything a tutor call needs. Only the parts build spec §32.3 allows reach the model.
 // web: offer the web tools if this route has them (WP-114a); second drafts never search.
-async function tutorCall(store, conv, { ctx, task, message, attempt, instruction, needLevel, web = false, plan = '', earlier = '' }) {
+async function tutorCall(store, conv, { ctx, task, message, attempt, instruction, needLevel, web = false, plan = '', earlier = '', draft = '' }) {
   const handle = requireAi(ctx.getAi);
   const useWeb = web && WEB_ROUTES.includes(conv.route);
   const curriculum = ctx.curriculum ?? null;
@@ -378,6 +379,7 @@ async function tutorCall(store, conv, { ctx, task, message, attempt, instruction
     curriculum: extracts,
     plan,
     earlier,
+    draft,
     conversation: await recentTurns(store, conv),
     attempt,
     message,
@@ -433,6 +435,8 @@ async function answerFor(store, conv, { ctx, action, type = null, choice = null,
   let planPart = '';
   let earlier = '';
   let planningExtra = '';
+  let draftPart = '';
+  let reviewExtra = '';
   if (task) {
     const since = typeof task.createdAt === 'string' ? task.createdAt.slice(0, 7) : null;
     const turns = await listTaskTurns(store, task.id, { since });
@@ -441,6 +445,12 @@ async function answerFor(store, conv, { ctx, action, type = null, choice = null,
       const here = new Map(turns.map((t) => [t.id, t]));
       stepBack = stepBackActive((conv.turns ?? []).map((t) => here.get(t.turnId)).filter(Boolean));
       if (stepBack) (ctx.log ?? console).log('[check] build-up: this chat has stepped back, so the tutor points to sources');
+    }
+    if (conv.route === 'review') {
+      // WP-117a: a Review my work chat reads his latest draft and the feedback it was given
+      const latest = await reviewContext(store, task.id);
+      draftPart = latest.draft;
+      if (latest.feedback) reviewExtra = `The feedback the student was given on their latest draft (yours, not theirs):\n${latest.feedback}`;
     }
     if (planning) {
       // WP-137 (A-016 §2): when planning starts, the tutor fits the plan's sections to the task
@@ -472,14 +482,14 @@ async function answerFor(store, conv, { ctx, action, type = null, choice = null,
     }
   }
   const missing = conv.route === 'plan' && task && !task.detailsAskedAt ? missingDetails(task) : [];
-  const instruction = [instructionFor(type ?? action, disengaged, stepBack, choice), planningExtra, detailsInstruction(missing)].filter(Boolean).join('\n');
+  const instruction = [instructionFor(type ?? action, disengaged, stepBack, choice), planningExtra, reviewExtra, detailsInstruction(missing)].filter(Boolean).join('\n');
   // asked once: recorded unless the reply was care or the fixed fallback (where nothing was asked)
   const asked = async (result) => {
     if (missing.length && !isDisclosure(result.answer.wellbeingLevel) && result.checkResult !== 'fallback') await markDetailsAsked(store, task.id);
     return result;
   };
   const ask = (extra, level, web = false) => tutorCall(store, conv, {
-    ctx, task, message, attempt, needLevel: level, web, plan: planPart, earlier, instruction: [instruction, extra].filter(Boolean).join('\n'),
+    ctx, task, message, attempt, needLevel: level, web, plan: planPart, earlier, draft: draftPart, instruction: [instruction, extra].filter(Boolean).join('\n'),
   });
   const log = ctx.log ?? console;
   const raw = await ask('', needLevel, true);
@@ -582,7 +592,7 @@ export async function sendMessage(store, id, body, ctx = {}) {
     // WP-130 (A-013 §7): the invisible ladder. What he wrote decides the step; the server keeps the rules.
     // WP-136 (A-015 §2), WP-140 (A-018 §2): planning and research don't wait for a go, so the ladder
     // doesn't apply on those routes
-    const step = ladderStep(conv, helpKind(text.value), { taskLinked: Boolean(conv.taskId) && !['plan', 'research'].includes(conv.route) });
+    const step = ladderStep(conv, helpKind(text.value), { taskLinked: Boolean(conv.taskId) && !['plan', 'research', 'review'].includes(conv.route) });
     // stuck before any attempt counts as "I don't know where to start": a breakdown only (§21.1);
     // stuck again after help counts as his next try (WP-130b), so the next help opens at once
     const escapeState = step === 'escape' ? advance(conv, { action: 'attempt', escape: true })

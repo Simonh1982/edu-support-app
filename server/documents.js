@@ -5,10 +5,13 @@
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { INBOX_MAX_BYTES } from './storage/inbox.js';
+import { openZip } from './zip.js';
 
 export const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 export const PDF_TYPE = 'application/pdf';
-export const DOCUMENT_TYPES = Object.freeze([DOCX_TYPE, PDF_TYPE]);
+// WP-117a: PowerPoint slides, read with server/zip.js (slide text and speaker notes)
+export const PPTX_TYPE = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+export const DOCUMENT_TYPES = Object.freeze([DOCX_TYPE, PDF_TYPE, PPTX_TYPE]);
 
 // Same ceiling as the inbox, so anything the Worker accepts can be read.
 export const MAX_DOCUMENT_BYTES = INBOX_MAX_BYTES;
@@ -182,6 +185,48 @@ async function readPdf(loaded, bytes, { maxPages, onTask }) {
 
 // ---- public entry point ----
 
+const XML_ENTITIES = { '&lt;': '<', '&gt;': '>', '&quot;': '"', '&apos;': "'", '&amp;': '&' };
+const unxml = (t) => t.replace(/&(lt|gt|quot|apos|amp|#\d+|#x[0-9a-f]+);/gi, (m) => {
+  if (XML_ENTITIES[m]) return XML_ENTITIES[m];
+  const code = m[2] === 'x' || m[2] === 'X' ? Number.parseInt(m.slice(3, -1), 16) : Number.parseInt(m.slice(2, -1), 10);
+  return Number.isFinite(code) && code > 0 && code < 0x110000 ? String.fromCodePoint(code) : '';
+});
+
+/** The text of one slide's (or notes page's) XML: each paragraph on its own line. */
+export function slideXmlText(xml) {
+  return String(xml ?? '').split(/<\/a:p>/).map((para) => [...para.matchAll(/<a:t>([\s\S]*?)<\/a:t>/g)].map((m) => unxml(m[1])).join(''))
+    .map((line) => line.trim()).filter(Boolean).join('\n');
+}
+
+/** What a ZIP holds: 'pptx', 'docx' or null (Office files share a MIME family, so the contents decide). */
+export function officeKind(bytes) {
+  const zip = openZip(bytes);
+  if (!zip) return null;
+  if (zip.names.includes('ppt/presentation.xml')) return 'pptx';
+  if (zip.names.includes('word/document.xml')) return 'docx';
+  return null;
+}
+
+/**
+ * The slides of a .pptx in order, with their speaker notes: "Slide 1\n…\nSpeaker notes: …".
+ * Returns { slides: [string] }. Throws if it can't be read.
+ */
+export function readPptx(bytes, { maxSlides = MAX_PAGES } = {}) {
+  const zip = openZip(bytes);
+  if (!zip) throw new Error('not a zip');
+  const num = (name) => Number(/(\d+)\.xml$/.exec(name)?.[1]);
+  const slideNames = zip.names.filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n)).sort((a, b) => num(a) - num(b)).slice(0, maxSlides);
+  const slides = slideNames.map((name, i) => {
+    const text = slideXmlText(zip.read(name)?.toString('utf8'));
+    // its notes page, from the slide's relationships
+    const rels = zip.read(name.replace('ppt/slides/', 'ppt/slides/_rels/').replace(/\.xml$/, '.xml.rels'))?.toString('utf8') ?? '';
+    const target = /Target="\.\.\/notesSlides\/(notesSlide\d+\.xml)"/.exec(rels)?.[1];
+    const notes = target ? slideXmlText(zip.read(`ppt/notesSlides/${target}`)?.toString('utf8')).replace(/^\d+$/m, '').trim() : '';
+    return [`Slide ${i + 1}`, text || '(no text on this slide)', notes ? `Speaker notes: ${notes}` : ''].filter(Boolean).join('\n');
+  });
+  return { slides, slideCount: zip.names.filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n)).length };
+}
+
 /**
  * Extracts text from one Word or PDF file held in memory.
  * Returns { ok: true, kind, text, pageCount, pagesRead, pageChars, scanned, lowTextPages, truncated, warnings, ms }
@@ -194,11 +239,30 @@ export async function extractDocument({
 }) {
   const started = clock();
   const elapsed = () => clock() - started;
-  const kind = mimeType === DOCX_TYPE ? 'docx' : mimeType === PDF_TYPE ? 'pdf' : null;
+  let kind = mimeType === DOCX_TYPE ? 'docx' : mimeType === PDF_TYPE ? 'pdf' : mimeType === PPTX_TYPE ? 'pptx' : null;
   if (!kind) return fail(null, 'unsupported-type');
   const size = bytes?.byteLength ?? bytes?.length ?? 0;
   if (!size) return fail(kind, 'empty');
   if (size > MAX_DOCUMENT_BYTES) return fail(kind, 'too-large');
+  // a ZIP from a phone with no type is sent as Word: its contents decide (WP-117a)
+  if (kind !== 'pdf') {
+    let inside = null;
+    try { inside = officeKind(bytes); } catch { inside = null; }
+    if (inside) kind = inside;
+  }
+
+  if (kind === 'pptx') {
+    try {
+      const read = readPptx(bytes);
+      const capped = capText(cleanText(read.slides.join('\n\n')));
+      return {
+        ok: true, kind, text: capped.text, pageCount: read.slideCount, pagesRead: read.slides.length, pageChars: null, pageEnds: null,
+        scanned: false, lowTextPages: [], truncated: capped.cut || read.slides.length < read.slideCount, warnings: 0, ms: elapsed(),
+      };
+    } catch {
+      return fail(kind, 'unreadable', elapsed());
+    }
+  }
 
   if (kind === 'docx') {
     const loaded = await (loaders.mammoth ?? loadMammoth)();

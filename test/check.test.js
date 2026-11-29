@@ -236,8 +236,8 @@ test('a leak is written again with stricter instructions; the leaked draft is ne
   assert.ok(m.tutorPrompts[1].includes(STRICT_INSTRUCTION));
   assert.equal((await store.read(aiTurnPath(r.body.turn.id))).checkResult, 'regenerated');
   assert.equal((await everythingSaved(store)).includes('leaky paragraph'), false);
-  // the support state moves on as usual: the attempt counted
-  assert.deepEqual(r.body.conversation.offered, ['hint', 'breakdown']);
+  // WP-117a: review answers straight away (the draft is his go)
+  assert.equal(r.body.turn.action, 'message');
   await rm(store.dir, { recursive: true, force: true });
 });
 
