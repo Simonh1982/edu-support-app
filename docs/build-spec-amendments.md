@@ -263,6 +263,21 @@ Build spec generated from master specification **v3.7** (31 October 2026). Curre
 
 **4. Unchanged.** All information about the learner is kept in the private repository; what is sent to AI models (§32.3); secrets are never printed or logged; erasure stays with the owner.
 
+### A-018: The tutor gives facts, and ends on actions
+**Decided:** 29 November 2026 (owner, after the tutor review of Understand and research it, Review my work and Learn something). **Status:** draft for the owner's approval. **Changes:** build spec §21.1 (the attempt on Understand and research it), §23.3 and §23.6 (task anchors: facts versus analysis), §23.5 (the live check and its fixed fallback reply); the core, research, review and learn skill files. **Workplan:** WP-140. Review feedback style is decided with WP-117.
+
+**Why:** the review of real chats found the tutor declining to say what happens in a set track because "that would be doing the analysis for you", holding back information at the research stage until he asked for help, and ending most replies on questions. Facts about a case study, text or track are the knowledge a mark scheme expects him to bring; what he must do himself is the analysis, evaluation and judgement.
+
+**1. Facts about the task's anchors (owner's choice A1).** The tutor may give factual information about the task's anchors (its named places, case studies, events, set texts and tracks): what happened and when, data, what a scheme involved, what a track or text contains. It states them as facts, with a source where it has one. It still never gives the analysis, evaluation, argument or judgement on the task's question: why something matters for the question, how far it worked, which factor is most important, or a conclusion. **Listening and close-reading tasks,** where spotting features is the skill being assessed: the tutor asks him to listen or read first, then confirms, corrects and adds ("you're right about the dry vocal; listen again at 1:45 for what changes in the bass"). The safety check is changed to match: a fact about an anchor is not a leak; analysis or evaluation of it on the task's question still is.
+
+**2. Research doesn't hold information back (owner's choice B).** On Understand and research it, his first message is answered straight away: the tutor gives the information, and may ask what he already knows so it can pitch it. The attempt-first ladder no longer applies on this route (as on planning since A-015). It still applies to Review my work until WP-117.
+
+**3. Replies end on an action (owner's choice C).** On every route, a reply asks at most one question and ends with a clear next step, not a string of questions.
+
+**4. The fixed fallback reply (owner's choice D1).** When a reply fails the safety check twice, the fixed reply that replaces it is short and helpful instead of three questions: it says the tutor has stepped back from that answer, points him to his saved sources and notes or the specification, and gives a next step. It stays fixed text for each route, so it can never contain anything about the task.
+
+**5. Unchanged.** The line in the core skill (never write his sentences, analysis, argument or judgement), the safety check on every task-linked reply, the build-up check (A-015 §6), planning (A-015, A-016), wellbeing and privacy.
+
 ---
 
 ## Folded into the build spec
