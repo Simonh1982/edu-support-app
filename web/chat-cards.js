@@ -1,9 +1,13 @@
 // WP-132a (A-013 §6): what the "+" menu adds to a chat. A photo, file or pasted task is sent as now
 // (photos and files to the Worker inbox, pasted text to the paste route), read by the tutor, then
 // shown as a "Check the details" card in the chat; confirming it creates the task and links the chat
-// to it. "Add a source" is a short card for the chat's task. Cards live on the page only: the task,
-// its upload and the source are what the server keeps. Built with textContent only.
-import { CAPTURE_MESSAGES, failureMessage, newClientId, prepareCapture, sendCapture, uploadIdFor } from "./shared/capture.js";
+// to it. "Add a source" is a short card for the chat's task. WP-117b: "Add my draft" is a card in a
+// Review my work chat: he pastes his draft or adds it as a file or photos, the tutor reviews it, and the
+// feedback is shown in the card. Cards live on the page only: the task, its upload, the source, the
+// draft and its feedback are what the server keeps. Built with textContent only.
+import { CAPTURE_MESSAGES, FILE_ACCEPT, failureMessage, newClientId, prepareCapture, sendCapture, uploadIdFor } from "./shared/capture.js";
+import { DRAFT_MAX, DRAFT_POLL, DRAFT_TEXT, draftInput } from "./shared/drafts.js";
+import { feedbackCard } from "./task-drafts.js";
 import {
   ANCHOR_LABELS, CHECK_MESSAGES, KIND_LABELS, OFFERED_KINDS, WORK_TYPES, WORK_TYPE_LABELS, checkPlan, chipText, confirmationBody,
   formatDeadline, initialChips, initialUndone, pasteBody,
@@ -61,11 +65,12 @@ let nextKey = 0;
 
 /**
  * api: the tutor's calls; getToken(): the pass; isReady(): the tutor answers; onChange(): redraw;
- * onAdded(task): a task was confirmed. Returns { addPaste, addFiles, addSource, list, render, clear }.
+ * onAdded(task): a task was confirmed. onReviewed(taskId): a draft was reviewed.
+ * Returns { addPaste, addFiles, addSource, addDraft, list, render, clear }.
  */
 export function createChatCards({
   doc = document, api, workerUrl, getToken, isReady = () => true, resizeImage, onChange = () => {}, onAdded = () => {},
-  sleep = defaultSleep, now = () => Date.now(),
+  onReviewed = () => {}, sleep = defaultSleep, now = () => Date.now(),
 }) {
   let cards = [];
   let generation = 0;
@@ -168,6 +173,147 @@ export function createChatCards({
     return newCard({ kind: "source", taskId, state: "form", values: { title: "", author: "", url: "" } });
   }
 
+  // ---------- drafts (WP-117b, A-019) ----------
+  function addDraft(taskId, { revised = false } = {}) {
+    return newCard({ kind: "draft", taskId, revised, state: "form", values: { text: "" }, files: [] });
+  }
+
+  // Waits until the files are read (the draft says "reading" until then), then asks for the review.
+  async function awaitRead(card) {
+    const mine = generation;
+    const started = now();
+    for (;;) {
+      if (mine !== generation) return false;
+      if (now() - started > DRAFT_POLL.limitMs) { card.state = "note"; card.message = DRAFT_TEXT.slow; change(); return false; }
+      const r = await api.listDrafts(card.taskId);
+      if (mine !== generation) return false;
+      if (r.kind === "auth") { card.state = "note"; card.message = apiErrorMessage(r); change(); return false; }
+      const d = r.kind === "ok" ? (r.body?.drafts ?? []).find((x) => x.id === card.draftId) : null;
+      if (d?.state === "ready") return true;
+      if (d?.state === "failed") { card.state = "form"; card.files = []; card.message = DRAFT_TEXT.unreadable; change(); return false; }
+      await sleep(DRAFT_POLL.stepMs);
+    }
+  }
+
+  async function reviewCard(card) {
+    card.state = "reviewing"; card.message = ""; change();
+    const r = await api.reviewDraft(card.taskId, card.draftId);
+    if (r.kind !== "ok" || !r.body?.feedback) { card.state = "retry"; card.message = apiErrorMessage(r); change(); return; }
+    card.state = "feedback";
+    card.feedback = r.body.feedback;
+    change();
+    onReviewed(card.taskId);
+  }
+
+  async function sendDraft(card) {
+    if (card.state !== "form") return;
+    const given = draftInput({ text: card.values.text, files: card.files });
+    if (given.error) { card.message = given.error; change(); return; }
+    card.message = "";
+    let r;
+    if (given.text) {
+      card.state = "saving"; card.excerpt = given.text.slice(0, 280); change();
+      r = await api.addDraft(card.taskId, { text: given.text });
+    } else {
+      card.state = "sending"; card.excerpt = given.files.map((f) => f?.name).filter(Boolean).join(", "); change();
+      const ids = [];
+      for (const file of given.files) {
+        const source = String(file?.type ?? "").startsWith("image/") ? "gallery" : "file";
+        const clientId = newClientId({ source });
+        let prepared;
+        try { prepared = await prepareCapture({ file, resizeImage }); } catch { prepared = { error: "unreadable" }; }
+        if (prepared?.error) { card.state = "form"; card.message = CAPTURE_MESSAGES[prepared.error] ?? CAPTURE_MESSAGES.unreadable; change(); return; }
+        const sent = await sendCapture({
+          workerUrl, token: getToken(), clientId, mimeType: prepared.mimeType, source, contentKind: "own",
+          capturedAt: new Date(now()).toISOString(), base64: prepared.base64,
+        });
+        if (sent.kind !== "ok") {
+          card.state = "form";
+          card.message = sent.kind === "tooBig" ? CAPTURE_MESSAGES.tooBig : sent.kind === "auth" ? apiErrorMessage(sent) : DRAFT_TEXT.sendFailed;
+          change();
+          return;
+        }
+        ids.push(clientId);
+      }
+      r = await api.addDraft(card.taskId, { files: ids });
+    }
+    if (r.kind !== "ok" || !r.body?.draft?.id) { card.state = "form"; card.message = apiErrorMessage(r); change(); return; }
+    card.draftId = r.body.draft.id;
+    card.version = r.body.draft.version;
+    if (r.body.draft.state !== "ready") {
+      card.state = "reading"; change();
+      if (!(await awaitRead(card))) return;
+    }
+    await reviewCard(card);
+  }
+
+  function draftForm(card) {
+    const form = make(doc, "form", { className: "card-form", attrs: { novalidate: "", "aria-labelledby": `${card.key}-h` } });
+    form.append(make(doc, "h3", { text: card.revised ? DRAFT_TEXT.revisedHeading : DRAFT_TEXT.heading, attrs: { id: `${card.key}-h` } }));
+    form.append(make(doc, "p", { className: "hint", text: DRAFT_TEXT.intro }));
+    const textId = `${card.key}-text`;
+    form.append(
+      make(doc, "label", { text: DRAFT_TEXT.pasteLabel, attrs: { for: textId } }),
+      make(doc, "p", { className: "hint", text: DRAFT_TEXT.pasteHint, attrs: { id: `${textId}-hint` } }),
+    );
+    const area = make(doc, "textarea", { attrs: { id: textId, rows: "8", maxlength: String(DRAFT_MAX), "aria-describedby": `${textId}-hint` } });
+    area.value = card.values.text;
+    area.addEventListener("input", () => { card.values.text = area.value; });
+    form.append(area);
+    const filesId = `${card.key}-files`;
+    form.append(
+      make(doc, "label", { text: DRAFT_TEXT.filesLabel, attrs: { for: filesId } }),
+      make(doc, "p", { className: "hint", text: DRAFT_TEXT.filesHint, attrs: { id: `${filesId}-hint` } }),
+    );
+    if (card.files.length) {
+      const row = make(doc, "p", { className: "draft-files" });
+      row.append(make(doc, "span", { text: `${DRAFT_TEXT.chosen(card.files.length)} ` }));
+      const remove = make(doc, "button", { className: "link-button", text: DRAFT_TEXT.clearFiles, attrs: { type: "button" } });
+      remove.addEventListener("click", () => { card.files = []; change(); });
+      row.append(remove);
+      form.append(row);
+    } else {
+      const input = make(doc, "input", { attrs: { id: filesId, type: "file", multiple: "", accept: FILE_ACCEPT, "aria-describedby": `${filesId}-hint` } });
+      input.addEventListener("change", () => { card.files = Array.from(input.files ?? []); card.message = ""; change(); });
+      form.append(input);
+    }
+    const send = make(doc, "button", { className: "primary", text: DRAFT_TEXT.send, attrs: { type: "submit" } });
+    send.disabled = !isReady();
+    const cancel = make(doc, "button", { className: "secondary", text: DRAFT_TEXT.cancel, attrs: { type: "button" } });
+    cancel.addEventListener("click", () => { cards = cards.filter((c) => c !== card); change(); });
+    const row = make(doc, "div", { className: "dialog-actions" });
+    row.append(send, cancel);
+    form.append(row);
+    if (card.message) form.append(make(doc, "p", { className: "card-error", text: card.message, attrs: { role: "alert" } }));
+    form.addEventListener("submit", (e) => { e?.preventDefault?.(); return sendDraft(card); });
+    return form;
+  }
+
+  function draftBody(card) {
+    const box = make(doc, "div", { className: "card" });
+    if (card.state === "form") { box.append(draftForm(card)); return box; }
+    const waiting = { saving: DRAFT_TEXT.saving, sending: DRAFT_TEXT.sending, reading: DRAFT_TEXT.reading, reviewing: DRAFT_TEXT.reviewing };
+    if (waiting[card.state]) { box.append(make(doc, "p", { className: "hint", text: waiting[card.state], attrs: { role: "status" } })); return box; }
+    if (card.state === "note") { box.append(make(doc, "p", { className: "hint", text: card.message })); return box; }
+    if (card.state === "retry") {
+      box.append(make(doc, "p", { className: "card-error", text: card.message, attrs: { role: "alert" } }));
+      const again = make(doc, "button", { className: "secondary", text: DRAFT_TEXT.send, attrs: { type: "button" } });
+      again.disabled = !isReady();
+      again.addEventListener("click", () => reviewCard(card));
+      box.append(again);
+      return box;
+    }
+    box.append(feedbackCard(doc, card.feedback, { id: `${card.key}-fb` }));
+    box.append(make(doc, "p", { className: "hint", text: DRAFT_TEXT.askHint }));
+    const revise = make(doc, "button", { className: "secondary", text: DRAFT_TEXT.revise, attrs: { type: "button", id: `${card.key}-revise` } });
+    revise.addEventListener("click", () => {
+      const next = addDraft(card.taskId, { revised: true });
+      setTimeout(() => doc.getElementById?.(`${next.key}-text`)?.focus?.(), 0);
+    });
+    box.append(revise);
+    return box;
+  }
+
   // ---------- confirming ----------
   async function addTask(card) {
     if (card.state !== "check") return;
@@ -256,6 +402,18 @@ export function createChatCards({
 
   function render(card) {
     const li = make(doc, "li", { className: "message chat-card", attrs: { id: card.key, tabindex: "-1" } });
+    if (card.kind === "draft") {
+      if (card.excerpt) {
+        const you = make(doc, "div", { className: "message-you" });
+        const p = make(doc, "p");
+        p.append(make(doc, "span", { className: "card-label", text: card.version ? `Draft ${card.version}` : DRAFT_TEXT.heading }));
+        p.append(make(doc, "span", { className: "card-excerpt", text: card.excerpt }));
+        you.append(p);
+        li.append(you);
+      }
+      li.append(draftBody(card));
+      return li;
+    }
     if (card.kind === "task") {
       const you = make(doc, "div", { className: "message-you" });
       const p = make(doc, "p");
@@ -309,7 +467,7 @@ export function createChatCards({
   }
 
   return {
-    addPaste, addFiles, addSource, addUpload,
+    addPaste, addFiles, addSource, addUpload, addDraft,
     list: () => cards,
     render,
     clear() { generation += 1; cards = []; },

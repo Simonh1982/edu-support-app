@@ -126,6 +126,12 @@ export function createApi({
     addOwnSource: (body) => call("api/sources/own", { method: "POST", body }),
     // WP-114f: link copies to a saved source by capture ID (the page sends the files to the Worker inbox)
     attachToSource: (id, attachments) => call(`api/sources/${encodeURIComponent(id)}/attachments`, { method: "POST", body: { attachments } }),
+    // WP-117b (A-019): his drafts on a task ({ text } or { files: [clientId] }) and the tutor's review,
+    // which can take a few minutes (two Opus drafts and their checks)
+    listDrafts: (taskId) => call(`api/tasks/${encodeURIComponent(taskId)}/drafts`),
+    addDraft: (taskId, body) => call(`api/tasks/${encodeURIComponent(taskId)}/drafts`, { method: "POST", body }),
+    reviewDraft: (taskId, draftId) =>
+      call(`api/tasks/${encodeURIComponent(taskId)}/drafts/${encodeURIComponent(draftId)}/review`, { method: "POST", body: {}, timeout: summaryTimeoutMs }),
   };
 }
 

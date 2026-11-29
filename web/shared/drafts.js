@@ -1,0 +1,93 @@
+// WP-117b (A-019): wording and small rules for Review my work on the page. No DOM here, so the rules
+// can be tested in Node. DRAFT_MAX and DRAFT_FILES copy server/domain/drafts.js DRAFT_LIMITS
+// (checked by test/drafts-screen.test.js).
+import { whenLabel } from "./menu.js";
+
+export const DRAFT_MAX = 60_000;
+export const DRAFT_FILES = 10;
+export const DRAFT_POLL = Object.freeze({ stepMs: 4000, limitMs: 5 * 60_000 });
+
+export const DRAFT_TEXT = Object.freeze({
+  heading: "Your draft",
+  revisedHeading: "Your revised version",
+  intro: "Add your draft and the tutor will give you feedback against the question. It won't rewrite it.",
+  pasteLabel: "Paste your draft",
+  pasteHint: "All of it, as it is. Spelling isn't part of this review.",
+  filesLabel: "Or add it as a file or photos",
+  filesHint: "A Word file, a PDF, PowerPoint slides, or photos of the pages (up to 10).",
+  chooseFiles: "Choose a file or photos",
+  chosen: (n) => (n === 1 ? "1 file chosen" : `${n} files chosen`),
+  clearFiles: "Remove",
+  send: "Get feedback",
+  cancel: "Cancel",
+  needSomething: "Paste your draft, or choose a file or photos, first.",
+  tooLong: `That's more than ${DRAFT_MAX.toLocaleString("en-GB")} characters. Add the part you most want feedback on.`,
+  tooMany: `Choose up to ${DRAFT_FILES} files or photos.`,
+  bothGiven: "Use either the pasted text or the files, not both.",
+  saving: "Saving your draft…",
+  sending: "Sending your files…",
+  reading: "Reading your draft. This takes a moment…",
+  slow: "It's still being read. It'll be under “Your drafts” on the task page, with Get feedback, once it's ready.",
+  reviewing: "The tutor is reading your draft against the question. This can take a minute or two…",
+  unreadable: "Your draft couldn't be read. Try photos of the pages, or paste it instead.",
+  sendFailed: "Couldn't send your files. Check your connection, then try again.",
+  feedbackHeading: (version) => `Feedback on draft ${version}`,
+  strength: "What's working",
+  improvements: "What to work on",
+  tryThis: "Try this:",
+  illustration: "The idea, shown on a different topic",
+  closeHeading: "Close to text the tutor wrote",
+  closeHint: "These sentences are very close to something the tutor or an AI summary wrote for this task. Put them in your own words before you hand it in.",
+  closeLine: (m) => `“${m.excerpt}” (close to ${m.from})`,
+  askHint: "Ask about any of this in the chat. Spelling has its own check.",
+  revise: "Submit a revised version",
+  // the task panel's list
+  panelHeading: "Your drafts for this task",
+  panelCount: (n) => (n === 0 ? "Your drafts for this task" : `Your drafts for this task (${n})`),
+  none: "No drafts yet.",
+  add: "Add a draft",
+  getFeedback: "Get feedback",
+  showFeedback: "Show the feedback",
+  stateReading: "Still being read…",
+  stateFailed: "Couldn't be read.",
+  loading: "Loading your drafts…",
+  wait: "Your drafts appear once the tutor is ready.",
+});
+
+/** "Draft 2 · 640 words · Today": a line for the task panel's list. */
+export function draftLine(d, now = new Date()) {
+  const words = Number.isInteger(d?.wordCount) ? (d.wordCount === 1 ? "1 word" : `${d.wordCount.toLocaleString("en-GB")} words`) : null;
+  return [d?.title ?? `Draft ${d?.version ?? ""}`.trim(), words, whenLabel(d?.createdAt, now)].filter(Boolean).join(" · ");
+}
+
+/**
+ * What he gave, checked before anything is sent: { text } or { files }, or { error }.
+ * text: the pasted text; files: the files chosen.
+ */
+export function draftInput({ text = "", files = [] } = {}) {
+  const pasted = String(text ?? "").trim();
+  const chosen = Array.from(files ?? []);
+  if (pasted && chosen.length) return { error: DRAFT_TEXT.bothGiven };
+  if (chosen.length > DRAFT_FILES) return { error: DRAFT_TEXT.tooMany };
+  if (chosen.length) return { files: chosen };
+  if (!pasted) return { error: DRAFT_TEXT.needSomething };
+  if (pasted.length > DRAFT_MAX) return { error: DRAFT_TEXT.tooLong };
+  return { text: pasted };
+}
+
+/** The feedback as plain parts for drawing: { heading, strength, items, illustration, message, close }. */
+export function feedbackParts(f) {
+  if (!f) return null;
+  return {
+    heading: DRAFT_TEXT.feedbackHeading(f.version),
+    strength: f.strength || null,
+    items: (Array.isArray(f.items) ? f.items : []).map((i) => ({
+      title: i.ao ? `${i.title} (${i.ao})` : i.title,
+      detail: i.detail || "",
+      action: i.action ? `${DRAFT_TEXT.tryThis} ${i.action}` : "",
+    })),
+    illustration: f.illustration || null,
+    message: f.message || null,
+    close: (Array.isArray(f.pasteMatches) ? f.pasteMatches : []).map(DRAFT_TEXT.closeLine),
+  };
+}

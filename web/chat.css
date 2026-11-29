@@ -752,6 +752,65 @@ html:has(.chat-page) {
   font-weight: 600;
 }
 
+/* WP-117b (A-019): the tutor's feedback on a draft, in the chat card and the task panel */
+.feedback-card h3,
+.feedback-card h4 {
+  margin: 0 0 0.25rem;
+  font-size: 1.05em;
+}
+.feedback-card p {
+  margin: 0.2rem 0;
+  overflow-wrap: anywhere;
+}
+.feedback-items {
+  margin: 0;
+  padding-left: 1.3rem;
+}
+.feedback-items li + li {
+  margin-top: 0.6rem;
+}
+.feedback-title {
+  font-weight: 600;
+}
+.feedback-action {
+  font-style: italic;
+}
+.feedback-illustration {
+  padding-left: 0.7rem;
+  border-left: var(--border-width) solid var(--muted);
+}
+.feedback-close {
+  margin-top: 0.7rem;
+  padding: 0.5rem 0.7rem;
+  border: var(--border-width) solid var(--warn);
+  border-radius: 0.5rem;
+}
+.feedback-close ul {
+  margin: 0.2rem 0 0;
+  padding-left: 1.1rem;
+}
+.draft-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.draft-item {
+  padding: 0.5rem 0;
+  border-bottom: var(--border-width) solid color-mix(in srgb, var(--muted) 40%, transparent);
+}
+.draft-line {
+  margin: 0 0 0.3rem;
+  font-weight: 600;
+}
+.draft-files {
+  margin: 0.2rem 0;
+}
+.chat-card .card > button,
+.draft-item > button {
+  min-height: 2.75rem;
+  margin-top: 0.5rem;
+}
+
 /* more room on a phone (live check, 29 Nov): the top bar steps aside while scrolling down, and the
    message box while a card is being filled in */
 .main.top-away .top {
