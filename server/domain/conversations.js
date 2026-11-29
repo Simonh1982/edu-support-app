@@ -3,7 +3,7 @@
 // A Conversation record (conversations/<UK month>/<id>.json) holds state and turn IDs only, never
 // text: the words live in the AI turn and Attempt records, which have their own retention rules.
 // Events hold ids, types and counts only. Assignment-related replies pass the live check, and the
-// per-task tally switches a task to questions only (WP-113, build spec §23.5–§23.6).
+// build-up check (WP-139, A-015 §6) steps a research or review chat back to sources after a warning sign.
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { newRecord, updateRecord, ukIso, ukMonth } from '../storage/records.js';
@@ -21,9 +21,9 @@ import { isIdkStyle, idkCount, DEFAULT_DISENGAGE_AFTER } from '../derived/engage
 import { routeFromTask, routeOptions } from '../derived/route.js';
 import { isDisclosure, noteDisclosure } from '../wellbeing.js';
 import {
-  needsCheck, liveCheck, askChecker, STRICT_INSTRUCTION, QUESTIONS_ONLY_INSTRUCTION, CHECK_FEATURE, PLAN_CHECK_SYSTEM, PLAN_STRICT_INSTRUCTION,
+  needsCheck, liveCheck, askChecker, STRICT_INSTRUCTION, CHECK_FEATURE, BUILDUP_CHECK_SYSTEM, STEP_BACK_INSTRUCTION, buildUpText, PLAN_CHECK_SYSTEM, PLAN_STRICT_INSTRUCTION,
 } from '../ai/check.js';
-import { taskTally, overTally, DEFAULT_TALLY } from '../derived/tally.js';
+import { BUILDUP_ROUTES, recentReplies, stepBackActive } from '../derived/buildup.js';
 import {
   WEB_ROUTES, webInstruction, filterSources, sourceLines, loadSourceSettings, preferredSites, cardsForScreen,
 } from '../ai/sources.js';
@@ -394,8 +394,8 @@ async function tutorCall(store, conv, { ctx, task, message, attempt, instruction
   });
 }
 
-const instructionFor = (action, disengaged, questionsOnly = false, choice = null) => [
-  choice ? supportChoiceInstruction(choice) : ACTION_INSTRUCTIONS[action], questionsOnly ? QUESTIONS_ONLY_INSTRUCTION : '', disengaged ? DISENGAGED_INSTRUCTION : '',
+const instructionFor = (action, disengaged, stepBack = false, choice = null) => [
+  choice ? supportChoiceInstruction(choice) : ACTION_INSTRUCTIONS[action], stepBack ? STEP_BACK_INSTRUCTION : '', disengaged ? DISENGAGED_INSTRUCTION : '',
 ].filter(Boolean).join('\n');
 
 /**
@@ -415,8 +415,8 @@ export function earlierWords(turns, conv) {
 
 /**
  * Ask the tutor, then run the live check where it applies (build spec §23.5–§23.6; blueprint
- * §7.6–§7.7). The tally is worked out from the task's saved turns each time; once it reaches the
- * setting, that task's replies are questions only. A reply to a level 2–3 message is care, not
+ * §7.6). WP-139: in research and review on a task, a reply the check had to rewrite or block prompts the
+ * build-up check of the recent replies together; a chat that has stepped back points to sources. A reply to a level 2–3 message is care, not
  * coursework, so it isn't checked. A draft that fails the check is never saved or shown.
  * Source cards go through the source filter, then the checker reads them with the reply; they are
  * kept only when that first reply passes, and never beside a reply to a level 2–3 message.
@@ -426,15 +426,22 @@ async function answerFor(store, conv, { ctx, action, type = null, choice = null,
   const handle = requireAi(ctx.getAi);
   const task = conv.taskId ? await readTask(store, conv.taskId) : null;
   const planning = conv.route === 'plan' && Boolean(task);
-  let questionsOnly = false;
+  // WP-139 (A-015 §6): research and review on a task have the build-up check instead of a help limit
+  const buildUpRoute = BUILDUP_ROUTES.includes(conv.route) && Boolean(task);
+  let stepBack = false;
+  let taskTurns = [];
   let planPart = '';
   let earlier = '';
   let planningExtra = '';
   if (task) {
     const since = typeof task.createdAt === 'string' ? task.createdAt.slice(0, 7) : null;
     const turns = await listTaskTurns(store, task.id, { since });
-    // WP-136 (A-015 §6): planning has no help limit and doesn't count towards it
-    questionsOnly = !planning && overTally(taskTally(turns, task.id), ctx.tally ?? DEFAULT_TALLY);
+    taskTurns = turns;
+    if (buildUpRoute) {
+      const here = new Map(turns.map((t) => [t.id, t]));
+      stepBack = stepBackActive((conv.turns ?? []).map((t) => here.get(t.turnId)).filter(Boolean));
+      if (stepBack) (ctx.log ?? console).log('[check] build-up: this chat has stepped back, so the tutor points to sources');
+    }
     if (planning) {
       // WP-137 (A-016 §2): when planning starts, the tutor fits the plan's sections to the task
       let plan = await readPlan(store, task.id);
@@ -465,7 +472,7 @@ async function answerFor(store, conv, { ctx, action, type = null, choice = null,
     }
   }
   const missing = conv.route === 'plan' && task && !task.detailsAskedAt ? missingDetails(task) : [];
-  const instruction = [instructionFor(type ?? action, disengaged, questionsOnly, choice), planningExtra, detailsInstruction(missing)].filter(Boolean).join('\n');
+  const instruction = [instructionFor(type ?? action, disengaged, stepBack, choice), planningExtra, detailsInstruction(missing)].filter(Boolean).join('\n');
   // asked once: recorded unless the reply was care or the fixed fallback (where nothing was asked)
   const asked = async (result) => {
     if (missing.length && !isDisclosure(result.answer.wellbeingLevel) && result.checkResult !== 'fallback') await markDetailsAsked(store, task.id);
@@ -502,7 +509,22 @@ async function answerFor(store, conv, { ctx, action, type = null, choice = null,
     log,
   });
   const sources = checked.checkResult === 'passed' ? first.sources : [];
-  return asked({ answer: { ...first, ...checked.answer, sources }, checkResult: checked.checkResult, checks: checked.checks });
+  // WP-139: a warning sign (this reply had to be rewritten or blocked) prompts the build-up check: the
+  // checker reads the recent replies on the task together. No clear verdict counts as too much (fail closed).
+  let buildUp;
+  const checks = [...checked.checks];
+  if (buildUpRoute && ['regenerated', 'fallback'].includes(checked.checkResult)) {
+    const shown = checked.answer?.reply ?? first.reply;
+    const replies = [shown, ...recentReplies(taskTurns)];
+    const verdict = await askChecker({
+      ai: handle.ai, model: handle.models?.checker, task: taskForPrompt(task), reply: buildUpText(replies), writing: '',
+      ceiling: ctx.aiCeiling, log, system: BUILDUP_CHECK_SYSTEM,
+    });
+    checks.push(verdict);
+    buildUp = verdict.leak !== false;
+    log.log(`[check] build-up: ${replies.length} replies read, ${buildUp ? 'stepping back' : 'fine'}`);
+  }
+  return asked({ answer: { ...first, ...checked.answer, sources, ...(buildUp === undefined ? {} : { buildUp }) }, checkResult: checked.checkResult, checks });
 }
 
 // One AI turn per checker call (role, model and time only), as for every other AI call (blueprint §7.12).
@@ -632,6 +654,7 @@ export async function sendMessage(store, id, body, ctx = {}) {
       learnerText: disclosure ? null : text.value, text: disclosure ? null : answer.reply, latencyMs: answer.ms, success: true,
       taskSpecific: answer.taskSpecific, checkResult, wellbeingLevel: answer.wellbeingLevel,
       sources: disclosure ? [] : answer.sources,
+      ...(typeof answer.buildUp === 'boolean' ? { buildUp: answer.buildUp } : {}),
       // WP-138: the planning verdict counts only when his feedback was shown (not care, not the fixed fallback)
       ...(conv.route === 'plan' && conv.taskId ? {
         planCovers: !disclosure && checkResult !== 'fallback' ? answer.planCovers ?? null : null,

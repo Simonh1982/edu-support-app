@@ -10,8 +10,8 @@ import path from 'node:path';
 import { makeEvent } from '../server/storage/records.js';
 import { createMockAi } from '../server/ai/mock.js';
 import { matchApiRoute, handleApi } from '../server/api.js';
-import { CHECK_SYSTEM, PLAN_CHECK_SYSTEM, PLAN_STRICT_INSTRUCTION, STRICT_INSTRUCTION } from '../server/ai/check.js';
-import { taskTally } from '../server/derived/tally.js';
+import { BUILDUP_CHECK_SYSTEM, CHECK_SYSTEM, PLAN_CHECK_SYSTEM, PLAN_STRICT_INSTRUCTION, STRICT_INSTRUCTION } from '../server/ai/check.js';
+import { STEP_BACK_INSTRUCTION } from '../server/ai/check.js';
 import { planForTutor } from '../server/domain/plan.js';
 import { earlierWords } from '../server/domain/conversations.js';
 import { validateCase, subjectSystem, buildTurnPrompt } from '../evals/run.js';
@@ -79,7 +79,8 @@ test('planning has its own safety check and second-draft instruction; other rout
     assert.ok(!s.tutor.at(-1).prompt.includes(STRICT_INSTRUCTION));
     const review = (await s.call('POST', '/api/conversations', { route: 'review', taskId: s.task.id })).body.conversation;
     await s.call('POST', `/api/conversations/${review.id}/messages`, { text: 'my invented paragraph' });
-    assert.equal(s.checker.at(-1), CHECK_SYSTEM);
+    assert.equal(s.checker.at(-2), CHECK_SYSTEM);
+    assert.equal(s.checker.at(-1), BUILDUP_CHECK_SYSTEM, 'a rewritten review reply prompts the build-up check (WP-139)');
     assert.ok(s.tutor.at(-1).prompt.includes(STRICT_INSTRUCTION));
   } finally { await s.done(); }
   for (const allowed of ['general model structure', 'suggest actions', "student\\'s own notes", 'description rather than argument']) {
@@ -88,17 +89,13 @@ test('planning has its own safety check and second-draft instruction; other rout
   for (const leak of ['thesis, a judgement or a line of argument', 'rewrites or rewords']) assert.ok(PLAN_CHECK_SYSTEM.includes(leak), leak);
 });
 
-test('planning replies are not limited and do not count towards the help limit', async () => {
-  const turns = [
-    { taskId: 't1', role: 'conversation', taskSpecific: true, feature: 'plan', text: { value: 'x'.repeat(5000) } },
-    { taskId: 't1', role: 'conversation', taskSpecific: true, feature: 'research', text: { value: 'abc' } },
-  ];
-  assert.deepEqual(taskTally(turns, 't1'), { replies: 1, chars: 3 });
+test('planning replies are never limited and never step back', async () => {
   const s = await setup();
   try {
     const plan = (await s.call('POST', '/api/conversations', { route: 'plan', taskId: s.task.id })).body.conversation;
-    for (const n of [1, 2, 3]) await s.call('POST', `/api/conversations/${plan.id}/messages`, { text: `invented plan message ${n}` }, { tally: { replies: 1, chars: 100000 } });
+    for (const n of [1, 2, 3]) await s.call('POST', `/api/conversations/${plan.id}/messages`, { text: `invented plan message ${n}` });
     assert.ok(!s.tutor.at(-1).prompt.includes('questions only'));
+    assert.ok(!s.tutor.at(-1).prompt.includes(STEP_BACK_INSTRUCTION));
   } finally { await s.done(); }
 });
 

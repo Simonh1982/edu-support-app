@@ -94,7 +94,7 @@ export async function logSupportOutcome(store, { supportEventId, outcome } = {})
 export function newAiTurn(fields, { now = new Date() } = {}) {
   plainObject(fields, 'AI turn');
   onlyKeys(fields, ['feature', 'role', 'model', 'taskId', 'topicId', 'attemptId', 'learnerText', 'text', 'tokens',
-    'credits', 'latencyMs', 'success', 'taskSpecific', 'checkResult', 'wellbeingLevel', 'sources', 'planCovers', 'stuck'], 'AI turn');
+    'credits', 'latencyMs', 'success', 'taskSpecific', 'checkResult', 'wellbeingLevel', 'sources', 'planCovers', 'stuck', 'buildUp'], 'AI turn');
   if (typeof fields.feature !== 'string' || !FEATURE_PATTERN.test(fields.feature)) throw bad('feature is not valid');
   const role = oneOf(fields.role, 'role', ROLES, { required: true });
   if (typeof fields.model !== 'string' || fields.model.length > 80) throw bad('model is not valid');
@@ -129,6 +129,8 @@ export function newAiTurn(fields, { now = new Date() } = {}) {
     // WP-138: on planning replies only: the tutor's verdict on his plan, and whether he said he was stuck
     ...(fields.planCovers === true || fields.planCovers === false ? { planCovers: fields.planCovers } : {}),
     ...(fields.stuck === true ? { stuck: true } : {}),
+    // WP-139: on a research or review reply where the build-up check ran: did the replies add up to too much?
+    ...(fields.buildUp === true || fields.buildUp === false ? { buildUp: fields.buildUp } : {}),
   }, { createdBy: 'ai', now });
 }
 
@@ -160,7 +162,7 @@ export async function listFeatureTurns(store, feature) {
 }
 
 /**
- * Every saved AI turn for one task, for the per-task tally (WP-113). since: a UK month ("2026-11");
+ * Every saved AI turn for one task (WP-113; the build-up check and planning use it). since: a UK month ("2026-11");
  * earlier month folders are skipped, because a task's turns can't predate the task.
  */
 export async function listTaskTurns(store, taskId, { since = null } = {}) {

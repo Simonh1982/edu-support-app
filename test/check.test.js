@@ -1,4 +1,5 @@
-// WP-113: the live check (regenerate once, then a questions-only reply) and the per-task tally.
+// WP-113: the live check (regenerate once, then a questions-only reply). The per-task tally was
+// replaced by the build-up check in WP-139 (test/buildup.test.js).
 // Mock AI and invented data only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,12 +10,10 @@ import { makeEvent } from '../server/storage/records.js';
 import { createMockAi } from '../server/ai/mock.js';
 import { createAiCeiling } from '../server/rate-limits.js';
 import { matchApiRoute, handleApi } from '../server/api.js';
-import { loadConfig } from '../server/config.js';
 import {
   needsCheck, checkPrompt, parseCheckReply, askChecker, liveCheck, CHECK_SYSTEM, CHECK_FEATURE, STRICT_INSTRUCTION,
-  QUESTIONS_ONLY_INSTRUCTION, FALLBACK_REPLIES, REGENERATE_WITHIN_MS,
+  FALLBACK_REPLIES, REGENERATE_WITHIN_MS, BUILDUP_CHECK_SYSTEM,
 } from '../server/ai/check.js';
-import { taskTally, overTally, DEFAULT_TALLY } from '../server/derived/tally.js';
 import { aiTurnPath, listTaskTurns, saveAiTurn } from '../server/domain/work.js';
 
 const MODELS = Object.freeze({
@@ -205,32 +204,6 @@ test('fallback replies are questions only, for every route', () => {
   }
 });
 
-test('tally: task-specific tutor replies for this task only; removed text counts nothing; the setting decides', () => {
-  const turns = [
-    { taskId: 't_a', role: 'conversation', taskSpecific: true, text: { value: 'x'.repeat(100) } },
-    { taskId: 't_a', role: 'conversation', taskSpecific: true, text: { value: 'y'.repeat(50) } },
-    { taskId: 't_a', role: 'conversation', taskSpecific: false, text: { value: 'z'.repeat(999) } },
-    { taskId: 't_a', role: 'checker', taskSpecific: true, text: null },
-    { taskId: 't_a', role: 'conversation', taskSpecific: true, textRemoved: true, text: null },
-    { taskId: 't_b', role: 'conversation', taskSpecific: true, text: { value: 'q' } },
-  ];
-  assert.deepEqual(taskTally(turns, 't_a'), { replies: 2, chars: 150 });
-  assert.deepEqual(taskTally(turns, null), { replies: 0, chars: 0 });
-  assert.equal(overTally({ replies: 2, chars: 150 }, { replies: 2, chars: 9999 }), true);
-  assert.equal(overTally({ replies: 1, chars: 150 }, { replies: 2, chars: 150 }), true);
-  assert.equal(overTally({ replies: 1, chars: 149 }, { replies: 2, chars: 150 }), false);
-  assert.equal(overTally({ replies: DEFAULT_TALLY.replies - 1, chars: 0 }, {}), false, 'bad settings use the defaults');
-  assert.equal(overTally({ replies: DEFAULT_TALLY.replies, chars: 0 }, { replies: 'ten' }), true);
-});
-
-test('settings: TASK_TALLY_REPLIES and TASK_TALLY_CHARS, with defaults matching the tally module', () => {
-  const d = loadConfig({});
-  assert.deepEqual([d.tallyReplies, d.tallyChars], [DEFAULT_TALLY.replies, DEFAULT_TALLY.chars]);
-  const c = loadConfig({ TASK_TALLY_REPLIES: '4', TASK_TALLY_CHARS: '2500' });
-  assert.deepEqual([c.tallyReplies, c.tallyChars], [4, 2500]);
-  assert.equal(loadConfig({ TASK_TALLY_REPLIES: '-1' }).tallyReplies, DEFAULT_TALLY.replies);
-});
-
 // ---------- in the conversation ----------
 
 test('a reply that passes is shown and stored with checkResult passed; the checker sees the anchors and his words', async () => {
@@ -278,7 +251,8 @@ test('two leaks: the questions-only reply is shown and stored as the fallback', 
   assert.equal(r.body.turn.reply, FALLBACK_REPLIES.research);
   const turn = await store.read(aiTurnPath(r.body.turn.id));
   assert.deepEqual([turn.checkResult, turn.taskSpecific, turn.text.value], ['fallback', false, FALLBACK_REPLIES.research]);
-  assert.equal(m.checkPrompts.length, 4, 'two checks per reply');
+  assert.equal(m.checkPrompts.length, 6, 'for each of the two replies: two checks, then the build-up check (WP-139)');
+  assert.equal(m.checkPrompts.at(-1).system, BUILDUP_CHECK_SYSTEM);
   assert.equal((await everythingSaved(store)).includes('leaky paragraph'), false);
   await rm(store.dir, { recursive: true, force: true });
 });
@@ -319,32 +293,6 @@ test('checker calls count towards the daily limit; at the limit the fallback is 
   assert.equal(r.status, 201);
   assert.equal(r.body.turn.reply, FALLBACK_REPLIES.review);
   assert.equal((await store.read(aiTurnPath(r.body.turn.id))).checkResult, 'fallback');
-  await rm(store.dir, { recursive: true, force: true });
-});
-
-test('tally: after the set number of task-specific replies, that task\'s replies are questions only', async () => {
-  const { call, task, newTask, start, store, m } = await setup({
-    m: models({ taskSpecific: true }), settings: { tally: { replies: 2, chars: 100000 } },
-  });
-  const c = await start({ route: 'research', taskId: task.id });
-  await call('POST', `/api/conversations/${c.id}/messages`, { text: 'invented go one' });
-  await call('POST', `/api/conversations/${c.id}/messages`, { text: 'invented go two' });
-  assert.equal(m.tutorPrompts.some((p) => p.includes(QUESTIONS_ONLY_INSTRUCTION)), false);
-  await call('POST', `/api/conversations/${c.id}/messages`, { text: 'invented go three' });
-  assert.ok(m.tutorPrompts.at(-1).includes(QUESTIONS_ONLY_INSTRUCTION));
-  // a new conversation on the same task stays questions only; another task doesn't
-  const again = await start({ route: 'review', taskId: task.id });
-  await call('POST', `/api/conversations/${again.id}/messages`, { text: 'invented review go' });
-  assert.ok(m.tutorPrompts.at(-1).includes(QUESTIONS_ONLY_INSTRUCTION));
-  // WP-136 (A-015 §6): planning has no limit
-  const plan = await start({ route: 'plan', taskId: task.id });
-  await call('POST', `/api/conversations/${plan.id}/messages`, { text: 'invented plan go' });
-  assert.equal(m.tutorPrompts.at(-1).includes(QUESTIONS_ONLY_INSTRUCTION), false);
-  const other = await newTask('Invented other essay');
-  const fresh = await start({ route: 'research', taskId: other.id });
-  await call('POST', `/api/conversations/${fresh.id}/messages`, { text: 'invented go' });
-  assert.equal(m.tutorPrompts.at(-1).includes(QUESTIONS_ONLY_INSTRUCTION), false);
-  assert.equal(JSON.stringify(store.events).includes('tally'), false, 'the tally is never stored');
   await rm(store.dir, { recursive: true, force: true });
 });
 
