@@ -1,6 +1,6 @@
-STATE version: 76
+STATE version: 77
 Updated: 2026-11-29 (UK time)
-Last work package applied: WP-118 (Check my spelling, A-020)
+Last work package applied: WP-118 (Check my spelling, A-020), plus a placement fix
 
 ## File tree
 ```
@@ -533,7 +533,7 @@ Case files are JSON arrays in `evals/cases/`, generic and invented only. Each ca
 
 - WP-117b: the draft card in the chat is not kept: reopening the chat later shows the conversation, and the draft and its feedback are under "Your drafts" in the task panel. A Review my work chat started by Add my draft appears in the menu once he sends a message in it.
 
-- WP-118 (A-020): Check my spelling is on the draft card, note forms and the plan, not chat messages; every review also runs it (panel starts closed). Plan text is checked with its section labels, so suggestions show which section they are in.
+- WP-118 (A-020): Check my spelling is on the draft card, note forms and the plan, not chat messages; every review also runs it (panel starts closed). Plan text is checked with its section labels, so suggestions show which section they are in. Fix after the live check (29 Nov): the plan's Check my spelling sits right under the plan boxes (it was at the bottom, below pinned references and gaps, and was missed). The first Pages deploy of WP-118 failed on GitHub's side and was re-run.
 
 ## Known issues
 - Long documents (A-011, A-012): the summary reads at most 120,000 characters (about 35–40 pages of a typical article, as the app counts them, with headers, captions and references). Summaries still stop at about 900 words, however long the document. The coverage note's page count is rounded down to whole pages; a Word file gets a share, not pages. A 900-word summary takes longer; the screen waits up to 5 minutes. Not yet seen live. The first live try (17 Nov) was refused as too close; see WP-114g-fix.

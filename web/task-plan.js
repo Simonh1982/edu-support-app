@@ -147,6 +147,9 @@ export function createTaskPlan({ api, doc = document, failed = () => "" }) {
       return saveSections();
     });
     parts.push(form);
+    // WP-118: Check my spelling on every written section, right under the boxes (live check: it was
+    // easy to miss at the bottom); results shown, never stored
+    if (ready) parts.push(spell.render(doc, "plan", { body: () => ({ text: planWords(), taskId }) }));
 
     // pinned references
     parts.push(make(doc, "h4", { text: PLAN_TEXT.pinnedHeading }));
@@ -249,8 +252,6 @@ export function createTaskPlan({ api, doc = document, failed = () => "" }) {
       find.addEventListener("click", findGaps);
       r2.append(find);
       parts.push(r2);
-      // WP-118: Check my spelling on every written section (results shown, never stored)
-      parts.push(spell.render(doc, "plan", { body: () => ({ text: planWords(), taskId }) }));
     }
     els.body.replaceChildren(...parts);
   }

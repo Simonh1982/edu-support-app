@@ -127,6 +127,11 @@ test('the Add a section list is grouped under headings for each kind of work, in
   await plan.show('t_x');
   for (let i = 0; i < 5; i += 1) await new Promise((r) => setImmediate(r));
   const groups = els['task-panel-plan-body'].all((e) => e.tagName === 'OPTGROUP').map((g) => g.attributes.label);
+  // WP-118: Check my spelling sits right under the plan boxes (live check, 29 Nov)
+  const top = els['task-panel-plan-body'].children;
+  const at = top.findIndex((c) => c.tagName === 'FORM');
+  assert.equal(top[at + 1]?.className, 'spelling-check');
+  assert.equal(top[at + 1].textContent, 'Check my spelling');
   assert.deepEqual(groups, [...new Set(options.map((o) => o.group))]);
   assert.ok(groups.includes('Composition, production and recording'));
 });
