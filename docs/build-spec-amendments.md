@@ -228,6 +228,28 @@ Build spec generated from master specification **v3.7** (31 October 2026). Curre
 
 **Open points for the packages:** how many plans count as "a few" (proposed: three in a row); exactly when the build-up step-back relaxes (proposed: after three replies in that chat pass the check); whether the fixed questions-only fallback after a second failed draft should also change (to be looked at in the review of the research route).
 
+### A-016: A plan panel that fits the kind of work
+**Decided:** 29 November 2026 (owner). **Status:** draft for the owner's approval. **Changes:** build spec §9.2 (the planning prompts), together with A-015. **Workplan:** WP-137.
+
+**Why:** the five planning prompts (§9.2) suit an argued essay. They fit a presentation, a performance, a production or a short worksheet badly, and they take no account of how much space or how many marks there are.
+
+**1. A library of standard sections.** The plan panel is built from a fixed library of generic sections, each with a label and a hint. Labels never mention the task's topic, so the panel can never become an outline of his answer (A-015 §4). First version (wording to be refined in the package):
+- **Any kind of work:** What is the task asking you to do? · Who is it for, and what should it achieve? · What will the marker look for? · Notes and sources you'll use · Other notes.
+- **Essays, extended writing, case studies, reports:** Your overall argument, in a sentence or two · What your introduction will set up · Point *n*: your point, evidence, explanation and link back to the question (repeatable) · Another view, and how you'll weigh it · Your judgement, and why.
+- **Short answers and exam-style questions:** What each part asks, and its marks · Points you'll make for each part · Key terms to use.
+- **Data, fieldwork and investigations:** Your question or hypothesis · Data and methods · What the data shows · Limits of your data or method.
+- **Presentations and posters:** Your key message · Section *n*: what it covers and what you'll show (repeatable) · Images, charts or examples · Time or space for each part.
+- **Performance, scripts and devising:** What you want the audience to think or feel · Influences and research · Techniques you'll use, and why · Rehearsal or devising steps.
+- **Composition, production and recording:** The brief and its limits · References and what you'll take from them · Stage *n*: what you'll do (repeatable) · Tools and techniques.
+- **Logs, portfolios and reflection** ("What? So what? Now what?"): What you did, briefly (a few lines, not the whole story) · What worked, why you think so, and your evidence (feedback, a recording, results) · What didn't work, why, and your evidence · What you changed or would change, and why · What you learned, linked to the brief or the marking criteria · Next steps.
+- **Worksheets, notes and reading:** What you need to do or find.
+
+**2. The tutor chooses the layout** (owner's choice). When planning starts, the tutor picks sections from the library using the task details (A-015 §1) and the question's command word, and for repeatable sections how many: as a guide, about one well-developed point per 300–400 words or per 6–8 marks, between 2 and 6. It can only use the library's own labels and hints; the server refuses anything else. When the tutor isn't available, a simple rule picks a default layout from the kind of work.
+
+**3. He stays in charge.** He can add a section from the library or remove one. Removing a section never deletes his words: they move to Other notes. If the task details change (for example he finds the word count later), the tutor offers to update the layout, keeping everything he has written.
+
+**4. Unchanged.** Every section holds only his own words (§9.2, §29); pinned references, Gaps to look into and What's missing? stay; existing plans keep their five sections as the essay layout. The tutor reads the panel and gives feedback on it as A-015 §2 sets out.
+
 ---
 
 ## Folded into the build spec
