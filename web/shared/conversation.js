@@ -135,6 +135,21 @@ export function checkMessage(text) {
   return { text: value };
 }
 
+// WP-147 (A-022 §5): "Add to [section]" offers under a planning reply: his own words, and whether added
+export const PLAN_ADD_TEXT = Object.freeze({
+  add: (label) => `Add to ${label}`,
+  added: (label) => `Added to ${label}.`,
+  adding: "Adding…",
+  hint: "Your own words from your message. Tap to put them in your plan.",
+});
+
+/** The offers for the screen: [{ index, section, label, text, added }]. */
+export function planAddsFrom(list) {
+  return (Array.isArray(list) ? list : [])
+    .filter((a) => a && Number.isInteger(a.index) && typeof a.text === "string" && a.text && typeof a.label === "string")
+    .map((a) => ({ index: a.index, section: a.section, label: a.label, text: a.text, added: a.added === true }));
+}
+
 /** A turn for the screen, from a send or support reply. learnerText is what he typed, if anything. */
 export function turnFromReply(turn, { learnerText = null } = {}) {
   if (!turn || typeof turn.id !== "string") return null;
@@ -146,6 +161,7 @@ export function turnFromReply(turn, { learnerText = null } = {}) {
     reply: typeof turn.reply === "string" ? turn.reply : null,
     wellbeingLevel: Number.isInteger(turn.wellbeingLevel) ? turn.wellbeingLevel : null,
     sources: cardsFrom(turn.sources),
+    planAdds: planAddsFrom(turn.planAdds),
   };
 }
 
@@ -162,6 +178,7 @@ export function turnsFromServer(conversation) {
       reply: typeof t.reply === "string" ? t.reply : null,
       wellbeingLevel: Number.isInteger(t.wellbeingLevel) ? t.wellbeingLevel : null,
       sources: cardsFrom(t.sources),
+      planAdds: planAddsFrom(t.planAdds),
     }));
 }
 

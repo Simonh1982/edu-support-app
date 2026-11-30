@@ -11,7 +11,7 @@ import { createApi } from "./shared/api.js";
 import { createAccessibility } from "./shared/accessibility.js";
 import {
   HELPLINES, ROUTE_LABELS, TALK_MESSAGES, checkMessage, learnerLine, routeForStage, showsCare,
-  talkErrorMessage, turnFromReply, turnsFromServer,
+  talkErrorMessage, turnFromReply, turnsFromServer, PLAN_ADD_TEXT,
 } from "./shared/conversation.js";
 import { MENU_TEXT, cleanMenu, dueLabel, focusLists, statusOf, whenLabel } from "./shared/menu.js";
 import { createSideMenu, make } from "./side-menu.js";
@@ -415,8 +415,45 @@ export function initChat({ doc = document, win = window } = {}) {
     // WP-132b: the sources as cards with Save and Summarise (Attach a copy is on the task page, WP-133)
     const sourceCards = sources.render(turn);
     if (sourceCards) tutor.append(sourceCards);
+    // WP-147 (A-022 §5): "Add to [section]" with his own words from this message
+    if (turn.planAdds?.length && conv?.taskId) tutor.append(planAddBox(turn));
     li.append(tutor);
     return li;
+  }
+
+  function planAddBox(turn) {
+    const box = make(doc, "div", { className: "plan-adds" });
+    box.append(make(doc, "p", { className: "hint", text: PLAN_ADD_TEXT.hint }));
+    for (const a of turn.planAdds) {
+      const item = make(doc, "div", { className: "plan-add-offer" });
+      item.append(make(doc, "p", { text: `“${a.text}”` }));
+      if (a.added) item.append(make(doc, "p", { className: "card-done", text: PLAN_ADD_TEXT.added(a.label) }));
+      else {
+        const b = make(doc, "button", { className: "secondary", text: a.busy ? PLAN_ADD_TEXT.adding : PLAN_ADD_TEXT.add(a.label), attrs: { type: "button", id: `add-${turn.id}-${a.index}` } });
+        b.disabled = Boolean(a.busy) || !ready;
+        b.addEventListener("click", () => addToPlan(turn, a));
+        item.append(b);
+      }
+      if (a.message) item.append(make(doc, "p", { className: "card-error", text: a.message, attrs: { role: "alert" } }));
+      box.append(item);
+    }
+    return box;
+  }
+
+  async function addToPlan(turn, a) {
+    const taskId = conv?.taskId;
+    if (!taskId || a.busy || a.added) return;
+    a.busy = true; a.message = ""; render();
+    const r = await api.updatePlan(taskId, { addFromChat: { turnId: turn.id, index: a.index } });
+    a.busy = false;
+    if (r.kind === "ok" || (r.kind === "http" && r.status === 409)) {
+      a.added = true;
+      if (panelTask === taskId) panel?.refreshPlan?.();
+    } else if (r.kind === "auth") return signedOut();
+    else a.message = typeof r.body?.error === "string" ? r.body.error : talkErrorMessage(r).message;
+    render();
+    doc.getElementById(`turn-${turn.id}`)?.focus?.({ preventScroll: true });
+    return undefined;
   }
 
   function listButton(label, sub, onClick) {

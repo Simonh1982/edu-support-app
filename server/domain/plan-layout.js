@@ -21,7 +21,7 @@ export const SECTION_LIBRARY = Object.freeze([
   s('introduction', 'What your introduction will set up', 'The focus, the key terms and your line of argument.', { group: 'essay' }),
   s('point', 'Point {n}: your point, evidence, explanation and link back to the question', 'One point; the evidence for it; why it matters; how it answers the question.', { repeat: true, group: 'essay' }),
   s('otherView', "Another view, and how you'll weigh it", "What someone who disagrees would say, and why your view still holds (or doesn't).", { group: 'essay' }),
-  s('judgement', 'Your judgement, and why', 'How far you agree, and the reasons that decide it.', { group: 'essay' }),
+  s('judgement', 'Your judgement (your conclusion), and why', 'How far you agree, and the reasons that decide it. This is what your conclusion will say.', { group: 'essay' }),
   // the original five sections' other two, kept for older plans (WP-116)
   s('evidence', 'What evidence supports it?', 'Facts, examples, data or quotes you will use. Name where they come from.', { group: 'essay' }),
   s('answersQuestion', 'How does this answer the question?', 'Link your point back to the exact words of the question.', { group: 'essay' }),

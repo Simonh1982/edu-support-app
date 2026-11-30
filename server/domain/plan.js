@@ -11,7 +11,7 @@ import { buildRequest, loadProfileSettings, clip } from '../ai/prompt.js';
 import { parseJsonReply } from '../ai/json.js';
 import { errorSummary } from '../ai/copilot.js';
 import { liveCheck, askChecker, CHECK_FEATURE } from '../ai/check.js';
-import { saveAiTurn } from './work.js';
+import { saveAiTurn, aiTurnPath } from './work.js';
 import {
   LAYOUT_FEATURE, LAYOUT_LIMITS, addable, chooseLayout, cleanLayout, layoutFingerprint, parseInstance, resolveLayout, sectionInfo,
 } from './plan-layout.js';
@@ -48,6 +48,7 @@ export const PLAN_MESSAGES = Object.freeze({
   alreadyKept: 'That thought is already in your plan.',
   notKept: 'That thought is not in your plan yet.',
   thoughtsFull: `A plan can hold up to ${PLAN_LIMITS.thoughts} gathered thoughts. Remove some first.`,
+  alreadyAdded: 'That is already in your plan.',
   boxFull: (label) => `“${label}” is too full to add that. Tidy it first, or choose another section.`,
 });
 
@@ -231,6 +232,28 @@ export function applyThought(current, body, layout, { now = new Date() } = {}) {
   return { thoughts: without(thoughts), leftOut: leave(kept) };
 }
 
+const squash = (t) => String(t ?? '').replace(/\s+/g, ' ').trim();
+
+/**
+ * WP-147 (A-022 §5): the tutor's "Add to [section]" offers, kept only when the words are his own, word
+ * for word (spaces aside) from his latest message, at least three words, in a section of the plan
+ * (not Other notes). At most three, no repeats. Returns [{ section, text }].
+ */
+export function checkPlanAdds(raw, message, layout) {
+  const said = squash(message);
+  const out = [];
+  for (const a of Array.isArray(raw) ? raw : []) {
+    const text = squash(a?.excerpt ?? a?.text);
+    const section = typeof a?.section === 'string' ? a.section : '';
+    if (!layout.includes(section) || section === 'otherNotes') continue;
+    if ((text.match(/\S+/g) ?? []).length < 3 || !said.includes(text)) continue;
+    if (out.some((x) => x.section === section && x.text === text)) continue;
+    out.push({ section, text });
+    if (out.length >= 3) break;
+  }
+  return out;
+}
+
 /** His main point is his thesis: one thesis anchor on the task, kept in step with it (§23.6). */
 async function syncThesis(store, taskId, mainPoint, { now }) {
   const task = await readTask(store, taskId);
@@ -252,7 +275,7 @@ async function syncThesis(store, taskId, mainPoint, { now }) {
  */
 export async function updatePlan(store, taskId, body, { now = new Date() } = {}) {
   plainObject(body, 'plan');
-  onlyKeys(body, ['sections', 'pin', 'addGap', 'gap', 'addSection', 'removeSection', 'thought'], 'plan');
+  onlyKeys(body, ['sections', 'pin', 'addGap', 'gap', 'addSection', 'removeSection', 'thought', 'addFromChat'], 'plan');
   const task = await requireTask(store, taskId);
   let mainPointChanged = false;
   const result = await withTaskLock(`plan:${task.id}`, async () => {
@@ -312,6 +335,24 @@ export async function updatePlan(store, taskId, body, { now = new Date() } = {})
         ? gaps.filter((g) => g.id !== id)
         : gaps.map((g) => (g.id === id ? updateRecord(g, { done: flag(body.gap.done, 'done', g.done === true) }, { now }) : g));
     }
+    // WP-147 (A-022 §5): he taps "Add to [section]" under a planning reply: his words from that message go into the box
+    if (body.addFromChat !== undefined) {
+      plainObject(body.addFromChat, 'addFromChat');
+      onlyKeys(body.addFromChat, ['turnId', 'index'], 'addFromChat');
+      const turnId = recordId(body.addFromChat.turnId, 'turnId', { required: true });
+      const index = Number.isInteger(body.addFromChat.index) ? body.addFromChat.index : -1;
+      const turn = await store.read(aiTurnPath(turnId));
+      const offer = turn && turn.taskId === task.id && turn.feature === 'plan' && Array.isArray(turn.planAdds) ? turn.planAdds[index] : null;
+      if (!offer?.text?.value) throw notFound('That suggestion');
+      if (offer.added === true) throw new DomainError(409, PLAN_MESSAGES.alreadyAdded);
+      const where = sectionIn(offer.section, layout);
+      const sections = addToBox(changes.sections ?? current.sections, where, offer.text.value, { route: 'plan', at: turn.createdAt });
+      if (!sections) throw bad(PLAN_MESSAGES.boxFull(sectionInfo(where)?.label ?? where));
+      changes.sections = sections;
+      changes.leftOut = [...new Set([...(current.leftOut ?? []), turn.id])].slice(-PLAN_LIMITS.leftOut);
+      if (where === 'mainPoint') mainPointChanged = true;
+      await store.put(aiTurnPath(turn.id), { ...turn, planAdds: turn.planAdds.map((a, i) => (i === index ? { ...a, added: true } : a)) });
+    }
     if (body.thought !== undefined) {
       const { keptInto, ...thoughtChanges } = applyThought({ ...current, sections: changes.sections ?? current.sections }, body.thought, layout, { now });
       Object.assign(changes, thoughtChanges);
@@ -328,6 +369,7 @@ export async function updatePlan(store, taskId, body, { now = new Date() } = {})
         gaps: (next.gaps ?? []).length,
         thoughts: (next.thoughts ?? []).length,
         ...(body.thought ? { thought: body.thought.action } : {}),
+        ...(body.addFromChat ? { fromChat: true } : {}),
       },
     });
     return next;

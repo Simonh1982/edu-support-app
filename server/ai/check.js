@@ -210,7 +210,8 @@ export async function askChecker({
   }
 }
 
-const shown = (a) => ({ reply: a.reply, taskSpecific: a.taskSpecific === true, model: a.model });
+// WP-147: a planning reply's offers to add his own words travel with the reply that is shown
+const shown = (a) => ({ reply: a.reply, taskSpecific: a.taskSpecific === true, model: a.model, planAdds: Array.isArray(a.planAdds) ? a.planAdds : [] });
 
 /**
  * Check a reply; write it again once if it fails; then fall back to fixed questions.

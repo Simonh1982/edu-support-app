@@ -64,6 +64,19 @@ export const FADED_INSTRUCTION = 'They have shown they can plan this kind of wor
   + 'Don\'t set out the full model structure: remind them of its main parts in one or two lines, then go straight to '
   + 'their ideas, their research and feedback. If they ask for the structure, give it in full.';
 
+// WP-147 (A-022 §4–§5): the guided planning chat, and "Add to [section]" with his own words
+export const WALKTHROUGH_INSTRUCTION = 'Their plan still has empty sections. Unless they ask you to check their plan or to work '
+  + 'on something specific, walk them through it one section at a time, as your skill describes: on the first reply set out '
+  + 'the order in a line, then ask about one section per reply, and keep track of which are left.';
+export const WALKTHROUGH_OFFER_INSTRUCTION = 'Their plan still has empty sections, and they have shown they can plan this kind '
+  + 'of work: offer the section-by-section walk-through ("section by section, or shall I check your plan?") rather than starting it.';
+export function planAddInstruction(sections) {
+  return 'When their latest message says what a section of their plan will hold, also add "addToPlan" to your JSON: '
+    + '[{"section": "<section key>", "excerpt": "<their own words from their latest message, copied exactly>"}], at most '
+    + 'three, each in the section it fits. Never your own words, and never words from earlier messages. Leave it out '
+    + `otherwise. Section keys: ${sections.map(({ key, label }) => `${key} (${label})`).join('; ')}.`;
+}
+
 export const DISENGAGED_INSTRUCTION = 'The student seems disengaged (several "don\'t know"-style answers). '
   + 'Be shorter and more direct, not firmer: two or three sentences at most. Offer a smaller step or a break, '
   + 'for example "Want to try a 5-minute version?".';
@@ -108,6 +121,8 @@ export function parseTutorReply(text) {
     replyType: typeof parsed.replyType === 'string' ? parsed.replyType.slice(0, 20) : null,
     // WP-138: planning only: does the plan cover what is needed? (never shown to him)
     planCovers: typeof parsed.planCovers === 'boolean' ? parsed.planCovers : null,
+    // WP-147: planning only: his words the tutor offers to add to a section (checked by code before use)
+    planAdds: Array.isArray(parsed.addToPlan) ? parsed.addToPlan.slice(0, 3) : [],
   };
 }
 

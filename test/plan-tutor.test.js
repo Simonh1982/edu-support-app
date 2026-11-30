@@ -103,7 +103,7 @@ test('planForTutor and earlierWords: his words only, empty sections named, this 
   assert.equal(planForTutor(null), '');
   const text = planForTutor({ sections: { judgement: { value: 'Invented judgement', author: 'learner' } }, gaps: [{ text: { value: 'Invented gap?' }, done: false }, { text: { value: 'Done gap?' }, done: true }] });
   // an older plan with no layout keeps the original five sections
-  assert.match(text, /Your judgement, and why\nInvented judgement/);
+  assert.match(text, /Your judgement \(your conclusion\), and why\nInvented judgement/);
   assert.match(text, /Not written yet: Your overall argument, in a sentence or two \/ What evidence supports it\?/);
   assert.match(text, /Gaps to look into:\n- Invented gap\?/);
   assert.doesNotMatch(text, /Done gap/);
