@@ -58,14 +58,17 @@ const list = (v) => (Array.isArray(v) ? v.filter(isObject) : []);
 export function cleanMenu(raw) {
   const m = isObject(raw?.menu) ? raw.menu : raw;
   const str = (v) => (typeof v === "string" ? v : null);
+  const subjects = list(m?.subjects).filter((s) => str(s.id) && str(s.label)).map((s) => ({ id: s.id, label: s.label }));
+  // a task shows its subject by the menu's name for it (owner, 1 Dec), else the name read from its brief
+  const subjectOf = (t) => subjects.find((s) => s.id === t.qualId)?.label ?? str(t.subject);
   return {
-    subjects: list(m?.subjects).filter((s) => str(s.id) && str(s.label)).map((s) => ({ id: s.id, label: s.label })),
+    subjects,
     chats: list(m?.chats).filter((c) => str(c.id)).map((c) => ({
       id: c.id, name: str(c.name) ?? "Chat", route: str(c.route), taskId: str(c.taskId), qualId: str(c.qualId),
       topicIds: Array.isArray(c.topicIds) ? c.topicIds.filter((t) => typeof t === "string") : [], updatedAt: str(c.updatedAt), renamable: c.renamable === true,
     })),
     tasks: list(m?.tasks).filter((t) => str(t.id)).map((t) => ({
-      id: t.id, title: str(t.title) ?? "Task", qualId: str(t.qualId), subject: str(t.subject), deadline: str(t.deadline), stage: str(t.stage),
+      id: t.id, title: str(t.title) ?? "Task", qualId: str(t.qualId), subject: subjectOf(t), deadline: str(t.deadline), stage: str(t.stage),
       topicIds: Array.isArray(t.topicIds) ? t.topicIds.filter((x) => typeof x === "string") : [],
     })),
     topics: list(m?.topics).filter((t) => str(t.id)).map((t) => ({ id: t.id, title: str(t.title) ?? t.id, qualId: str(t.qualId), lastWorked: str(t.lastWorked), description: str(t.description) })),

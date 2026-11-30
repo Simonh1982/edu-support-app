@@ -1,6 +1,6 @@
-STATE version: 85
+STATE version: 86
 Updated: 2026-11-29 (UK time)
-Last work package applied: WP-148 (side menu: one chat and task until opened, one list open at a time)
+Last work package applied: WP-148, plus task subject names
 
 ## File tree
 ```
@@ -565,6 +565,7 @@ Case files are JSON arrays in `evals/cases/`, generic and invented only. Each ca
 - WP-146: A-021 §5 expected a `docx` library; the file is written with Node's own tools instead, so no dependency was added. Word on a device can still follow its own comment display setting; the cover note says where to find comments.
 
 - WP-148 (owner's choice C, 1 Dec): `MENU_SHOW` is 1 (was 3): Chats and Tasks show their latest one until opened or "Show all N". `MENU_LISTS` (chats, tasks, topics): opening one closes the other two (`toggle` in `web/side-menu.js`; Done stays inside Tasks). Subject labels now come from the private `profile/subjects.json` (Geography, Drama, Music Production, EPQ), read by the existing WP-131a code; no code change for that.
+- Task subject names (owner, 1 Dec): `cleanMenu` gives each task the menu's subject label for its qualification (so the side menu and the task page match the subject buttons), else the subject read from its brief. `CLAUDE.md` records Simon's standing permission to start a fresh `pages` run after GitHub's artifact error.
 
 ## Known issues
 - Long documents (A-011, A-012): the summary reads at most 120,000 characters (about 35–40 pages of a typical article, as the app counts them, with headers, captions and references). Summaries still stop at about 900 words, however long the document. The coverage note's page count is rounded down to whole pages; a Word file gets a share, not pages. A 900-word summary takes longer; the screen waits up to 5 minutes. Not yet seen live. The first live try (17 Nov) was refused as too close; see WP-114g-fix.
