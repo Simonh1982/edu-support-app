@@ -308,6 +308,44 @@ Build spec generated from master specification **v3.7** (31 October 2026). Curre
 
 **5. Unchanged.** Results are shown, then discarded; only an AI turn with no text is saved, and no event. His writing is never rated for wellbeing and is always transcribed exactly as written (A-001).
 
+### A-021: Gather my thoughts
+**Decided:** 30 November 2026 (owner's idea, after the tutor became more helpful in research and planning). **Status:** approved by the owner, 30 November 2026 (choices A1, B1, C1, D1; comments visible when the document opens). **Changes:** build spec §9.1 to §9.3 (how research, planning and review connect), §29 (notebook), §32 (what is kept), Appendix A (plan record); a new skill section for gathering. **Workplan:** WP-145 (gather into the plan), WP-146 (Download as Word).
+
+**Why:** good, insightful points he makes in Understand and research it and Plan my answer stay in the chat logs and are easily forgotten, and the plan sits on its own. Gathering his own words into the plan joins research, planning and writing: the core skill the course rewards. It also shows him he already has more to say than he thinks.
+
+**1. What it does.** **Gather my thoughts** (on the plan, and offered by the planning tutor when a plan has gaps) reads his own messages from the chats on this task and proposes where each useful one fits in his plan's sections. He decides: each proposed thought can be **kept** in that section, **moved** to another section, or **left out**. Nothing goes into the plan until he keeps it. Thoughts that fit no section go under **Not placed yet** for him to place himself.
+
+**2. Only his words, exactly as written.**
+- Gathered: his own messages from research, planning and review chats on the task (not the tutor's replies), and, offered separately, his notebook notes and saved quotes on the task (quotes keep their citation).
+- Only statements that make a point, give evidence or give an opinion; questions to the tutor ("what's a revetment?") and one-word replies are left out.
+- Never tidied, reworded, merged, summarised or spelling-corrected; a long message may be cut to the sentences that fit, marked with "…". Check my spelling (A-020) is there for spelling.
+- Each gathered thought keeps where it came from ("research chat, 28 Nov"), so it is clearly his and he can go back to it.
+- Messages at wellbeing levels 2–3 have no stored text, so they can never be gathered. Removed text is never gathered.
+
+**3. The tutor's part.** The light model proposes placements only (which message, which section); code checks that every gathered thought is word for word from his own messages and drops any that isn't. Then, once he has kept thoughts, the capable model writes **one short comment per section** in the A-019 style: what the section has, what is missing against the question, command word, assessment objectives and any mark scheme, and one action to develop his notes into a fuller section (for example "you have the cost and the date; the question asks how far it worked: add your judgement and the evidence for it"). A comment never writes or rewords a sentence, never gives the analysis or judgement, and any example is on a different topic. Comments pass the review safety check (WP-117a); one that fails twice is replaced by a fixed comment.
+
+**4. In the app first.** Kept thoughts are stored on the plan, under their section, with their source and `author: learner`; the tutor's comments are stored with `author: ai`. The planning tutor and Review my work can read them (as they read the plan). He can remove a kept thought at any time. Gathering again only proposes thoughts not already kept or left out.
+
+**5. Download as Word (.docx).** From the plan, **Download my notes**:
+- a cover note: "These are your own words, gathered by the tutor. This is not a draft. Coloured headings and comments are for you: remove them before you hand anything in.";
+- the task title and question, and a short brief checklist: command word, marks, word count, assessment objectives, and a rough target length for each section;
+- each plan section heading in a coloured font; under it, his plan text, then his kept thoughts, each with its source in small grey text;
+- the tutor's comment for each section as a Word comment (a margin note), so it can never become part of his text. The file is saved so that comments are shown when it opens (owner's request): the document's view settings turn on comments and markup. Word on a particular device can still follow its own display setting, so the cover note also says where to find them (Review, Show Comments);
+- his notes and saved quotes with their citations, where he kept them;
+- **Not placed yet**, and the plan's open gaps as **Still to look into**.
+- The file is made on the server and downloaded to his device; it is not stored. On a shared computer the page reminds him to delete it from Downloads.
+- Needs one new library to write Word files (`docx`, an exact version pinned and its reason recorded).
+
+**6. Assessed coursework (exam boards' AI guidance).** For coursework that counts towards the qualification, using AI must not make the work less his own, and must be acknowledged. Gathering his own words is designed to stay on the right side of this, but the cover note and a reminder say: "If this is assessed coursework, tell your teacher you used the app to gather your notes."
+
+**7. Unchanged.** The line in the core skill (never write his sentences, analysis, argument or judgement); A-015 planning, A-019 review, A-020 spelling; privacy (A-017); nothing about him in the public repository.
+
+**Owner's choices (30 November 2026):**
+- **A1:** the tutor proposes placements; he keeps, moves or leaves out each one (not A2, placing every thought himself, or A3, the tutor placing them for him to edit).
+- **B1:** research, planning and review chats on the task (not Learn something chats).
+- **C1:** available for all work, with the coursework reminder in §6.
+- **D1:** tutor comments as Word margin comments, shown when the document opens.
+
 ---
 
 ## Folded into the build spec
