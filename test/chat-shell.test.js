@@ -88,6 +88,15 @@ function menuOnPage() {
   return { root, side, opened, items, head };
 }
 
+test("a task shows its subject by the menu's name for it, else the name read from its brief", () => {
+  const m = cleanMenu({ menu: { subjects: [{ id: "g", label: "Geography" }], tasks: [
+    { id: "t1", title: "Invented", qualId: "g", subject: "Invented Geography A-level" },
+    { id: "t2", title: "Invented", qualId: "x", subject: "Invented Music Technology" },
+    { id: "t3", title: "Invented", qualId: null, subject: null },
+  ] } });
+  assert.deepEqual(m.tasks.map((t) => t.subject), ["Geography", "Invented Music Technology", null]);
+});
+
 test("the side menu opens on All: the latest chat and task, Done and Topics closed, labelled sections", () => {
   const { root, items, head } = menuOnPage();
   const subjects = root.all((e) => e.className === "menu-subject");
