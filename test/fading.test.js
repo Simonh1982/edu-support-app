@@ -79,7 +79,7 @@ test('after three essay plans that cover what is needed, the essay structure bec
     }
     await s.say('essay', 'Can you check my plan?');
     assert.ok(s.prompts.at(-1).includes(FADED_INSTRUCTION), 'the fourth essay plan gets the reminder');
-    assert.ok(s.logs.some((m) => m === '[plan] fading: essay run 3 of 3, reminder'), s.logs.join('\n'));
+    assert.ok(s.logs.some((m) => m === '[plan] fading: essay run 3 of 3, reminder; 8 sections empty, walk-through offered'), s.logs.join('\n'));
     await s.say('presentation', 'How should I plan this?');
     assert.ok(!s.prompts.at(-1).includes(FADED_INSTRUCTION), 'a new kind of work starts in full');
     await s.say('report', "I'm stuck");
@@ -99,7 +99,7 @@ test('a weak plan starts the run again', async () => {
     s.state.covers = true;
     await s.say('essay', 'Check my plan please');
     assert.ok(!s.prompts.at(-1).includes(FADED_INSTRUCTION));
-    assert.ok(s.logs.some((m) => m === '[plan] fading: essay run 0 of 3, full structure'));
+    assert.ok(s.logs.some((m) => m.startsWith('[plan] fading: essay run 0 of 3, full structure;')));
   } finally { await s.done(); }
 });
 

@@ -1100,3 +1100,21 @@ html:has(.chat-page) {
   border-style: dashed;
   border-color: var(--muted);
 }
+
+/* WP-147 (A-022 §5): "Add to [section]" under a planning reply */
+.plan-adds {
+  margin-top: 0.6rem;
+}
+.plan-add-offer {
+  margin: 0.4rem 0;
+  padding: 0.5rem 0.7rem;
+  border: var(--border-width) solid var(--accent);
+  border-radius: 0.6rem;
+}
+.plan-add-offer p {
+  margin: 0 0 0.3rem;
+  overflow-wrap: anywhere;
+}
+.plan-add-offer button {
+  min-height: 2.75rem;
+}

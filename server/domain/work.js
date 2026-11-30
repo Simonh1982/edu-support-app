@@ -91,10 +91,19 @@ export async function logSupportOutcome(store, { supportEventId, outcome } = {})
  * An AI turn record. For wellbeing levels 2 and 3 the text of the turn is never kept (build spec
  * §32.1, Appendix A.6): this is a backstop; server/wellbeing.js (WP-112) also removes it upstream.
  */
+function planAddsField(list) {
+  if (list.length > 3) throw bad('planAdds has more than 3 items');
+  return list.map((a, i) => {
+    plainObject(a, `planAdds[${i}]`);
+    if (typeof a.section !== 'string' || !/^[a-zA-Z0-9]{1,40}$/.test(a.section)) throw bad('planAdds section is not valid');
+    return { section: a.section, text: textField(a.text, 'planAdds text', { max: WORK_LIMITS.learnerText, authors: ['learner'], defaultAuthor: 'learner', required: true }), added: a.added === true };
+  });
+}
+
 export function newAiTurn(fields, { now = new Date() } = {}) {
   plainObject(fields, 'AI turn');
   onlyKeys(fields, ['feature', 'role', 'model', 'taskId', 'topicId', 'attemptId', 'learnerText', 'text', 'tokens',
-    'credits', 'latencyMs', 'success', 'taskSpecific', 'checkResult', 'wellbeingLevel', 'sources', 'planCovers', 'stuck', 'buildUp'], 'AI turn');
+    'credits', 'latencyMs', 'success', 'taskSpecific', 'checkResult', 'wellbeingLevel', 'sources', 'planCovers', 'stuck', 'buildUp', 'planAdds'], 'AI turn');
   if (typeof fields.feature !== 'string' || !FEATURE_PATTERN.test(fields.feature)) throw bad('feature is not valid');
   const role = oneOf(fields.role, 'role', ROLES, { required: true });
   if (typeof fields.model !== 'string' || fields.model.length > 80) throw bad('model is not valid');
@@ -131,6 +140,8 @@ export function newAiTurn(fields, { now = new Date() } = {}) {
     ...(fields.stuck === true ? { stuck: true } : {}),
     // WP-139: on a research or review reply where the build-up check ran: did the replies add up to too much?
     ...(fields.buildUp === true || fields.buildUp === false ? { buildUp: fields.buildUp } : {}),
+    // WP-147 (A-022 §5): his own words from this message, offered for a plan section (already checked)
+    ...(keepText && Array.isArray(fields.planAdds) && fields.planAdds.length ? { planAdds: planAddsField(fields.planAdds) } : {}),
   }, { createdBy: 'ai', now });
 }
 

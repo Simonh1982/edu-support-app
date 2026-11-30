@@ -13,7 +13,7 @@ import { createReadTools } from '../ai/read-tools.js';
 import { topicExtract } from '../curriculum.js';
 import {
   ACTION_INSTRUCTIONS, DISENGAGED_INSTRUCTION, CONVERSATION_MESSAGES, askTutor, askRoute, supportChoiceInstruction,
-  PLAN_VERDICT_INSTRUCTION, FADED_INSTRUCTION,
+  PLAN_VERDICT_INSTRUCTION, FADED_INSTRUCTION, WALKTHROUGH_INSTRUCTION, WALKTHROUGH_OFFER_INSTRUCTION, planAddInstruction,
 } from '../ai/conversation.js';
 import { helpKind, ladderStep } from '../derived/ladder.js';
 import { listFeatureTurns } from './work.js';
@@ -33,9 +33,9 @@ import {
 import {
   readTask, withTaskLock, FINISHED_STAGES, KIND_LABELS, WORK_TYPE_LABELS, DETAIL_WORDS, missingDetails, markDetailsAsked,
 } from './tasks.js';
-import { mainPointFromAttempt, readPlan, planForTutor, fitLayout } from './plan.js';
+import { mainPointFromAttempt, readPlan, planForTutor, fitLayout, checkPlanAdds } from './plan.js';
 import { reviewContext } from './drafts.js';
-import { resolveLayout, workGroup } from './plan-layout.js';
+import { resolveLayout, workGroup, sectionInfo } from './plan-layout.js';
 import { planRun, FADE_AFTER } from '../derived/fading.js';
 import { nameChat, MENU_LIMITS, MENU_MESSAGES } from './menu.js';
 import {
@@ -218,6 +218,7 @@ export async function openConversation(store, id, { disengageAfter } = {}) {
       // a number only, so the screen can show the helplines again beside a level-3 reply
       wellbeingLevel: Number.isInteger(turn?.wellbeingLevel) ? turn.wellbeingLevel : null,
       sources: Array.isArray(turn?.sources) ? turn.sources : [],
+      planAdds: planAddsView(turn),
       createdAt: turn?.createdAt ?? null,
     });
   }
@@ -437,6 +438,7 @@ async function answerFor(store, conv, { ctx, action, type = null, choice = null,
   let planningExtra = '';
   let draftPart = '';
   let reviewExtra = '';
+  let planLayout = null;
   if (task) {
     const since = typeof task.createdAt === 'string' ? task.createdAt.slice(0, 7) : null;
     const turns = await listTaskTurns(store, task.id, { since });
@@ -477,8 +479,14 @@ async function answerFor(store, conv, { ctx, action, type = null, choice = null,
       for (const id of new Set(planTurns.map((t) => t.taskId).filter(Boolean))) groups.set(id, id === task.id ? group : workGroup((await readTask(store, id))?.workType));
       const fade = planRun(planTurns, group, groupOf);
       const stuck = helpKind(message ?? '') === 'stuck';
-      planningExtra = [PLAN_VERDICT_INSTRUCTION, fade.faded && !stuck ? FADED_INSTRUCTION : ''].filter(Boolean).join('\n');
-      (ctx.log ?? console).log(`[plan] fading: ${group} run ${Math.min(fade.run, FADE_AFTER)} of ${FADE_AFTER}, ${fade.faded && !stuck ? 'reminder' : 'full structure'}`);
+      // WP-147 (A-022 §4–§5): while sections are empty, the guided walk-through (offered once faded);
+      // and "Add to [section]" with his own words from his latest message
+      planLayout = layout;
+      const empty = layout.filter((k) => k !== 'otherNotes' && !plan?.sections?.[k]?.value).length;
+      const walk = empty ? (fade.faded && !stuck ? WALKTHROUGH_OFFER_INSTRUCTION : WALKTHROUGH_INSTRUCTION) : '';
+      const sections = layout.filter((k) => k !== 'otherNotes').map((k) => ({ key: k, label: sectionInfo(k)?.label ?? k }));
+      planningExtra = [PLAN_VERDICT_INSTRUCTION, fade.faded && !stuck ? FADED_INSTRUCTION : '', walk, planAddInstruction(sections)].filter(Boolean).join('\n');
+      (ctx.log ?? console).log(`[plan] fading: ${group} run ${Math.min(fade.run, FADE_AFTER)} of ${FADE_AFTER}, ${fade.faded && !stuck ? 'reminder' : 'full structure'}; ${empty} sections empty, ${walk ? (walk === WALKTHROUGH_INSTRUCTION ? 'walk-through' : 'walk-through offered') : 'no walk-through'}`);
     }
   }
   const missing = conv.route === 'plan' && task && !task.detailsAskedAt ? missingDetails(task) : [];
@@ -486,12 +494,17 @@ async function answerFor(store, conv, { ctx, action, type = null, choice = null,
   // asked once: recorded unless the reply was care or the fixed fallback (where nothing was asked)
   const asked = async (result) => {
     if (missing.length && !isDisclosure(result.answer.wellbeingLevel) && result.checkResult !== 'fallback') await markDetailsAsked(store, task.id);
-    return result;
+    // WP-147: the offers that go with the reply shown, checked word for word against his message;
+    // none beside care or the fixed fallback
+    const offered = planLayout && !isDisclosure(result.answer.wellbeingLevel) && result.checkResult !== 'fallback' ? result.answer.planAdds : [];
+    const planAdds = planLayout ? checkPlanAdds(offered, message ?? '', planLayout) : [];
+    if (planLayout && Array.isArray(offered) && offered.length !== planAdds.length) log.log(`[plan] ${offered.length - planAdds.length} add-to-plan offers dropped by the word-for-word check`);
+    return { ...result, answer: { ...result.answer, planAdds } };
   };
+  const log = ctx.log ?? console;
   const ask = (extra, level, web = false) => tutorCall(store, conv, {
     ctx, task, message, attempt, needLevel: level, web, plan: planPart, earlier, draft: draftPart, instruction: [instruction, extra].filter(Boolean).join('\n'),
   });
-  const log = ctx.log ?? console;
   const raw = await ask('', needLevel, true);
   const targets = raw.sources?.length ? await openTaskTargets(store, task) : [];
   const filtered = filterSources(raw.sources, { tasks: targets });
@@ -552,7 +565,15 @@ function turnView(turn, { action, type = null, reply, wellbeingLevel }) {
   return {
     id: turn.id, action, type, replyType: type ?? 'other', reply, wellbeingLevel, textRemoved: turn.textRemoved,
     sources: Array.isArray(turn.sources) ? turn.sources : [],
+    planAdds: planAddsView(turn),
   };
+}
+
+// WP-147: "Add to [section]" offers for the screen: his words, the section's label, and whether added
+function planAddsView(turn) {
+  return (Array.isArray(turn?.planAdds) ? turn.planAdds : []).map((a, index) => ({
+    index, section: a.section, label: sectionInfo(a.section)?.label ?? a.section, text: a.text?.value ?? '', added: a.added === true,
+  }));
 }
 
 /**
@@ -668,6 +689,7 @@ export async function sendMessage(store, id, body, ctx = {}) {
       ...(typeof answer.buildUp === 'boolean' ? { buildUp: answer.buildUp } : {}),
       // WP-138: the planning verdict counts only when his feedback was shown (not care, not the fixed fallback)
       ...(conv.route === 'plan' && conv.taskId ? {
+        planAdds: disclosure ? [] : (answer.planAdds ?? []).map((a) => ({ section: a.section, text: { value: a.text, author: 'learner' } })),
         planCovers: !disclosure && checkResult !== 'fallback' ? answer.planCovers ?? null : null,
         stuck: !disclosure && helpKind(text.value) === 'stuck',
       } : {}),
