@@ -366,6 +366,7 @@ Build spec generated from master specification **v3.7** (31 October 2026). Curre
   - **portfolio or reflection:** what he did → what worked and what didn't, with evidence → changes → what he learned → next steps;
   - **short answers:** each part and its marks → points for each part → key terms;
   - **performance:** intention → influences → techniques → rehearsal.
+- **Key terms early, and the reasons for the order (owner, after the live check, 30 Nov 2026).** When the plan has a key terms section, the tutor takes it among the first few sections (after what the task asks), so the planning uses the right terms and stays on the question, unless there is a good reason to leave it later. When it sets out the order, it says in a few words why any section comes out of the plan's own order (for example "the introduction comes last, once you know what you're introducing").
 - **Every box, in the end.** By the end of the walk-through every section has been discussed, unless there is a good reason not to (for example he has already written it well, or it doesn't fit this task, in which case the tutor suggests removing it). Other notes is never asked about.
 - **Fading (A-015 §3) still applies:** once he has planned this kind of work well three times running, the walk-through is offered ("section by section, or shall I check your plan?") rather than started.
 

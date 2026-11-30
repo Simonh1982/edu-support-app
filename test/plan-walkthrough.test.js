@@ -119,7 +119,8 @@ test('no offers beside the fixed fallback; a full plan gets no walk-through', as
 test('the Plan skill: an order suited to the kind of work, his lead, every section, Gather later; the judgement is the conclusion', () => {
   const skill = read('skills/plan/SKILL.md');
   for (const line of [
-    'Walk through the plan, one section at a time', 'their judgement (the conclusion) → the introduction last', 'presentation: audience and key message',
+    'Walk through the plan, one section at a time', 'their judgement (the conclusion) → the introduction last', 'what the task asks → key terms → their overall answer',
+    'key terms early:', 'Where a section comes out of the plan\'s own order, say why', 'once you know what you\'re introducing', 'presentation: audience and key message',
     'production or composition: the brief', 'Follow their lead', 'Cover every section in the end', 'Never ask about\n     Other notes',
     'Never offer your own words', '**offer** the walk-through', 'once their sections have a focus',
   ]) assert.ok(skill.includes(line), line);

@@ -1,6 +1,6 @@
-STATE version: 81
+STATE version: 82
 Updated: 2026-11-29 (UK time)
-Last work package applied: WP-147 (guided planning chat, A-022 §4–§7)
+Last work package applied: WP-147 (guided planning chat, A-022 §4–§7), plus a skill tweak
 
 ## File tree
 ```
@@ -499,7 +499,7 @@ Case files are JSON arrays in `evals/cases/`, generic and invented only. Each ca
 
 - WP-145 (30 Nov 2026): `npm test` 813 pass; live check passed (Simon, 30 Nov: placements sensible; asked for kept thoughts in the box, borders and development labels: A-022).
 - WP-145b (30 Nov 2026): `npm test` 815 pass.
-- WP-147 (30 Nov 2026, before the live check): `npm test` 819 pass; evals not run (no new eval cases: the walk-through is a planning style, covered by tests and the live check).
+- WP-147 (30 Nov 2026): live check passed (Simon: the walk-through works and Add to [section] fills the boxes). `npm test` 819 pass; evals not run (no new eval cases: the walk-through is a planning style, covered by tests and the live check).
 
 ## Deviations in effect
 - WP-132a fix (live check, 29 Nov 2026, Simon's requests): on the chat page the top bar hides while scrolling down the chat and returns at once on scrolling up (`.main.top-away`); the message box steps aside while focus is anywhere in a card (`.main.editing-card`), and returns when focus leaves it or the card is finished; the shell is sized with `100dvh` (the space above a phone's keyboard); cards and messages share one timeline ordered by when they happened (saved turns first), so new messages go at the bottom; on a phone the task button says "Task". Found in testing: nothing in the message box may change size on focus, or a tap moves and misses. Fix 2 (live check video, 29 Nov): the bar flickered when a chat opened (hiding it made the chat taller, the browser moved the scroll position, which read as scrolling up, and so on; reproduced at 92 toggles in 1.5 s). Now the app's own jumps (`jumpTo`) don't count, scroll events for 400 ms after a change are ignored, and the bar hides only with more than 240 px to scroll through.
@@ -548,6 +548,8 @@ Case files are JSON arrays in `evals/cases/`, generic and invented only. Each ca
 - WP-118 (A-020): Check my spelling is on the draft card, note forms and the plan, not chat messages; every review also runs it (panel starts closed). Plan text is checked with its section labels, so suggestions show which section they are in. Fix after the live check (29 Nov): the plan's Check my spelling sits right under the plan boxes (it was at the bottom, below pinned references and gaps, and was missed). The first Pages deploy of WP-118 failed on GitHub's side and was re-run. Second fix (29 Nov live check: a plan box found nothing): the words to leave alone came from every anchor except the question, so his main point (kept as a `thesis` anchor) hid every mistake in it. Now only named details (`KEEP_ANCHOR_TYPES`: location, text, track), the title and topic titles; matching is by whole words; and, as for briefs, a capitalised word mid-sentence (probably a name) is left alone.
 
 - WP-145 (A-021): his notebook notes and saved quotes are offered through the existing "Pinned for reference" list (A-021 §2 "offered separately"), not gathered. A proposal stays on the plan until he keeps or leaves it out. A message containing < or > keeps the look-alike marks the model saw. The Word download is WP-146.
+
+- WP-147 tweak (owner, after the live check, 30 Nov): the Plan skill takes key terms among the first few sections when the plan has them, and says why any section comes out of the plan's own order ("the introduction comes last, once you know what you're introducing"). Recorded in A-022 §4.
 
 ## Known issues
 - Long documents (A-011, A-012): the summary reads at most 120,000 characters (about 35–40 pages of a typical article, as the app counts them, with headers, captions and references). Summaries still stop at about 900 words, however long the document. The coverage note's page count is rounded down to whole pages; a Word file gets a share, not pages. A 900-word summary takes longer; the screen waits up to 5 minutes. Not yet seen live. The first live try (17 Nov) was refused as too close; see WP-114g-fix.
