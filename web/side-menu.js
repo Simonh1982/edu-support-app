@@ -5,7 +5,7 @@
 import { MENU_SHOW, MENU_LISTS, MENU_TEXT, menuLists, focusLists, whenLabel, dueLabel } from "./shared/menu.js";
 
 // Icons are plain characters, hidden from screen readers (the buttons carry words).
-const ICONS = Object.freeze({ chev: "›", back: "‹", newc: "+" });
+const ICONS = Object.freeze({ chev: "›", back: "‹", newc: "+", bin: "🗑\uFE0E" });
 
 export function make(doc, tag, { className, text, attrs } = {}) {
   const el = doc.createElement(tag);
@@ -23,7 +23,7 @@ function icon(doc, name) {
  * root: the menu's <nav>. onOpen(kind, id) opens a chat, task or topic; onNewChat(); onFoot(kind)
  * for notebook | files | settings | sign-out. Returns { setMenu, setCurrent, setFocus, showTasks, render }.
  */
-export function createSideMenu({ doc = document, root, onOpen = () => {}, onNewChat = () => {}, onFoot = () => {}, now = () => new Date() }) {
+export function createSideMenu({ doc = document, root, onOpen = () => {}, onNewChat = () => {}, onFoot = () => {}, onDelete = null, now = () => new Date() }) {
   if (!root) return null;
   let menu = { subjects: [], chats: [], tasks: [], topics: [] };
   let subject = null; // A-013: always opens on All
@@ -45,7 +45,14 @@ export function createSideMenu({ doc = document, root, onOpen = () => {}, onNewC
     b.dataset.id = id;
     b.append(make(doc, "span", { className: "menu-item-title", text: title }), make(doc, "span", { className: `menu-item-sub${soon ? " due-soon" : ""}`, text: sub }));
     b.addEventListener("click", () => onOpen(kind, id));
-    return b;
+    // WP-122 (owner's choice C2): chats and tasks can be deleted from the list too (the page asks first)
+    if (!onDelete || !["chat", "task"].includes(kind)) return b;
+    const row = make(doc, "div", { className: "menu-row" });
+    const del = make(doc, "button", { className: "menu-delete", attrs: { type: "button", "aria-label": `${MENU_TEXT.deleteLabel} ${title}` } });
+    del.append(icon(doc, "bin"));
+    del.addEventListener("click", () => onDelete(kind, id, title, del));
+    row.append(b, del);
+    return row;
   }
   const chatItem = (c) => item("chat", c.id, c.name, `${whenLabel(c.updatedAt, now())}${c.taskId ? "" : ` · ${MENU_TEXT.noTask}`}`);
   const taskItem = (t) => { const due = dueLabel(t.deadline, now()); return item("task", t.id, t.title, `${t.subject ? `${t.subject} · ` : ""}${due.text}`, { soon: due.soon && !["submitted", "done"].includes(t.stage) }); };

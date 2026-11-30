@@ -1,6 +1,7 @@
 // Learner page: the capture screen (WP-014b, WP-108b). Camera, gallery and file picker; every image is
 // shrunk on a canvas before it's sent (A-002). The logic lives in shared/capture.js; this file only
 // does the parts that need the browser (canvas, file inputs, the list on screen).
+import { askDelete } from "./delete.js";
 import {
   CAPTURE_MESSAGES,
   MAX_FILES_AT_ONCE,
@@ -80,7 +81,7 @@ export async function resizeImage(file) {
   }
 }
 
-function rowElement(row, onRetry, onCheck) {
+function rowElement(row, onRetry, onCheck, onDelete = null) {
   const item = document.createElement("li");
   item.className = "capture-item";
   item.dataset.state = row.state;
@@ -123,6 +124,16 @@ function rowElement(row, onRetry, onCheck) {
     button.addEventListener("click", () => onRetry(row.uploadId));
     item.append(button);
   }
+  // WP-122: a photo or file the server holds can be deleted (the page asks first)
+  if (onDelete && ["read", "failed", "reading"].includes(row.state)) {
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "link-button";
+    del.textContent = "Delete";
+    del.setAttribute("aria-label", `Delete ${row.title}`);
+    del.addEventListener("click", () => onDelete(row, del));
+    item.append(del);
+  }
   return item;
 }
 
@@ -149,6 +160,9 @@ export function createCaptureScreen({ workerUrl, onSignedOut, onCheck, doc = doc
 
   let queue = null;
   let tutor = "waiting";
+  // WP-122: deleted here, hidden until the snapshot catches up
+  const forgotten = new Set();
+  let lastRows = [];
   const status = (text) => setText(els.status, text);
 
   function render(rows) {
@@ -156,8 +170,11 @@ export function createCaptureScreen({ workerUrl, onSignedOut, onCheck, doc = doc
       const clientId = uploadId.replace(/^up_/, "");
       queue?.retry(clientId);
     };
-    els.list.replaceChildren(...rows.map((row) => rowElement(row, retry, (uploadId) => onCheck?.(uploadId))));
-    els.empty.hidden = rows.length > 0;
+    lastRows = rows;
+    const shown = rows.filter((row) => !forgotten.has(row.uploadId));
+    els.list.replaceChildren(...shown.map((row) => rowElement(row, retry, (uploadId) => onCheck?.(uploadId),
+      (r, opener) => askDelete(doc, { type: "upload", id: r.uploadId, name: r.title, opener }))));
+    els.empty.hidden = shown.length > 0;
   }
 
   async function handleFiles(input, source) {
@@ -235,5 +252,6 @@ export function createCaptureScreen({ workerUrl, onSignedOut, onCheck, doc = doc
     setTutor,
     addPasted: (entry) => queue?.addPasted(entry) ?? null,
     markAdded: (uploadId, taskId) => queue?.markAdded(uploadId, taskId),
+    forget: (uploadId) => { forgotten.add(uploadId); render(lastRows); },
   };
 }

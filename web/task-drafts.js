@@ -6,6 +6,7 @@
 import { DRAFT_TEXT, draftLine, feedbackParts } from "./shared/drafts.js";
 import { make } from "./notebook-parts.js";
 import { createSpellCheck } from "./spelling.js";
+import { askDelete } from "./delete.js";
 
 function setText(element, text) {
   if (element.textContent !== text) element.textContent = text;
@@ -94,6 +95,12 @@ export function createTaskDrafts({ api, doc = document, failed = () => "", onAdd
         b.disabled = !ready || reviewing !== null;
         b.addEventListener("click", () => review(d));
         li.append(b);
+      }
+      // WP-122: Delete this draft (the page asks first)
+      if (ready) {
+        const del = make(doc, "button", { className: "link-button", text: DRAFT_TEXT.deleteDraft, attrs: { type: "button" } });
+        del.addEventListener("click", () => askDelete(doc, { type: "draft", id: d.id, taskId, name: d.title, opener: del }));
+        li.append(del);
       }
       ul.append(li);
     }

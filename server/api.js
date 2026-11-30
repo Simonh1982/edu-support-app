@@ -19,6 +19,7 @@ import { checkSpelling } from './domain/spelling.js';
 import { gatherThoughts, commentOnPlan } from './domain/gather.js';
 import { buildNotes } from './domain/notes-export.js';
 import { listUnits, updateUnits, topicsByUnit } from './domain/units.js';
+import { deleteItem } from './domain/deletion.js';
 
 const ID = '([A-Za-z0-9][A-Za-z0-9_-]{0,99})';
 const LEARNER = Object.freeze(['learner']);
@@ -66,6 +67,8 @@ export const API_ROUTES = Object.freeze([
   // WP-119b (A-023 §2): a subject's topics from the course outline, for Learn something's start card
   route('GET', '/api/curriculum/topics', 'listTopics'),
   // WP-120 (A-005): his subjects and units; learner only (the parent role is refused like every work route)
+  // WP-122 (§32.2): delete a chat, task, note, source, draft or upload ({ type, id, taskId? })
+  route('POST', '/api/delete', 'deleteItem'),
   route('GET', '/api/units', 'listUnits'),
   route('PATCH', `/api/units/${ID}`, 'updateUnits'),
   route('PATCH', `/api/conversations/${ID}`, 'renameChat'),
@@ -212,6 +215,9 @@ const HANDLERS = {
       .map((t) => ({ id: t.id, title: t.title, kind: typeof t.record?.kind === 'string' ? t.record.kind : null }));
     // WP-120: also under their unit headings, units he is studying now first
     return { status: 200, body: { topics, units: topicsByUnit(curriculum, qual.id) } };
+  },
+  async deleteItem({ store, body }) {
+    return { status: 200, body: await deleteItem(store, object(body)) };
   },
   async listUnits({ store, curriculum }) {
     return { status: 200, body: { subjects: await listUnits(store, curriculum) } };

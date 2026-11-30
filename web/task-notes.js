@@ -4,6 +4,7 @@
 // like to use those notes?", which pins the ones he picks. Needs the tutor; nothing is kept on the device.
 import { NOTEBOOK_TEXT, checkNote, insertQuote, notebookQuery, quotesStillIn, shortDay } from "./shared/notebook.js";
 import { entryItem, make, noteForm } from "./notebook-parts.js";
+import { askDelete } from "./delete.js";
 import { createSpellCheck } from "./spelling.js";
 
 function setText(element, text) {
@@ -75,7 +76,9 @@ export function createTaskNotes({ api, doc = document, failed = () => "" }) {
         taskTitle: fromElsewhere ? NOTEBOOK_TEXT.pinned : null,
         state: { ...(opened.get(e.id) ?? {}), note: notes.get(e.id) ?? "" },
         onToggle: toggle,
-        actions: fromElsewhere && ready ? [{ label: NOTEBOOK_TEXT.unpin, action: "unpin", onClick: () => pin(e, false) }] : [],
+        actions: !ready ? [] : fromElsewhere ? [{ label: NOTEBOOK_TEXT.unpin, action: "unpin", onClick: () => pin(e, false) }]
+          // WP-122: Delete (the page asks first)
+          : [{ label: NOTEBOOK_TEXT.delete, action: "delete", onClick: () => askDelete(doc, { type: "note", id: e.id, name: e.title ?? "" }) }],
       });
     }));
     els.editor.replaceChildren(ready ? noteForm(doc, {

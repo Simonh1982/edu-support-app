@@ -137,6 +137,8 @@ export function createApi({
     checkSpelling: (body) => talk("api/spelling", body),
     // WP-119b: a subject's topics from the course outline
     // WP-120 (A-005): his subjects and units, and saving one subject's choice
+    // WP-122 (§32.2): delete a chat, task, note, source, draft or upload
+    deleteItem: (body) => call("api/delete", { method: "POST", body }),
     listUnits: () => call("api/units"),
     updateUnits: (qualId, body) => call(`api/units/${encodeURIComponent(qualId)}`, { method: "PATCH", body }),
     listTopics: (qualId) => call(`api/curriculum/topics?qualId=${encodeURIComponent(qualId)}`),

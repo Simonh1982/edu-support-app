@@ -41,6 +41,8 @@ export const MENU_TEXT = Object.freeze({
   chipLearn: "Learn something",
   chipDue: "What's due?",
   menuEmpty: "Your chats, tasks and topics appear here.",
+  // WP-122: the side menu's delete buttons ("Delete <name>")
+  deleteLabel: "Delete",
 });
 
 // The tutor's state as a dot and a word (A-013 §2): green, amber or red, always with the word.

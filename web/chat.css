@@ -1271,3 +1271,50 @@ html:has(.chat-page) {
 .learn-nudge p {
   margin: 0 0 0.3rem;
 }
+
+/* WP-122 (§32.2): Delete */
+.menu-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0.25rem;
+}
+.menu-row .menu-item {
+  flex: 1;
+  min-width: 0;
+}
+.menu-delete {
+  flex: none;
+  width: 2.75rem;
+  min-height: 2.75rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+.menu-delete:hover,
+.menu-delete:focus-visible {
+  color: var(--warn);
+}
+button.danger {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+.app-notice {
+  margin: 0.5rem 1rem 0;
+  padding: 0.5rem 0.8rem;
+  border-left: 4px solid var(--accent);
+  overflow-wrap: anywhere;
+}
+.chat-tools {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 0.3rem;
+}
+.chat-tools .link-button,
+.source-card > .link-button,
+.draft-item > .link-button,
+.capture-item > .link-button {
+  min-height: 2.75rem;
+}

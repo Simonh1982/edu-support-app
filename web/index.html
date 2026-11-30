@@ -25,6 +25,8 @@
         <button type="button" class="link-button wake-retry" id="wake-retry" hidden>Try again</button>
         <p class="tutor-dot" id="tutor-dot" role="status" aria-live="polite"><span class="dot" aria-hidden="true"></span><span class="dot-word">Waking</span></p>
       </header>
+      <!-- WP-122: what a delete did, in the §32.2 words -->
+      <p class="app-notice" id="app-notice" role="status" aria-live="polite" hidden></p>
       <main class="view" id="view" tabindex="-1"></main>
       <form class="composer-wrap" id="composer" novalidate>
         <!-- WP-132a: the "+" menu's paste mode adds a due date (WP-115c's form, in the chat) -->
@@ -223,6 +225,18 @@
     <div class="dialog-actions">
       <button type="button" class="primary" id="sign-out-cancel">Stay signed in</button>
       <button type="button" class="secondary" id="sign-out-confirm">Sign out</button>
+    </div>
+  </dialog>
+
+  <!-- WP-122 (§32.2): one confirmation for every Delete; the focus starts on "Keep it" -->
+  <dialog id="delete-dialog" aria-labelledby="delete-heading" aria-describedby="delete-what">
+    <h2 id="delete-heading">Delete this?</h2>
+    <p id="delete-what"></p>
+    <p id="delete-extra" class="hint"></p>
+    <p id="delete-status" class="status" role="status" aria-live="polite"></p>
+    <div class="dialog-actions">
+      <button type="button" class="primary" id="delete-cancel">Keep it</button>
+      <button type="button" class="secondary danger" id="delete-confirm">Delete</button>
     </div>
   </dialog>
 
