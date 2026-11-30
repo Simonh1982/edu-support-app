@@ -57,7 +57,37 @@ export const PLAN_TEXT = Object.freeze({
   removeSection: "Remove this section",
   removed: "Section removed. Anything you'd written is in Other notes.",
   autosaved: "Saved.",
+  // WP-145 (A-021): Gather my thoughts
+  gatherHeading: "Gather my thoughts",
+  gatherHint: "The tutor looks through what you've written in your chats on this task and suggests where each point fits in your plan. Only your own words, exactly as you wrote them. You decide what goes in.",
+  gather: "Gather my thoughts",
+  gathering: "Looking through your chats… this can take a minute.",
+  proposalsHeading: "Thoughts from your chats",
+  proposalsHint: "Keep each one in your plan, choose another section, or leave it out.",
+  notPlaced: "Not placed yet",
+  notPlacedHint: "These didn't fit a section. Choose one, or leave them out.",
+  sectionLabel: "Section",
+  chooseSection: "Choose a section",
+  keep: "Keep",
+  leaveOut: "Leave out",
+  fromChats: "From your chats",
+  moveTo: "Move to",
+  removeThought: "Remove",
+  cut: "(part of a longer message)",
+  routeNames: Object.freeze({ research: "research chat", plan: "planning chat", review: "review chat" }),
+  comments: "Ask the tutor how to develop these",
+  commenting: "The tutor is reading your plan… this can take a minute or two.",
+  commentsHint: "One comment for each section: what you have, what's missing for the question, and one thing to do. It won't write it for you.",
+  commentLabel: "Tutor's comment:",
 });
+
+/** "(research chat, 28 Nov)" for a gathered thought's source. */
+export function thoughtSource(source) {
+  const name = PLAN_TEXT.routeNames[source?.route] ?? "chat";
+  const at = new Date(source?.at ?? "");
+  const day = Number.isNaN(at.getTime()) ? "" : new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", day: "numeric", month: "short" }).format(at);
+  return `(${[name, day].filter(Boolean).join(", ")})`;
+}
 
 /**
  * The sections he has changed, ready to send, or { error }. values: { key: text }. layout (WP-137):

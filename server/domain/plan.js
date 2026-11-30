@@ -25,7 +25,9 @@ export const PLAN_SECTIONS = Object.freeze([
   Object.freeze({ key: 'judgement', label: 'What judgement can you justify?' }),
 ]);
 export const PLAN_KEYS = Object.freeze(PLAN_SECTIONS.map((s) => s.key));
-export const PLAN_LIMITS = Object.freeze({ section: 3000, gaps: 12, gapText: 300, pins: 20, aiGaps: 3 });
+export const PLAN_LIMITS = Object.freeze({ section: 3000, gaps: 12, gapText: 300, pins: 20, aiGaps: 3, thoughts: 60, proposals: 30, leftOut: 500 });
+// WP-145 (A-021): what he can do with a gathered thought
+export const THOUGHT_ACTIONS = Object.freeze(['keep', 'move', 'leave', 'remove']);
 export const GAPS_FEATURE = 'plan-gaps';
 export const GAPS_TIMEOUT_MS = 60_000;
 export const PLAN_MESSAGES = Object.freeze({
@@ -41,6 +43,11 @@ export const PLAN_MESSAGES = Object.freeze({
   cantRemove: "Other notes can't be removed.",
   otherNotesFull: `Other notes would be over ${LAYOUT_LIMITS.otherNotes.toLocaleString('en-GB')} characters. Tidy them first, then remove the section.`,
   notInNotebook: 'That notebook entry is no longer there.',
+  // WP-145 (A-021)
+  chooseSection: 'Choose a section for this thought first.',
+  alreadyKept: 'That thought is already in your plan.',
+  notKept: 'That thought is not in your plan yet.',
+  thoughtsFull: `A plan can hold up to ${PLAN_LIMITS.thoughts} gathered thoughts. Remove some first.`,
 });
 
 // The tutor's job when he asks "What's missing?": questions about what to find out, nothing else.
@@ -121,6 +128,11 @@ export async function planView(store, plan, taskId, task = null) {
     id: p.id ?? null,
     taskId: p.taskId ?? taskId,
     sections: Object.fromEntries(layout.map((k) => [k, p.sections?.[k]?.value ?? ''])),
+    // WP-145 (A-021): his kept thoughts under each section, the tutor's proposals waiting for him, and
+    // the tutor's comment for each section; a section that has left the layout shows under Other notes
+    thoughts: Object.fromEntries(layout.map((k) => [k, (p.thoughts ?? []).filter((t) => sectionIn(t.section, layout) === k).map(thoughtView)])),
+    proposals: (p.proposals ?? []).map((t) => ({ ...thoughtView(t), section: t.section ? sectionIn(t.section, layout) : null })),
+    comments: Object.fromEntries(layout.filter((k) => p.comments?.[k]?.value).map((k) => [k, p.comments[k].value])),
     layout: layout.map((k) => { const { group, ...info } = sectionInfo(k); return { ...info, max: sectionMax(k) }; }),
     // WP-138: grouped under headings in the Add a section list
     canAdd: addable(layout).map(({ key, label, group }) => ({ key, label, group })),
@@ -131,6 +143,49 @@ export async function planView(store, plan, taskId, task = null) {
     gaps: (p.gaps ?? []).map((g) => ({ id: g.id, text: g.text?.value ?? '', author: g.text?.author ?? null, done: g.done === true })),
     updatedAt: p.updatedAt ?? null,
   };
+}
+
+const sectionIn = (key, layout) => (layout.includes(key) ? key : 'otherNotes');
+const thoughtView = (t) => ({ id: t.id, text: t.text?.value ?? '', source: t.source ?? null, cut: t.cut === true });
+
+/**
+ * WP-145 (A-021 §1): keep a proposed thought (in its section, or the one he chooses), move a proposal
+ * or a kept thought to another section, leave a proposal out, or remove a kept thought. Left-out and
+ * removed messages are never proposed again. Returns the changes for the plan.
+ */
+export function applyThought(current, body, layout, { now = new Date() } = {}) {
+  plainObject(body, 'thought');
+  onlyKeys(body, ['id', 'action', 'section'], 'thought');
+  const id = recordId(body.id, 'thought id', { required: true });
+  if (!THOUGHT_ACTIONS.includes(body.action)) throw bad(`thought action must be one of: ${THOUGHT_ACTIONS.join(', ')}`);
+  const section = body.section === undefined || body.section === null || body.section === '' ? null : body.section;
+  if (section !== null && !layout.includes(section)) throw bad(PLAN_MESSAGES.notInLayout);
+  const proposals = current.proposals ?? [];
+  const thoughts = current.thoughts ?? [];
+  const leftOut = current.leftOut ?? [];
+  const proposal = proposals.find((t) => t.id === id);
+  const kept = thoughts.find((t) => t.id === id);
+  if (!proposal && !kept) throw notFound('Thought');
+  const without = (list) => list.filter((t) => t.id !== id);
+  const leave = (t) => [...new Set([...leftOut, t.turnId])].slice(-PLAN_LIMITS.leftOut);
+  if (body.action === 'keep') {
+    if (!proposal) throw new DomainError(409, PLAN_MESSAGES.alreadyKept);
+    const where = section ?? proposal.section;
+    if (!where) throw bad(PLAN_MESSAGES.chooseSection);
+    if (thoughts.length >= PLAN_LIMITS.thoughts) throw bad(PLAN_MESSAGES.thoughtsFull);
+    return { proposals: without(proposals), thoughts: [...thoughts, updateRecord(proposal, { section: where }, { now })] };
+  }
+  if (body.action === 'move') {
+    if (proposal) return { proposals: proposals.map((t) => (t.id === id ? updateRecord(t, { section }, { now }) : t)) };
+    if (!section) throw bad(PLAN_MESSAGES.chooseSection);
+    return { thoughts: thoughts.map((t) => (t.id === id ? updateRecord(t, { section }, { now }) : t)) };
+  }
+  if (body.action === 'leave') {
+    if (!proposal) throw new DomainError(409, PLAN_MESSAGES.alreadyKept);
+    return { proposals: without(proposals), leftOut: leave(proposal) };
+  }
+  if (!kept) throw new DomainError(409, PLAN_MESSAGES.notKept);
+  return { thoughts: without(thoughts), leftOut: leave(kept) };
 }
 
 /** His main point is his thesis: one thesis anchor on the task, kept in step with it (§23.6). */
@@ -154,7 +209,7 @@ async function syncThesis(store, taskId, mainPoint, { now }) {
  */
 export async function updatePlan(store, taskId, body, { now = new Date() } = {}) {
   plainObject(body, 'plan');
-  onlyKeys(body, ['sections', 'pin', 'addGap', 'gap', 'addSection', 'removeSection'], 'plan');
+  onlyKeys(body, ['sections', 'pin', 'addGap', 'gap', 'addSection', 'removeSection', 'thought'], 'plan');
   const task = await requireTask(store, taskId);
   let mainPointChanged = false;
   const result = await withTaskLock(`plan:${task.id}`, async () => {
@@ -214,6 +269,7 @@ export async function updatePlan(store, taskId, body, { now = new Date() } = {})
         ? gaps.filter((g) => g.id !== id)
         : gaps.map((g) => (g.id === id ? updateRecord(g, { done: flag(body.gap.done, 'done', g.done === true) }, { now }) : g));
     }
+    if (body.thought !== undefined) Object.assign(changes, applyThought(current, body.thought, layout, { now }));
     const next = updateRecord(current, changes, { now });
     await store.put(planPath(task.id), next);
     await store.logEvent('plan.updated', {
@@ -223,6 +279,8 @@ export async function updatePlan(store, taskId, body, { now = new Date() } = {})
         sections: resolveLayout(next, task).filter((k) => next.sections?.[k]).length,
         pinned: (next.pinned ?? []).length,
         gaps: (next.gaps ?? []).length,
+        thoughts: (next.thoughts ?? []).length,
+        ...(body.thought ? { thought: body.thought.action } : {}),
       },
     });
     return next;
@@ -294,8 +352,16 @@ export function planText(plan) {
  */
 export function planForTutor(plan) {
   if (!plan) return '';
-  const written = planText(plan);
-  const empty = resolveLayout(plan).filter((k) => k !== 'otherNotes' && !plan.sections?.[k]?.value).map((k) => sectionInfo(k)?.label ?? k);
+  // WP-145 (A-021 §4): his kept thoughts, word for word from his chats, under their section
+  const layout = resolveLayout(plan);
+  const thoughtsIn = (k) => (plan.thoughts ?? []).filter((t) => sectionIn(t.section, layout) === k && t.text?.value).map((t) => `- ${t.text.value}`);
+  const written = layout.map((k) => {
+    const text = plan.sections?.[k]?.value ?? '';
+    const gathered = thoughtsIn(k);
+    if (!text && !gathered.length) return '';
+    return [`${sectionInfo(k)?.label ?? k}`, text, gathered.length ? `Gathered from their chats:\n${gathered.join('\n')}` : ''].filter(Boolean).join('\n');
+  }).filter(Boolean).join('\n\n');
+  const empty = layout.filter((k) => k !== 'otherNotes' && !plan.sections?.[k]?.value && !thoughtsIn(k).length).map((k) => sectionInfo(k)?.label ?? k);
   const gaps = (plan.gaps ?? []).filter((g) => g && g.done !== true && g.text?.value).map((g) => `- ${g.text.value}`);
   return [
     written,
