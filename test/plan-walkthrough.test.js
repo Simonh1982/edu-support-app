@@ -75,7 +75,7 @@ test('with empty sections the tutor walks through the plan and may offer his own
     const prompt = s.prompts.at(-1);
     assert.ok(prompt.includes(WALKTHROUGH_INSTRUCTION));
     // the order is worked out in code (owner, 30 Nov): key terms early, introduction last
-    assert.match(prompt, /Use this order for their plan unless they ask for another: 1\. What is the task asking you to do\? \(empty\); 2\. Your overall argument[^;]*\(empty\); 3\. Point 1[\s\S]*Another view[^;]*; \d+\. Your judgement \(your conclusion\), and why \(empty\); \d+\. What your introduction will set up \(empty\)\./);
+    assert.match(prompt, /A suggested order for their plan: 1\. What is the task asking you to do\? \(empty\); 2\. Your overall argument[^;]*\(empty\); 3\. Point 1[\s\S]*Another view[^;]*; \d+\. Your judgement \(your conclusion\), and why \(empty\); \d+\. What your introduction will set up \(empty\)\./);
     assert.match(prompt, /Section keys: taskFocus \([^)]*\); mainPoint/);
     assert.ok(!/Section keys:[^\n]*otherNotes/.test(prompt), 'never Other notes');
     // only the offer that is his own words survives
@@ -123,6 +123,8 @@ test('the walk-through order: what the task asks first, key terms among the firs
     ['taskFocus', 'keyTerms', 'mainPoint', 'point1', 'point2', 'otherView', 'judgement', 'introduction']);
   assert.deepEqual(walkOrder(['brief', 'references', 'stage1', 'stage2', 'tools', 'otherNotes']), ['brief', 'references', 'stage1', 'stage2', 'tools']);
   assert.deepEqual(walkOrder(['audience', 'keyMessage', 'part1', 'visuals', 'timing', 'taskFocus']), ['taskFocus', 'audience', 'keyMessage', 'part1', 'visuals', 'timing']);
+  assert.deepEqual(walkOrder(['taskFocus', 'marker', 'questionParts', 'pointsPerPart', 'keyTerms']), ['taskFocus', 'marker', 'questionParts', 'keyTerms', 'pointsPerPart'], 'short answers: the parts, then their key terms');
+  assert.deepEqual(walkOrder(['taskFocus', 'stage1', 'stage2', 'tools', 'whatWorked', 'whatDidnt', 'learned']), ['taskFocus', 'stage1', 'stage2', 'tools', 'whatWorked', 'whatDidnt', 'learned'], 'a log keeps its own order');
 });
 
 test('the Plan skill: an order suited to the kind of work, his lead, every section, Gather later; the judgement is the conclusion', () => {

@@ -73,8 +73,9 @@ export const WALKTHROUGH_INSTRUCTION = 'Their plan still has empty sections. Unl
  * written it. sections: [{ label, written }] in walk order.
  */
 export function walkOrderInstruction(sections) {
-  return `Use this order for their plan unless they ask for another: ${sections.map((s, n) => `${n + 1}. ${s.label} (${s.written ? 'written' : 'empty'})`).join('; ')}. `
-    + 'Set it out in your first walk-through reply, and say in a few words why any section comes out of the plan\'s own order '
+  return `A suggested order for their plan: ${sections.map((s, n) => `${n + 1}. ${s.label} (${s.written ? 'written' : 'empty'})`).join('; ')}. `
+    + 'Use it as your starting point. Change it only if this task clearly needs a different order, or they ask for one, and say why. '
+    + 'Set out the order in your first walk-through reply, and say in a few words why any section comes out of the plan\'s own order '
     + '(for example: key terms early, so the rest of the plan uses the right terms; the introduction last, once they know what '
     + 'they are introducing). Written sections get a quick check; empty ones get a question.';
 }

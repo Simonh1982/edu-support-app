@@ -119,7 +119,10 @@ const numbered = (key, count) => Array.from({ length: count }, (_, i) => `${key}
 // WP-147 tweak (owner, 30 Nov): the walk-through order is worked out in code, not left to the skill:
 // what the task asks for first, key terms among the first few, the overall answer next; another view,
 // the judgement (the conclusion) and the introduction last; everything else in the plan's own order.
-const WALK_FIRST = Object.freeze(['taskFocus', 'brief', 'audience', 'marker', 'keyTerms', 'questionParts', 'hypothesis', 'intention', 'keyMessage', 'mainPoint']);
+// (short answers: what each part asks comes before the key terms for them)
+const WALK_FIRST = Object.freeze(['taskFocus', 'brief', 'audience', 'marker', 'questionParts', 'keyTerms', 'hypothesis', 'intention', 'keyMessage', 'mainPoint']);
+// Only these sections move; every other section keeps the plan's own order, which the tutor chose for
+// this kind of work (A-016), so the walk-through suits presentations, logs, productions and the rest.
 const WALK_LAST = Object.freeze(['otherView', 'judgement', 'introduction']);
 
 /** The order to walk through a plan's sections (never Other notes). */
