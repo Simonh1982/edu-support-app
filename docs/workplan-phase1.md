@@ -134,6 +134,8 @@
 | 117b | public | Review my work: page (A-019) | Add my draft (paste, or up to 10 files or photos read in the background), the feedback card in chat, Submit a revised version, the task page's drafts list | 117a | Done |
 | 118 | public | Check my spelling (A-020) | The spelling panel beside every review (starts closed); Check my spelling on the draft card, notes and the plan; spelling, punctuation and grammar, filtered by code; the task's names left alone; results never stored | 117b | Done |
 | 145 | public | Gather my thoughts: into the plan (**A-021**) | Propose placements of his own chat messages (verbatim, checked by code) in his plan sections; keep, move or leave out; Not placed yet; source labels; per-section tutor comments (A-019 style, review safety check); the planning and review tutors read kept thoughts | 118 | Done (PR open) |
+| 145b | public | Gather my thoughts: into the box (**A-022** §1–§3) | Keep adds his words to the end of the section's text with a source tag (existing kept thoughts moved in); bordered section panels and suggestion cards; fixed development labels and earlier versions grouped under later ones | 145 | To do (next) |
+| 147 | public | Guided planning chat (**A-022** §4–§7) | Plan skill: walk through the sections one at a time in an order suited to the kind of work, following his lead, covering every box; Add to [section] buttons with his own words (checked word for word); Gather suggested later; fading offers the walk-through; judgement label names the conclusion | 145b | To do |
 | 146 | public | Gather my thoughts: Download as Word (**A-021**) | `.docx` built on the server (coloured section headings, his plan text and kept thoughts, tutor comments as Word comments, shown when the file opens, brief checklist, notes and quotes with citations, Not placed yet, Still to look into, cover note); not stored; new pinned dependency | 145 | To do |
 | 119 | public | Learn something | Starting points; guided sections; knowledge checks with Question items and Answers; model answer rules | 113, 103 | To do (unblocked) |
 | 120 | public | Unit selection (**A-005**) | Learner-only unit route; locked and optional units; either/or groups; snapshot settings | 103, 110 | To do. **Pending edit:** loader fallback |
@@ -177,6 +179,13 @@
 | ~~Navigation feels inconsistent in places~~ | **Decided (27 Nov):** A-013 chat-first redesign, WP-130 to WP-134 |
 | **Review the tutor's behaviour, starting with Plan my answer** (Simon, 27 Nov) | Once WP-130 to WP-134 are done, before WP-117: workshop how the tutor helps in each kind of help, starting with planning. May lead to a small amendment and package |
 
+### Owner's reminders (30 Nov; raise after WP-146, the Word download)
+| Item | Notes |
+|---|---|
+| Geography textbook and revision book as suggested sources | Weighted highly as official curriculum textbooks. Simon has photos of the contents pages; they belong in the private repository (sources settings) |
+| Rename the subject filters in the side menu | To "Geography", "Drama", "Music Production" and "EPQ" (from private settings) |
+| Side menu shows a single chat or task | Less crowded on a phone |
+
 ### Private packages
 | WP | Repo | Title | Goal | Depends on | Status |
 |---|---|---|---|---|---|
@@ -190,7 +199,7 @@
 
 **Private commits since v1.7:** none recorded here. WP-114p status to confirm; live-check test records (the test task, its sources and attached copies) are now in the storage repository and may want a later clear-out like WP-114r.
 
-**Order:** ~~101 → … → 114 → 114d/e/f → 114g → 114h → 114i → 114j → 115 → 116~~ → ~~130 → 131 → 132 → 133 → 134~~ (A-013) → **135 → 136 → 137 → 138 → 139** (A-015, A-016) → ~~tutor review of the other routes~~ → **140** (A-018) → **117a → 117b** (A-019) → **118** (A-020) → **145 → 146** (A-021) → 119 → 120 → 121 → 122 → 123 → 124 → 125 → 126. WP-119, WP-123 and WP-124 are unblocked and can go earlier if Simon prefers. Private packages slot in when their information arrives; WP-142 can go at any time.
+**Order:** ~~101 → … → 114 → 114d/e/f → 114g → 114h → 114i → 114j → 115 → 116~~ → ~~130 → 131 → 132 → 133 → 134~~ (A-013) → **135 → 136 → 137 → 138 → 139** (A-015, A-016) → ~~tutor review of the other routes~~ → **140** (A-018) → **117a → 117b** (A-019) → **118** (A-020) → **145** (A-021) → **145b → 147** (A-022) → **146** (A-021) → 119 → 120 → 121 → 122 → 123 → 124 → 125 → 126. WP-119, WP-123 and WP-124 are unblocked and can go earlier if Simon prefers. Private packages slot in when their information arrives; WP-142 can go at any time.
 
 **Progress:** 19 of 31 public packages done (A-013 added WP-130 to WP-134), plus one hotfix (WP-108, 111 and 114 were split; WP-114d became 114d, 114e and 114f; WP-114g was added for A-011 and is done). Public tests: 327 at phase start → 640 (v39) → 703 (v42) → 721 (v45) → 723 (v46) → 724 (v47) → 726 (v48) → 727 (v49) → 731 (v50) → 732 (v51) → 733 (v52) → 739 (v53) → 747 (v54) → 752 (v55) → 759 (v56) → 766 (v57) → 767 (v58) → 773 (v59) → 779 (v60) → 783 (v61) → 784 (v62) → **785** (v63).
 
