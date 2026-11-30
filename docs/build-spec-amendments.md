@@ -309,7 +309,7 @@ Build spec generated from master specification **v3.7** (31 October 2026). Curre
 **5. Unchanged.** Results are shown, then discarded; only an AI turn with no text is saved, and no event. His writing is never rated for wellbeing and is always transcribed exactly as written (A-001).
 
 ### A-021: Gather my thoughts
-**Proposed:** 30 November 2026 (owner's idea, after the tutor became more helpful in research and planning). **Status:** draft, awaiting the owner's approval (open choices below). **Changes:** build spec §9.1 to §9.3 (how research, planning and review connect), §29 (notebook), §32 (what is kept), Appendix A (plan record); a new skill section for gathering. **Workplan:** WP-145 (gather into the plan), WP-146 (Download as Word).
+**Decided:** 30 November 2026 (owner's idea, after the tutor became more helpful in research and planning). **Status:** approved by the owner, 30 November 2026 (choices A1, B1, C1, D1; comments visible when the document opens). **Changes:** build spec §9.1 to §9.3 (how research, planning and review connect), §29 (notebook), §32 (what is kept), Appendix A (plan record); a new skill section for gathering. **Workplan:** WP-145 (gather into the plan), WP-146 (Download as Word).
 
 **Why:** good, insightful points he makes in Understand and research it and Plan my answer stay in the chat logs and are easily forgotten, and the plan sits on its own. Gathering his own words into the plan joins research, planning and writing: the core skill the course rewards. It also shows him he already has more to say than he thinks.
 
@@ -330,7 +330,7 @@ Build spec generated from master specification **v3.7** (31 October 2026). Curre
 - a cover note: "These are your own words, gathered by the tutor. This is not a draft. Coloured headings and comments are for you: remove them before you hand anything in.";
 - the task title and question, and a short brief checklist: command word, marks, word count, assessment objectives, and a rough target length for each section;
 - each plan section heading in a coloured font; under it, his plan text, then his kept thoughts, each with its source in small grey text;
-- the tutor's comment for each section as a Word comment (a margin note), so it can never become part of his text;
+- the tutor's comment for each section as a Word comment (a margin note), so it can never become part of his text. The file is saved so that comments are shown when it opens (owner's request): the document's view settings turn on comments and markup. Word on a particular device can still follow its own display setting, so the cover note also says where to find them (Review, Show Comments);
 - his notes and saved quotes with their citations, where he kept them;
 - **Not placed yet**, and the plan's open gaps as **Still to look into**.
 - The file is made on the server and downloaded to his device; it is not stored. On a shared computer the page reminds him to delete it from Downloads.
@@ -340,11 +340,11 @@ Build spec generated from master specification **v3.7** (31 October 2026). Curre
 
 **7. Unchanged.** The line in the core skill (never write his sentences, analysis, argument or judgement); A-015 planning, A-019 review, A-020 spelling; privacy (A-017); nothing about him in the public repository.
 
-**Open choices for the owner:**
-- **A. Who places the thoughts.** A1 (recommended): the tutor proposes, he keeps, moves or leaves out each one. A2: he places every thought himself from a list (more thinking for him, more taps). A3: the tutor places them and he edits afterwards (quickest, but the organising is done for him).
-- **B. Which chats.** B1 (recommended): research, planning and review chats on the task. B2: also Learn something chats on the task's topics (more material, but less tied to this question).
-- **C. Assessed coursework.** C1 (recommended): available for all work, with the reminder in §6. C2: hidden for assessed coursework until his teacher agrees. C3: no difference.
-- **D. Word comments.** D1 (recommended): margin comments, as teachers use. D2: coloured text under each section (simpler for some readers, but easier to leave in by mistake).
+**Owner's choices (30 November 2026):**
+- **A1:** the tutor proposes placements; he keeps, moves or leaves out each one (not A2, placing every thought himself, or A3, the tutor placing them for him to edit).
+- **B1:** research, planning and review chats on the task (not Learn something chats).
+- **C1:** available for all work, with the coursework reminder in §6.
+- **D1:** tutor comments as Word margin comments, shown when the document opens.
 
 ---
 
