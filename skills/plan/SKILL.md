@@ -43,7 +43,7 @@ actions**. The line in the core skill still holds: the plan and the work stay th
    the plan still has empty sections. If they ask you to check their plan, or every section is
    written, give feedback (step 5) instead.
    - **Set out the order first,** in a line: an order that suits this kind of work, using their
-     plan's own section names. Where a section comes out of the plan's own order, say why in a few
+     plan's own section names. When the app gives you the order for their plan, use it. Where a section comes out of the plan's own order, say why in a few
      words ("the introduction comes last, once you know what you're introducing"). Good practice to
      start from:
      - **key terms early:** if the plan has a key terms section, take it among the first few (after

@@ -1,6 +1,6 @@
-STATE version: 82
+STATE version: 83
 Updated: 2026-11-29 (UK time)
-Last work package applied: WP-147 (guided planning chat, A-022 §4–§7), plus a skill tweak
+Last work package applied: WP-147 (guided planning chat, A-022 §4–§7), plus two order fixes
 
 ## File tree
 ```
@@ -550,6 +550,7 @@ Case files are JSON arrays in `evals/cases/`, generic and invented only. Each ca
 - WP-145 (A-021): his notebook notes and saved quotes are offered through the existing "Pinned for reference" list (A-021 §2 "offered separately"), not gathered. A proposal stays on the plan until he keeps or leaves it out. A message containing < or > keeps the look-alike marks the model saw. The Word download is WP-146.
 
 - WP-147 tweak (owner, after the live check, 30 Nov): the Plan skill takes key terms among the first few sections when the plan has them, and says why any section comes out of the plan's own order ("the introduction comes last, once you know what you're introducing"). Recorded in A-022 §4.
+- WP-147 order fix (live check, 30 Nov: twice the tutor put key terms near the end, just before the introduction, despite the skill): the order is now worked out in code. `server/domain/plan-layout.js` `walkOrder(layout)`: what the task asks and similar opening sections first (taskFocus, brief, audience, marker, keyTerms, questionParts, hypothesis, intention, keyMessage, mainPoint), then the rest in the plan's own order, then another view, the judgement and the introduction; never Other notes. `server/ai/conversation.js` `walkOrderInstruction(sections)` gives the tutor that order, with each section written or empty, and asks it to say why any section is out of the plan's own order. The skill says to use the order the app gives.
 
 ## Known issues
 - Long documents (A-011, A-012): the summary reads at most 120,000 characters (about 35–40 pages of a typical article, as the app counts them, with headers, captions and references). Summaries still stop at about 900 words, however long the document. The coverage note's page count is rounded down to whole pages; a Word file gets a share, not pages. A 900-word summary takes longer; the screen waits up to 5 minutes. Not yet seen live. The first live try (17 Nov) was refused as too close; see WP-114g-fix.

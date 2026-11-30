@@ -116,6 +116,22 @@ export function pointsFor(task) {
 
 const numbered = (key, count) => Array.from({ length: count }, (_, i) => `${key}${i + 1}`);
 
+// WP-147 tweak (owner, 30 Nov): the walk-through order is worked out in code, not left to the skill:
+// what the task asks for first, key terms among the first few, the overall answer next; another view,
+// the judgement (the conclusion) and the introduction last; everything else in the plan's own order.
+const WALK_FIRST = Object.freeze(['taskFocus', 'brief', 'audience', 'marker', 'keyTerms', 'questionParts', 'hypothesis', 'intention', 'keyMessage', 'mainPoint']);
+const WALK_LAST = Object.freeze(['otherView', 'judgement', 'introduction']);
+
+/** The order to walk through a plan's sections (never Other notes). */
+export function walkOrder(layout) {
+  const keys = (Array.isArray(layout) ? layout : []).filter((k) => k !== 'otherNotes');
+  return [
+    ...WALK_FIRST.filter((k) => keys.includes(k)),
+    ...keys.filter((k) => !WALK_FIRST.includes(k) && !WALK_LAST.includes(k)),
+    ...WALK_LAST.filter((k) => keys.includes(k)),
+  ];
+}
+
 /** The default layout for a task, from its kind of work (the rule used when the tutor can't choose). */
 export function defaultLayout(task) {
   const n = pointsFor(task);

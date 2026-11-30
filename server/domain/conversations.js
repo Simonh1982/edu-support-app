@@ -13,7 +13,7 @@ import { createReadTools } from '../ai/read-tools.js';
 import { topicExtract } from '../curriculum.js';
 import {
   ACTION_INSTRUCTIONS, DISENGAGED_INSTRUCTION, CONVERSATION_MESSAGES, askTutor, askRoute, supportChoiceInstruction,
-  PLAN_VERDICT_INSTRUCTION, FADED_INSTRUCTION, WALKTHROUGH_INSTRUCTION, WALKTHROUGH_OFFER_INSTRUCTION, planAddInstruction,
+  PLAN_VERDICT_INSTRUCTION, FADED_INSTRUCTION, WALKTHROUGH_INSTRUCTION, WALKTHROUGH_OFFER_INSTRUCTION, planAddInstruction, walkOrderInstruction,
 } from '../ai/conversation.js';
 import { helpKind, ladderStep } from '../derived/ladder.js';
 import { listFeatureTurns } from './work.js';
@@ -35,7 +35,7 @@ import {
 } from './tasks.js';
 import { mainPointFromAttempt, readPlan, planForTutor, fitLayout, checkPlanAdds } from './plan.js';
 import { reviewContext } from './drafts.js';
-import { resolveLayout, workGroup, sectionInfo } from './plan-layout.js';
+import { resolveLayout, workGroup, sectionInfo, walkOrder } from './plan-layout.js';
 import { planRun, FADE_AFTER } from '../derived/fading.js';
 import { nameChat, MENU_LIMITS, MENU_MESSAGES } from './menu.js';
 import {
@@ -485,7 +485,8 @@ async function answerFor(store, conv, { ctx, action, type = null, choice = null,
       const empty = layout.filter((k) => k !== 'otherNotes' && !plan?.sections?.[k]?.value).length;
       const walk = empty ? (fade.faded && !stuck ? WALKTHROUGH_OFFER_INSTRUCTION : WALKTHROUGH_INSTRUCTION) : '';
       const sections = layout.filter((k) => k !== 'otherNotes').map((k) => ({ key: k, label: sectionInfo(k)?.label ?? k }));
-      planningExtra = [PLAN_VERDICT_INSTRUCTION, fade.faded && !stuck ? FADED_INSTRUCTION : '', walk, planAddInstruction(sections)].filter(Boolean).join('\n');
+      const order = walk ? walkOrderInstruction(walkOrder(layout).map((k) => ({ label: sectionInfo(k)?.label ?? k, written: Boolean(plan?.sections?.[k]?.value) }))) : '';
+      planningExtra = [PLAN_VERDICT_INSTRUCTION, fade.faded && !stuck ? FADED_INSTRUCTION : '', walk, order, planAddInstruction(sections)].filter(Boolean).join('\n');
       (ctx.log ?? console).log(`[plan] fading: ${group} run ${Math.min(fade.run, FADE_AFTER)} of ${FADE_AFTER}, ${fade.faded && !stuck ? 'reminder' : 'full structure'}; ${empty} sections empty, ${walk ? (walk === WALKTHROUGH_INSTRUCTION ? 'walk-through' : 'walk-through offered') : 'no walk-through'}`);
     }
   }
