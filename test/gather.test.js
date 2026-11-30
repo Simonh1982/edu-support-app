@@ -11,7 +11,7 @@ import { createMockAi } from '../server/ai/mock.js';
 import { matchApiRoute, handleApi } from '../server/api.js';
 import { GATHER_SYSTEM, FALLBACK_COMMENT, gatherCandidates, checkPlacements } from '../server/domain/gather.js';
 import { REVIEW_CHECK_SYSTEM } from '../server/domain/drafts.js';
-import { planForTutor, planPath } from '../server/domain/plan.js';
+import { planForTutor, planPath, foldThoughts, sourceTag } from '../server/domain/plan.js';
 import { createTaskPlan } from '../web/task-plan.js';
 import { thoughtSource } from '../web/shared/plan.js';
 
@@ -42,9 +42,38 @@ test('the word-for-word check: only his own words from the message named, in a p
     { id: 'm9', section: 'point1', excerpt: 'made up' },
   ], messages, ['mainPoint', 'point1', 'point2', 'otherNotes']);
   assert.deepEqual(out, [
-    { turnId: 'turn_a', section: 'point1', text: 'The groynes at Mappleton trapped sand. That made the beach wider.', cut: true },
-    { turnId: 'turn_b', section: null, text: 'the sea wall at Hornsea protects the town', cut: true },
+    { turnId: 'turn_a', section: 'point1', text: 'The groynes at Mappleton trapped sand. That made the beach wider.', cut: true, level: null, laterTurnId: null },
+    { turnId: 'turn_b', section: null, text: 'the sea wall at Hornsea protects the town', cut: true, level: null, laterTurnId: null },
   ]);
+});
+
+test('A-022 §3: fixed development labels only, and a later version only if it was placed too; a loop keeps one link', () => {
+  const m = (key, id, value) => ({ key, turn: { id, learnerText: { value } } });
+  const messages = [m('m1', 'turn_1', 'Groynes trap sand at Mappleton beach.'), m('m2', 'turn_2', GROYNES), m('m3', 'turn_3', SEA_WALL), m('m4', 'turn_4', 'Hornsea has a sea wall and groynes too.')];
+  const out = checkPlacements([
+    { id: 'm2', section: 'point1', excerpt: GROYNES, level: 'developed' },
+    { id: 'm1', section: 'point1', excerpt: 'Groynes trap sand at Mappleton beach.', level: 'early', laterVersion: 'm2' },
+    { id: 'm3', section: 'point2', excerpt: SEA_WALL, level: 'brilliant!', laterVersion: 'm4' },
+    { id: 'm4', section: 'point2', excerpt: 'Hornsea has a sea wall and groynes too.', level: 'getting-there', laterVersion: 'm3' },
+  ], messages, ['point1', 'point2']);
+  assert.deepEqual(out.map((x) => [x.turnId, x.level, x.laterTurnId]), [['turn_2', 'developed', null], ['turn_1', 'early', 'turn_2'], ['turn_3', null, null], ['turn_4', 'getting-there', 'turn_3']], 'a loop keeps one link only');
+});
+
+test('A-022 §1: thoughts kept under a box before WP-145b move into the box, with their source tag; an overfull box keeps it under', () => {
+  const plan = {
+    layout: ['mainPoint', 'point1', 'otherNotes'], sections: { point1: { value: 'Mappleton notes', author: 'learner' } }, leftOut: [],
+    thoughts: [
+      { turnId: 'turn_1', section: 'point1', text: { value: GROYNES }, source: { route: 'research', at: '2026-11-30T11:00:00Z' } },
+      { turnId: 'turn_2', section: 'point9', text: { value: SEA_WALL }, source: { route: 'plan', at: '2026-11-30T11:00:00Z' } },
+      { turnId: 'turn_3', section: 'mainPoint', text: { value: 'x'.repeat(3000) }, source: { route: 'plan', at: '2026-11-30T11:00:00Z' } },
+    ],
+  };
+  const out = foldThoughts(plan);
+  assert.equal(out.sections.point1.value, `Mappleton notes\n${GROYNES} [research chat, 30 Nov]`);
+  assert.equal(out.sections.otherNotes.value, `${SEA_WALL} [planning chat, 30 Nov]`, 'a section no longer in the plan goes to Other notes');
+  assert.deepEqual(out.thoughts.map((t) => t.turnId), ['turn_3']);
+  assert.deepEqual(out.leftOut, ['turn_1', 'turn_2']);
+  assert.equal(sourceTag({ route: 'review', at: '2026-06-01T23:30:00Z' }), '[review chat, 2 Jun]', 'UK time');
 });
 
 async function setup({ placements = null, verdicts = [false] } = {}) {
@@ -108,21 +137,22 @@ test('gathering: his words only, proposed into sections; he keeps, moves or leav
     assert.deepEqual(Object.values(plan.thoughts).flat(), [], 'nothing in the plan until he keeps it (A1)');
     const [wall, groynes] = plan.proposals;
     assert.equal((await s.call('PATCH', `/api/tasks/${s.task.id}/plan`, { thought: { id: groynes.id, action: 'keep' } })).status, 400, 'Not placed yet needs a section first');
-    plan = (await s.call('PATCH', `/api/tasks/${s.task.id}/plan`, { thought: { id: wall.id, action: 'keep' } })).body.plan;
-    assert.deepEqual(plan.thoughts.point1.map((t) => t.text), [SEA_WALL]);
+    // A-022 §1: a move changes the suggestion's section; Keep puts his words into that box, with their source tag
     plan = (await s.call('PATCH', `/api/tasks/${s.task.id}/plan`, { thought: { id: wall.id, action: 'move', section: 'point2' } })).body.plan;
-    assert.deepEqual([plan.thoughts.point1.length, plan.thoughts.point2.length], [0, 1]);
-    plan = (await s.call('PATCH', `/api/tasks/${s.task.id}/plan`, { thought: { id: groynes.id, action: 'leave' } })).body.plan;
-    assert.equal(plan.proposals.length, 0);
+    assert.equal(plan.proposals[0].section, 'point2');
+    await s.call('PATCH', `/api/tasks/${s.task.id}/plan`, { sections: { point2: 'Towns' } });
+    plan = (await s.call('PATCH', `/api/tasks/${s.task.id}/plan`, { thought: { id: wall.id, action: 'keep' } })).body.plan;
+    assert.match(plan.sections.point2, /^Towns\nI think the sea wall at Hornsea protects the town but it costs a lot to maintain\. \[research chat, \d{1,2} [A-Z][a-z]{2}\]$/);
+    assert.equal(plan.proposals.length, 1);
+    plan = (await s.call('PATCH', `/api/tasks/${s.task.id}/plan`, { thought: { id: groynes.id, action: 'keep', section: 'mainPoint' } })).body.plan;
+    assert.match(plan.sections.mainPoint, /^Hard engineering helped some towns\nThe groynes at Mappleton/);
+    const task = (await s.call('GET', `/api/tasks/${s.task.id}`)).body.task;
+    assert.match(task.anchors.find((a) => a.type === 'thesis').text.value, /The groynes at Mappleton/, 'the main point stays the thesis');
     const saved = await s.store.read(planPath(s.task.id));
-    assert.deepEqual([saved.thoughts[0].text.author, saved.thoughts[0].createdBy], ['learner', 'ai']);
-    // the tutors read kept thoughts under their section
-    assert.match(planForTutor(saved), /Point 2[^\n]*\nGathered from their chats:\n- I think the sea wall at Hornsea/);
-    // gathering again proposes only what is new: the kept and left-out messages never come back
+    assert.deepEqual([saved.sections.point2.author, saved.proposals.length, (saved.thoughts ?? []).length], ['learner', 0, 0]);
+    // gathering again proposes only what is new: kept messages never come back
     await s.call('POST', `/api/tasks/${s.task.id}/plan/gather`);
     assert.ok(!s.gathers[1].includes(SEA_WALL) && !s.gathers[1].includes(GROYNES) && s.gathers[1].includes(QUESTION));
-    plan = (await s.call('PATCH', `/api/tasks/${s.task.id}/plan`, { thought: { id: wall.id, action: 'remove' } })).body.plan;
-    assert.equal(plan.thoughts.point2.length, 0);
     assert.ok(!JSON.stringify(s.store.events).includes('Hornsea'), 'events hold counts only');
     assert.ok(s.store.events.some((e) => e.type === 'plan.gathered' && e.payload.considered === 3));
   } finally { await s.done(); }
@@ -188,7 +218,8 @@ test('on the page: proposals with Keep and Leave out, Not placed yet needs a sec
     id: 'plan_x', taskId: 't_x', sections: { point1: '', otherNotes: '' },
     layout: [{ key: 'point1', label: 'Point 1', hint: '', max: 3000 }, { key: 'otherNotes', label: 'Other notes', hint: '', max: 6000 }],
     thoughts: { point1: [{ id: 'thought_k', text: SEA_WALL, source: { route: 'research', at: '2026-11-28T10:00:00Z' }, cut: false }], otherNotes: [] },
-    proposals: [{ id: 'thought_p', text: 'The groynes at Mappleton trapped sand.', section: 'point1', source: { route: 'plan', at: '2026-11-29T10:00:00Z' }, cut: true },
+    proposals: [{ id: 'thought_p', text: 'The groynes at Mappleton trapped sand.', section: 'point1', source: { route: 'plan', at: '2026-11-29T10:00:00Z' }, cut: true, level: 'developed' },
+      { id: 'thought_e', text: 'Groynes are on the beach at Mappleton.', section: 'point1', source: { route: 'research', at: '2026-11-28T10:00:00Z' }, cut: false, level: 'early', earlierOf: 'thought_p' },
       { id: 'thought_n', text: 'Some farmers lost land to the sea.', section: null, source: { route: 'review', at: '2026-11-29T10:00:00Z' }, cut: false }],
     comments: { point1: 'You name the cost. Add your judgement.' },
     canAdd: [], layoutChosen: true, canRefit: false, pinned: [], gaps: [],
@@ -202,9 +233,16 @@ test('on the page: proposals with Keep and Leave out, Not placed yet needs a sec
   const body = els['task-panel-plan-body'];
   const text = body.textContent;
   for (const bit of ['From your chats', `“${SEA_WALL}”`, '(research chat, 28 Nov)', "Tutor's comment:", 'Thoughts from your chats', 'Not placed yet', '(part of a longer message)', 'Gather my thoughts', 'Ask the tutor how to develop these']) assert.ok(text.includes(bit), bit);
+  // A-022 §2–§3: bordered panels and cards; labels; the earlier version sits inside the later card
+  assert.deepEqual(body.all((e) => e.className === 'plan-section').map((e) => e.attributes.id), ['plan-point1-panel', 'plan-otherNotes-panel']);
+  const cardsShown = body.all((e) => e.tagName === 'LI' && String(e.className).startsWith('plan-card'));
+  assert.equal(cardsShown.length, 3);
+  assert.match(cardsShown[0].textContent, /^Suggested for: Point 1Well developed/);
+  assert.match(cardsShown[0].textContent, /Earlier versionSuggested for: Point 1Early idea“Groynes are on the beach at Mappleton\.”/);
+  assert.match(cardsShown[2].textContent, /^Not placed yet/);
   const buttons = body.all((e) => e.tagName === 'BUTTON');
   const keeps = buttons.filter((b) => b.textContent === 'Keep');
-  assert.deepEqual(keeps.map((b) => b.disabled), [false, true], 'Not placed yet: Keep waits for a section');
+  assert.deepEqual(keeps.map((b) => b.disabled), [false, false, true], 'Not placed yet: Keep waits for a section');
   await keeps[0].listeners.click();
   assert.deepEqual(sent.at(-1), { thought: { id: 'thought_p', action: 'keep', section: 'point1' } });
   await buttons.find((b) => b.textContent === 'Leave out').listeners.click();

@@ -48,6 +48,7 @@ export const PLAN_MESSAGES = Object.freeze({
   alreadyKept: 'That thought is already in your plan.',
   notKept: 'That thought is not in your plan yet.',
   thoughtsFull: `A plan can hold up to ${PLAN_LIMITS.thoughts} gathered thoughts. Remove some first.`,
+  boxFull: (label) => `“${label}” is too full to add that. Tidy it first, or choose another section.`,
 });
 
 // The tutor's job when he asks "What's missing?": questions about what to find out, nothing else.
@@ -66,7 +67,45 @@ const links = (obj) => Object.fromEntries(Object.entries(obj).filter(([, v]) => 
 export async function readPlan(store, taskId) {
   if (!recordId(taskId, 'taskId')) return null;
   const plan = await store.read(planPath(taskId));
-  return plan && !plan.deletedAt ? plan : null;
+  return plan && !plan.deletedAt ? foldThoughts(plan) : null;
+}
+
+const ROUTE_TAGS = Object.freeze({ research: 'research chat', plan: 'planning chat', review: 'review chat' });
+
+/** "[research chat, 30 Nov]": where a kept thought came from, in UK time (A-022 §1). */
+export function sourceTag(source) {
+  const at = new Date(source?.at ?? '');
+  const day = Number.isNaN(at.getTime()) ? '' : new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', day: 'numeric', month: 'short' }).format(at);
+  return `[${[ROUTE_TAGS[source?.route] ?? 'chat', day].filter(Boolean).join(', ')}]`;
+}
+
+/**
+ * A-022 §1: his words go into the box: added at the end of the section's text, on a new line, with
+ * their source tag. Returns the new sections, or null if the box would go over its limit.
+ */
+export function addToBox(sections, key, text, source) {
+  const line = `${text} ${sourceTag(source)}`;
+  const before = sections?.[key]?.value ?? '';
+  const value = before ? `${before}\n${line}` : line;
+  if (value.length > sectionMax(key)) return null;
+  return { ...(sections ?? {}), [key]: { value, author: 'learner' } };
+}
+
+/**
+ * A-022 §1: thoughts kept under a box before WP-145b move into the box (worked out on each read, and
+ * saved with the plan's next change). One that would overfill its box stays where it was.
+ */
+export function foldThoughts(plan) {
+  if (!Array.isArray(plan?.thoughts) || !plan.thoughts.length) return plan;
+  const layout = resolveLayout(plan);
+  let sections = plan.sections ?? {};
+  const left = [];
+  const used = [];
+  for (const t of plan.thoughts) {
+    const next = t.text?.value ? addToBox(sections, sectionIn(t.section, layout), t.text.value, t.source) : null;
+    if (next) { sections = next; used.push(t.turnId); } else left.push(t);
+  }
+  return { ...plan, sections, thoughts: left, leftOut: [...new Set([...(plan.leftOut ?? []), ...used])].slice(-PLAN_LIMITS.leftOut) };
 }
 
 async function requireTask(store, taskId) {
@@ -145,13 +184,15 @@ export async function planView(store, plan, taskId, task = null) {
   };
 }
 
-const sectionIn = (key, layout) => (layout.includes(key) ? key : 'otherNotes');
-const thoughtView = (t) => ({ id: t.id, text: t.text?.value ?? '', source: t.source ?? null, cut: t.cut === true });
+function sectionIn(key, layout) { return layout.includes(key) ? key : 'otherNotes'; }
+// A-022 §3: a fixed development label, and the later suggestion this one is an earlier version of
+const thoughtView = (t) => ({ id: t.id, text: t.text?.value ?? '', source: t.source ?? null, cut: t.cut === true, level: t.level ?? null, earlierOf: t.earlierOf ?? null });
 
 /**
- * WP-145 (A-021 §1): keep a proposed thought (in its section, or the one he chooses), move a proposal
- * or a kept thought to another section, leave a proposal out, or remove a kept thought. Left-out and
- * removed messages are never proposed again. Returns the changes for the plan.
+ * WP-145 (A-021 §1; A-022 §1): keep a proposed thought (its words go into the box: the proposal's
+ * section, or the one he chooses), move a proposal to another section, leave a proposal out, or remove
+ * a thought kept under a box before WP-145b that didn't fit into it. Kept, left-out and removed messages
+ * are never proposed again. Returns the changes for the plan.
  */
 export function applyThought(current, body, layout, { now = new Date() } = {}) {
   plainObject(body, 'thought');
@@ -172,17 +213,19 @@ export function applyThought(current, body, layout, { now = new Date() } = {}) {
     if (!proposal) throw new DomainError(409, PLAN_MESSAGES.alreadyKept);
     const where = section ?? proposal.section;
     if (!where) throw bad(PLAN_MESSAGES.chooseSection);
-    if (thoughts.length >= PLAN_LIMITS.thoughts) throw bad(PLAN_MESSAGES.thoughtsFull);
-    return { proposals: without(proposals), thoughts: [...thoughts, updateRecord(proposal, { section: where }, { now })] };
+    const sections = addToBox(current.sections, where, proposal.text?.value ?? '', proposal.source);
+    if (!sections) throw bad(PLAN_MESSAGES.boxFull(sectionInfo(where)?.label ?? where));
+    // an earlier version of this point stays on offer, no longer under it
+    const rest = without(proposals).map((t) => (t.earlierOf === id ? { ...t, earlierOf: null } : t));
+    return { sections, proposals: rest, leftOut: leave(proposal), keptInto: where };
   }
   if (body.action === 'move') {
-    if (proposal) return { proposals: proposals.map((t) => (t.id === id ? updateRecord(t, { section }, { now }) : t)) };
-    if (!section) throw bad(PLAN_MESSAGES.chooseSection);
-    return { thoughts: thoughts.map((t) => (t.id === id ? updateRecord(t, { section }, { now }) : t)) };
+    if (!proposal) throw new DomainError(409, PLAN_MESSAGES.alreadyKept);
+    return { proposals: proposals.map((t) => (t.id === id ? updateRecord(t, { section }, { now }) : t)) };
   }
   if (body.action === 'leave') {
     if (!proposal) throw new DomainError(409, PLAN_MESSAGES.alreadyKept);
-    return { proposals: without(proposals), leftOut: leave(proposal) };
+    return { proposals: without(proposals).map((t) => (t.earlierOf === id ? { ...t, earlierOf: null } : t)), leftOut: leave(proposal) };
   }
   if (!kept) throw new DomainError(409, PLAN_MESSAGES.notKept);
   return { thoughts: without(thoughts), leftOut: leave(kept) };
@@ -269,7 +312,11 @@ export async function updatePlan(store, taskId, body, { now = new Date() } = {})
         ? gaps.filter((g) => g.id !== id)
         : gaps.map((g) => (g.id === id ? updateRecord(g, { done: flag(body.gap.done, 'done', g.done === true) }, { now }) : g));
     }
-    if (body.thought !== undefined) Object.assign(changes, applyThought(current, body.thought, layout, { now }));
+    if (body.thought !== undefined) {
+      const { keptInto, ...thoughtChanges } = applyThought({ ...current, sections: changes.sections ?? current.sections }, body.thought, layout, { now });
+      Object.assign(changes, thoughtChanges);
+      if (keptInto === 'mainPoint') mainPointChanged = true;
+    }
     const next = updateRecord(current, changes, { now });
     await store.put(planPath(task.id), next);
     await store.logEvent('plan.updated', {

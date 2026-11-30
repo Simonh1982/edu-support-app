@@ -1056,3 +1056,47 @@ html:has(.chat-page) {
   background: color-mix(in srgb, var(--accent) 8%, var(--bg));
   overflow-wrap: anywhere;
 }
+
+/* A-022 §2–§3 (WP-145b): each plan section is a bordered panel; each suggestion a bordered card */
+.plan-section {
+  margin: 0 0 0.8rem;
+  padding: 0.6rem 0.8rem 0.8rem;
+  border: var(--border-width) solid color-mix(in srgb, var(--muted) 55%, transparent);
+  border-radius: 0.7rem;
+}
+.plan-section > label:first-child {
+  margin-top: 0;
+}
+.plan-card {
+  margin: 0 0 0.6rem;
+  padding: 0.6rem 0.8rem;
+  border: var(--border-width) solid var(--accent);
+  border-radius: 0.7rem;
+  list-style: none;
+}
+.plan-card p {
+  margin: 0 0 0.3rem;
+  overflow-wrap: anywhere;
+}
+.plan-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  font-weight: 600;
+}
+.plan-level,
+.plan-earlier-tag {
+  padding: 0 0.45rem;
+  border: var(--border-width) solid var(--muted);
+  border-radius: 999px;
+  font-size: 0.85em;
+  font-weight: 600;
+}
+.plan-earlier {
+  margin: 0.5rem 0 0;
+  padding: 0 0 0 0.8rem;
+}
+.plan-card-earlier {
+  border-style: dashed;
+  border-color: var(--muted);
+}

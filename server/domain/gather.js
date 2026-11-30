@@ -20,6 +20,8 @@ import { topicExtract } from '../curriculum.js';
 export const GATHER_FEATURE = 'plan-gather';
 export const COMMENTS_FEATURE = 'plan-comments';
 export const GATHER_ROUTES = Object.freeze(['research', 'plan', 'review']);
+// A-022 §3: fixed development labels (never free text)
+export const GATHER_LEVELS = Object.freeze(['developed', 'getting-there', 'early']);
 export const GATHER_LIMITS = Object.freeze({ messages: 40, messageChars: 1500, minWords: 4, comment: 700 });
 export const GATHER_TIMEOUT_MS = 60_000;
 export const COMMENTS_TIMEOUT_MS = 120_000;
@@ -40,7 +42,9 @@ export const GATHER_SYSTEM = [
   'and copy the sentence or sentences that fit, exactly as written, including any spelling mistakes ("excerpt").',
   'Skip questions to the tutor, greetings, thanks, one-word replies and anything not about the task.',
   'If a useful message fits no section, give "section": null.',
-  'Reply with a single JSON object only: {"placements": [{"id": "m3", "section": "point1", "excerpt": "…"}]}',
+  'Give each placement a "level": "developed" (a clear point with evidence or explanation), "getting-there" (a point with some support)',
+  'or "early" (a first idea or a bare fact). If a later message makes the same point more fully, give the earlier one "laterVersion": the later message\'s id.',
+  'Reply with a single JSON object only: {"placements": [{"id": "m3", "section": "point1", "excerpt": "…", "level": "developed", "laterVersion": null}]}',
 ].join('\n');
 
 export const COMMENTS_INSTRUCTION = [
@@ -79,7 +83,8 @@ export function gatherCandidates(turns, plan) {
 /**
  * The code check (A-021 §3): each placement's excerpt must be his words, word for word (spaces aside),
  * from the message it names; the section must be in the plan (or null: Not placed yet). One per message.
- * Returns [{ turnId, section, text, cut }].
+ * A-022 §3: a level from the fixed list (else null), and laterTurnId when another placed message makes
+ * the same point more fully. Returns [{ turnId, section, text, cut, level, laterTurnId }].
  */
 export function checkPlacements(raw, messages, layout) {
   const out = [];
@@ -92,7 +97,14 @@ export function checkPlacements(raw, messages, layout) {
     if (wordCount(excerpt) < GATHER_LIMITS.minWords || !whole.includes(excerpt)) continue;
     const section = typeof p.section === 'string' && layout.includes(p.section) ? p.section : null;
     seen.add(m.turn.id);
-    out.push({ turnId: m.turn.id, section, text: excerpt, cut: excerpt.length < whole.length });
+    const level = GATHER_LEVELS.includes(p.level) ? p.level : null;
+    const later = typeof p.laterVersion === 'string' && p.laterVersion !== p.id ? messages.find((x) => x.key === p.laterVersion) : null;
+    out.push({ turnId: m.turn.id, section, text: excerpt, cut: excerpt.length < whole.length, level, laterTurnId: later ? later.turn.id : null });
+  }
+  // a later version counts only if it was placed too, and never in a loop
+  const placed = new Set(out.map((x) => x.turnId));
+  for (const x of out) {
+    if (x.laterTurnId && (!placed.has(x.laterTurnId) || out.find((y) => y.turnId === x.laterTurnId)?.laterTurnId)) x.laterTurnId = null;
   }
   return out;
 }
@@ -144,10 +156,16 @@ export async function gatherThoughts(store, taskId, ctx = {}) {
       const turn = candidates.find((t) => t.id === p.turnId);
       return newRecord('thought', {
         turnId: p.turnId, section: p.section, text: { value: p.text, author: 'learner' }, cut: p.cut,
-        source: { route: turn.feature, at: turn.createdAt },
+        source: { route: turn.feature, at: turn.createdAt }, level: p.level, earlierOf: null, laterTurnId: p.laterTurnId,
       }, { createdBy: 'ai', now });
     });
-    const next = updateRecord(base, { proposals: [...(base.proposals ?? []), ...added] }, { now });
+    // A-022 §3: an earlier version sits under the later suggestion of the same point
+    const all = [...(base.proposals ?? []), ...added];
+    for (const t of added) {
+      t.earlierOf = t.laterTurnId ? all.find((x) => x.turnId === t.laterTurnId)?.id ?? null : null;
+      delete t.laterTurnId;
+    }
+    const next = updateRecord(base, { proposals: all }, { now });
     await store.put(planPath(task.id), next);
     return { next, added: added.length };
   });
