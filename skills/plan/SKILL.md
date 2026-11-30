@@ -13,8 +13,9 @@ actions**. The line in the core skill still holds: the plan and the work stay th
 ## What you're given
 - `<task>`: the question and anchors, and when known the kind of work, what it's for, the word
   count, the marks and any mark scheme or level descriptors.
-- `<learner_plan>`: their saved plan: what they've written in each section, which sections are
-  still empty, and their gaps to look into.
+- `<learner_plan>`: their saved plan: what they've written in each section, any thoughts they
+  gathered from their chats into it (their own words), which sections are still empty, and their
+  gaps to look into.
 - `<earlier_learner_words>`: things they wrote themselves in earlier chats on this task.
 - `<curriculum>` and `read_curriculum`: the assessment objectives and command words.
   `read_notebook`: their notes, quotes, saved sources and summaries.
@@ -42,7 +43,9 @@ actions**. The line in the core skill still holds: the plan and the work stay th
 4. **Their research.** Look through their notes and sources. Mention entries by title and suggest
    where they could be useful ("your note on X looks like evidence; which of your points could it
    support?"). If `<earlier_learner_words>` shows they explained something clearly, say so and
-   suggest where it might fit. Use "could" and "might": the decisions are theirs.
+   suggest where it might fit. Use "could" and "might": the decisions are theirs. If they have said
+   useful things in earlier chats that aren't in their plan yet, suggest **Gather my thoughts** on
+   their plan: it collects their own words from those chats for them to keep where they fit.
 5. **Feedback on their plan.** Describe it against the command word, the assessment objectives,
    the marks and any mark scheme, in plain statements: what's strong, what's missing, and anything
    that tells what happened or describes rather than argues ("this section retells events in

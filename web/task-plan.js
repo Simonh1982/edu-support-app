@@ -3,7 +3,7 @@
 // them, and each saves when he leaves it), each answered in his own words; notebook entries pinned beside the plan as references
 // (never copied in, §29); and gaps to look into, his own or the tutor's questions from "What's
 // missing?". Needs the tutor; nothing is kept on the device except what he is typing, in memory.
-import { GAP_MAX, PLAN_TEXT, planChanges, checkGap } from "./shared/plan.js";
+import { GAP_MAX, PLAN_TEXT, planChanges, checkGap, thoughtSource } from "./shared/plan.js";
 import { KIND_LABELS, notebookQuery } from "./shared/notebook.js";
 import { make } from "./notebook-parts.js";
 import { createSpellCheck } from "./spelling.js";
@@ -40,6 +40,11 @@ export function createTaskPlan({ api, doc = document, failed = () => "" }) {
   let fitting = false;
   let autoFitted = null; // the task the tutor was asked to fit, once per task
   let addChoice = "";
+  // WP-145 (A-021): Gather my thoughts and the tutor's section comments
+  let gathering = false;
+  let commenting = false;
+  let gatherNote = "";
+  const sectionChoice = new Map(); // proposal id → the section he picked (memory only)
   // WP-118: Check my spelling on the plan (memory only)
   const spell = createSpellCheck({ api, onChange: () => render() });
   // his words in every section, as shown (what he has typed, else what is saved), with their labels
@@ -111,6 +116,14 @@ export function createTaskPlan({ api, doc = document, failed = () => "" }) {
         remove.addEventListener("click", () => removeSection(key));
         form.append(remove);
       }
+      // WP-145: his kept thoughts under the section, then the tutor's comment on it
+      const kept = plan.thoughts?.[key] ?? [];
+      if (kept.length) form.append(keptList(key, label, kept));
+      if (plan.comments?.[key]) {
+        const c = make(doc, "p", { className: "plan-comment" });
+        c.append(make(doc, "strong", { text: `${PLAN_TEXT.commentLabel} ` }), make(doc, "span", { text: plan.comments[key] }));
+        form.append(c);
+      }
     }
     if (ready && Array.isArray(plan.canAdd) && plan.canAdd.length) {
       const addRow = make(doc, "div", { className: "plan-add" });
@@ -150,6 +163,8 @@ export function createTaskPlan({ api, doc = document, failed = () => "" }) {
     // WP-118: Check my spelling on every written section, right under the boxes (live check: it was
     // easy to miss at the bottom); results shown, never stored
     if (ready) parts.push(spell.render(doc, "plan", { body: () => ({ text: planWords(), taskId }) }));
+    // WP-145 (A-021): Gather my thoughts, the proposals waiting for him, and the tutor's comments
+    if (ready) parts.push(gatherPart());
 
     // pinned references
     parts.push(make(doc, "h4", { text: PLAN_TEXT.pinnedHeading }));
@@ -347,6 +362,145 @@ export function createTaskPlan({ api, doc = document, failed = () => "" }) {
     return send({ sections: changes.sections }, () => {}, { auto });
   }
 
+  function sectionSelect(id, value, { blank = null } = {}) {
+    const select = make(doc, "select", { attrs: { id } });
+    const options = [...(blank ? [{ key: "", label: blank }] : []), ...layoutOf().map(({ key, label }) => ({ key, label }))];
+    for (const o of options) {
+      const opt = make(doc, "option", { text: o.label, attrs: { value: o.key } });
+      if (o.key === (value ?? "")) opt.setAttribute("selected", "");
+      select.append(opt);
+    }
+    select.value = value ?? "";
+    return select;
+  }
+
+  function thoughtText(t) {
+    const li = make(doc, "li", { className: "plan-thought" });
+    li.append(make(doc, "p", { text: `“${t.text}”` }), make(doc, "p", { className: "hint", text: [thoughtSource(t.source), t.cut ? PLAN_TEXT.cut : ""].filter(Boolean).join(" ") }));
+    return li;
+  }
+
+  function keptList(key, label, kept) {
+    const box = make(doc, "div", { className: "plan-kept" });
+    box.append(make(doc, "p", { className: "card-sub", text: PLAN_TEXT.fromChats }));
+    const ul = make(doc, "ul", { className: "plan-thoughts" });
+    for (const t of kept) {
+      const li = thoughtText(t);
+      if (ready) {
+        const row = make(doc, "div", { className: "plan-thought-actions" });
+        const id = `thought-${t.id}-move`;
+        row.append(make(doc, "label", { text: PLAN_TEXT.moveTo, attrs: { for: id } }));
+        const select = sectionSelect(id, key);
+        select.disabled = busy;
+        select.addEventListener("change", () => { if (select.value && select.value !== key) send({ thought: { id: t.id, action: "move", section: select.value } }); });
+        const remove = button(doc, PLAN_TEXT.removeThought, { label: `${PLAN_TEXT.removeThought}: ${t.text.slice(0, 40)}` });
+        remove.disabled = busy;
+        remove.addEventListener("click", () => send({ thought: { id: t.id, action: "remove" } }));
+        row.append(select, remove);
+        li.append(row);
+      }
+      ul.append(li);
+    }
+    box.append(ul);
+    return box;
+  }
+
+  function proposalItem(t) {
+    const li = thoughtText(t);
+    const id = `proposal-${t.id}-section`;
+    const chosen = sectionChoice.get(t.id) ?? t.section ?? "";
+    const row = make(doc, "div", { className: "plan-thought-actions" });
+    row.append(make(doc, "label", { text: PLAN_TEXT.sectionLabel, attrs: { for: id } }));
+    const select = sectionSelect(id, chosen, { blank: PLAN_TEXT.chooseSection });
+    const keep = button(doc, PLAN_TEXT.keep, { className: "primary", label: `${PLAN_TEXT.keep}: ${t.text.slice(0, 40)}` });
+    keep.disabled = busy || !chosen;
+    select.addEventListener("change", () => { sectionChoice.set(t.id, select.value); keep.disabled = busy || !select.value; });
+    keep.addEventListener("click", () => {
+      const section = sectionChoice.get(t.id) ?? t.section;
+      if (section) send({ thought: { id: t.id, action: "keep", section } }, () => sectionChoice.delete(t.id));
+    });
+    const leave = button(doc, PLAN_TEXT.leaveOut, { label: `${PLAN_TEXT.leaveOut}: ${t.text.slice(0, 40)}` });
+    leave.disabled = busy;
+    leave.addEventListener("click", () => send({ thought: { id: t.id, action: "leave" } }, () => sectionChoice.delete(t.id)));
+    row.append(select, keep, leave);
+    li.append(row);
+    return li;
+  }
+
+  function gatherPart() {
+    const box = make(doc, "section", { className: "plan-gather", attrs: { "aria-labelledby": "plan-gather-h" } });
+    box.append(make(doc, "h4", { text: PLAN_TEXT.gatherHeading, attrs: { id: "plan-gather-h" } }), make(doc, "p", { className: "hint", text: PLAN_TEXT.gatherHint }));
+    const proposals = plan.proposals ?? [];
+    const placed = proposals.filter((t) => t.section);
+    const loose = proposals.filter((t) => !t.section);
+    if (placed.length) {
+      box.append(make(doc, "p", { className: "card-sub", text: PLAN_TEXT.proposalsHeading }), make(doc, "p", { className: "hint", text: PLAN_TEXT.proposalsHint }));
+      const ul = make(doc, "ul", { className: "plan-thoughts" });
+      ul.append(...placed.map(proposalItem));
+      box.append(ul);
+    }
+    if (loose.length) {
+      box.append(make(doc, "p", { className: "card-sub", text: PLAN_TEXT.notPlaced }), make(doc, "p", { className: "hint", text: PLAN_TEXT.notPlacedHint }));
+      const ul = make(doc, "ul", { className: "plan-thoughts" });
+      ul.append(...loose.map(proposalItem));
+      box.append(ul);
+    }
+    const row = make(doc, "div", { className: "actions" });
+    const g = button(doc, gathering ? PLAN_TEXT.gathering : PLAN_TEXT.gather, { action: "gather" });
+    g.disabled = busy || gathering || commenting;
+    g.addEventListener("click", gather);
+    row.append(g);
+    const hasWords = layoutOf().some(({ key }) => (plan.sections?.[key] ?? "").trim() || (plan.thoughts?.[key] ?? []).length);
+    if (hasWords) {
+      const c = button(doc, commenting ? PLAN_TEXT.commenting : PLAN_TEXT.comments, { action: "comments" });
+      c.disabled = busy || gathering || commenting;
+      c.addEventListener("click", comment);
+      row.append(c);
+    }
+    box.append(row);
+    if (hasWords) box.append(make(doc, "p", { className: "hint", text: PLAN_TEXT.commentsHint }));
+    if (gatherNote) box.append(make(doc, "p", { className: "status", text: gatherNote, attrs: { role: "status" } }));
+    return box;
+  }
+
+  async function gather() {
+    if (gathering || busy || !ready || !taskId) return;
+    if (dirty()) await saveSections({ auto: true });
+    const mine = generation;
+    gathering = true;
+    gatherNote = PLAN_TEXT.gathering;
+    render();
+    const result = await api.gatherThoughts(taskId);
+    gathering = false;
+    if (mine !== generation) return;
+    if (result.kind === "ok") {
+      if (result.body?.plan) plan = result.body.plan;
+      gatherNote = result.body?.message ?? "";
+    } else {
+      gatherNote = failed(result) || (typeof result.body?.error === "string" ? result.body.error : PLAN_TEXT.failed);
+    }
+    render();
+  }
+
+  async function comment() {
+    if (commenting || busy || !ready || !taskId) return;
+    if (dirty()) await saveSections({ auto: true });
+    const mine = generation;
+    commenting = true;
+    gatherNote = PLAN_TEXT.commenting;
+    render();
+    const result = await api.commentOnPlan(taskId);
+    commenting = false;
+    if (mine !== generation) return;
+    if (result.kind === "ok") {
+      if (result.body?.plan) plan = result.body.plan;
+      gatherNote = "";
+    } else {
+      gatherNote = failed(result) || (typeof result.body?.error === "string" ? result.body.error : PLAN_TEXT.failed);
+    }
+    render();
+  }
+
   async function findGaps() {
     if (finding || busy || !ready || !taskId) return;
     // his latest words count: save first
@@ -367,7 +521,7 @@ export function createTaskPlan({ api, doc = document, failed = () => "" }) {
 
   // ---------- public ----------
   function show(id, { open = false } = {}) {
-    if (id !== taskId) spell.reset();
+    if (id !== taskId) { spell.reset(); sectionChoice.clear(); gatherNote = ""; gathering = false; commenting = false; }
     taskId = typeof id === "string" ? id : null;
     plan = null;
     notes = [];

@@ -118,6 +118,9 @@ export function createApi({
     updatePlan: (taskId, body) => call(`api/tasks/${encodeURIComponent(taskId)}/plan`, { method: "PATCH", body }),
     findGaps: (taskId) => talk(`api/tasks/${encodeURIComponent(taskId)}/plan/gaps`, {}),
     // WP-137 (A-016): the tutor fits the plan's sections to the task
+    // WP-145 (A-021): Gather my thoughts, and the tutor's comments on each section
+    gatherThoughts: (taskId) => talk(`api/tasks/${encodeURIComponent(taskId)}/plan/gather`, {}),
+    commentOnPlan: (taskId) => talk(`api/tasks/${encodeURIComponent(taskId)}/plan/comments`, {}),
     fitPlanLayout: (taskId, { refresh = false } = {}) => talk(`api/tasks/${encodeURIComponent(taskId)}/plan/layout`, refresh ? { refresh: true } : {}),
     openItem: (type, id) => call(`api/item?type=${encodeURIComponent(type)}&id=${encodeURIComponent(id)}`),
     // WP-114e: the task panel (the full task and its saved sources) and sources he adds himself (A-010)
