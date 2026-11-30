@@ -1,7 +1,10 @@
 // WP-131b (A-013 §2–§4): the side menu's rules and wording. No imports, no DOM. The menu's lists
 // come from GET /api/menu, or from the snapshot's learner.menu while the tutor rests.
 
-export const MENU_SHOW = 3; // chats and tasks show this many until opened
+// WP-148 (owner's choice C, 1 Dec): chats and tasks show their latest one until opened, and only one
+// list is open at a time, so the menu fits a phone screen
+export const MENU_SHOW = 1; // chats and tasks show this many until opened
+export const MENU_LISTS = Object.freeze(["chats", "tasks", "topics"]); // opening one closes the others
 export const DUE_SOON_DAYS = 3;
 export const DONE_STAGES = Object.freeze(["submitted", "done"]);
 

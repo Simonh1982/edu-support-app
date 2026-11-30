@@ -88,17 +88,17 @@ function menuOnPage() {
   return { root, side, opened, items, head };
 }
 
-test("the side menu opens on All: 3 chats, 3 tasks, Done and Topics closed, labelled sections", () => {
+test("the side menu opens on All: the latest chat and task, Done and Topics closed, labelled sections", () => {
   const { root, items, head } = menuOnPage();
   const subjects = root.all((e) => e.className === "menu-subject");
   assert.deepEqual(subjects.map((s) => [s.textContent, s.getAttribute("aria-pressed")]), [["All", "true"], ["Invented Geography", "false"], ["Invented History", "false"]]);
-  assert.deepEqual(items("chat"), ["c1", "c2", "c3"]);
-  assert.deepEqual(items("task"), ["t1", "t3", "t2"]);
+  assert.deepEqual(items("chat"), ["c1"], "one chat until opened (WP-148)");
+  assert.deepEqual(items("task"), ["t1"], "one task until opened");
   assert.deepEqual(items("topic"), [], "topics closed");
   assert.equal(head("tasks").getAttribute("aria-expanded"), "false");
   assert.equal(head("done"), undefined, "Done only once the task list is open");
   assert.match(root.textContent, new RegExp(MENU_TEXT.showAll(4)));
-  assert.equal(MENU_SHOW, 3);
+  assert.equal(MENU_SHOW, 1);
   assert.deepEqual(root.all((e) => e.dataset.foot).map((e) => e.dataset.foot), ["notebook", "files", "settings", "sign-out"]);
 });
 
@@ -110,6 +110,14 @@ test("the side menu: arrows open lists, a subject filters, and a choice shows it
   assert.ok(items("task").includes("t5"), "Done opens");
   head("topics").listeners.click();
   assert.deepEqual(items("topic"), ["p1", "p2"]);
+  // WP-148 (owner's choice C): only one list open at a time
+  assert.equal(head("tasks").getAttribute("aria-expanded"), "false", "opening topics closed tasks");
+  assert.deepEqual(items("task"), ["t1"]);
+  head("chats").listeners.click();
+  assert.deepEqual([items("chat").length > 1, items("topic")], [true, []], "opening chats closed topics");
+  root.all((e) => e.className === "menu-more")[0].listeners.click();
+  assert.equal(head("chats").getAttribute("aria-expanded"), "false", "Show all on tasks closes chats");
+  assert.ok(items("task").length > 1);
   root.all((e) => e.textContent === "Invented History" && e.className === "menu-subject")[0].listeners.click();
   assert.deepEqual([items("chat"), side.state().subject], [["c4"], "h"]);
   root.all((e) => e.dataset.id === "c4")[0].listeners.click();

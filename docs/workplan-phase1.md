@@ -136,7 +136,8 @@
 | 145 | public | Gather my thoughts: into the plan (**A-021**) | Propose placements of his own chat messages (verbatim, checked by code) in his plan sections; keep, move or leave out; Not placed yet; source labels; per-section tutor comments (A-019 style, review safety check); the planning and review tutors read kept thoughts | 118 | Done |
 | 145b | public | Gather my thoughts: into the box (**A-022** §1–§3) | Keep adds his words to the end of the section's text with a source tag (existing kept thoughts moved in); bordered section panels and suggestion cards; fixed development labels and earlier versions grouped under later ones | 145 | Done |
 | 147 | public | Guided planning chat (**A-022** §4–§7) | Plan skill: walk through the sections one at a time in an order suited to the kind of work, following his lead, covering every box; Add to [section] buttons with his own words (checked word for word); Gather suggested later; fading offers the walk-through; judgement label names the conclusion | 145b | Done (key terms early, and reasons for the order: tweak after the live check) |
-| 146 | public | Gather my thoughts: Download as Word (**A-021**) | `.docx` built on the server (coloured section headings, his plan text and kept thoughts, tutor comments as Word comments, shown when the file opens, brief checklist, notes and quotes with citations, Not placed yet, Still to look into, cover note); not stored; new pinned dependency | 145 | Done (PR open). Written without a new dependency |
+| 146 | public | Gather my thoughts: Download as Word (**A-021**) | `.docx` built on the server (coloured section headings, his plan text and kept thoughts, tutor comments as Word comments, shown when the file opens, brief checklist, notes and quotes with citations, Not placed yet, Still to look into, cover note); not stored; new pinned dependency | 145 | Done. Written without a new dependency |
+| 148 | public | Side menu: less crowded on a phone (owner's reminder) | Chats and Tasks show their latest one until opened; only one of Chats, Tasks and Topics open at a time (owner's choice C). Subject labels from private settings (private PR) | 146 | Done (PR open) |
 | 119 | public | Learn something | Starting points; guided sections; knowledge checks with Question items and Answers; model answer rules | 113, 103 | To do (unblocked) |
 | 120 | public | Unit selection (**A-005**) | Learner-only unit route; locked and optional units; either/or groups; snapshot settings | 103, 110 | To do. **Pending edit:** loader fallback |
 | 121 | public | "What the app knows about you" and settings | Presentation choices; accessibility screen; "What `{parent}` sees" preview; what's kept and for how long (include A-008 and attached copies) | 110, 104 | To do |
@@ -183,8 +184,8 @@
 | Item | Notes |
 |---|---|
 | Geography textbook and revision book as suggested sources | Weighted highly as official curriculum textbooks. Simon has photos of the contents pages; they belong in the private repository (sources settings) |
-| Rename the subject filters in the side menu | To "Geography", "Drama", "Music Production" and "EPQ" (from private settings) |
-| Side menu shows a single chat or task | Less crowded on a phone |
+| ~~Rename the subject filters in the side menu~~ | **Done (1 Dec):** private `profile/subjects.json` |
+| ~~Side menu shows a single chat or task~~ | **Done:** WP-148 |
 | Delete chats and tasks | Already planned as **WP-122 (Deletion)**: raise it with the menu changes |
 
 ### Private packages

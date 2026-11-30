@@ -2,7 +2,7 @@
 // Chats (3 newest), Tasks (3 due soonest, Done closed at the bottom) and Topics (closed). Choosing a
 // chat, task or topic opens it and shows its focus level, with a way back. Built with textContent
 // only (never parsed markup); every control is a labelled button; the sections use aria-expanded.
-import { MENU_SHOW, MENU_TEXT, menuLists, focusLists, whenLabel, dueLabel } from "./shared/menu.js";
+import { MENU_SHOW, MENU_LISTS, MENU_TEXT, menuLists, focusLists, whenLabel, dueLabel } from "./shared/menu.js";
 
 // Icons are plain characters, hidden from screen readers (the buttons carry words).
 const ICONS = Object.freeze({ chev: "›", back: "‹", newc: "+" });
@@ -32,6 +32,11 @@ export function createSideMenu({ doc = document, root, onOpen = () => {}, onNewC
   let current = null; // { kind, id } open in the main window
   const open = { chats: false, tasks: false, topics: false, done: false };
 
+  // WP-148: opening chats, tasks or topics closes the other two (Done sits inside tasks)
+  function toggle(key, on) {
+    open[key] = on;
+    if (on && MENU_LISTS.includes(key)) for (const k of MENU_LISTS) if (k !== key) open[k] = false;
+  }
   const isCurrent = (kind, id) => (current?.kind === kind && current?.id === id ? "page" : null);
 
   function item(kind, id, title, sub, { soon = false } = {}) {
@@ -51,7 +56,7 @@ export function createSideMenu({ doc = document, root, onOpen = () => {}, onNewC
     const b = make(doc, "button", { className: "menu-section-head", attrs: { type: "button", "aria-expanded": String(open[key]) } });
     b.dataset.section = key;
     b.append(icon(doc, "chev"), make(doc, "span", { text: label }));
-    b.addEventListener("click", () => { open[key] = !open[key]; render(); doc.querySelector?.(`[data-section="${key}"]`)?.focus(); });
+    b.addEventListener("click", () => { toggle(key, !open[key]); render(); doc.querySelector?.(`[data-section="${key}"]`)?.focus(); });
     return b;
   }
 
@@ -66,7 +71,7 @@ export function createSideMenu({ doc = document, root, onOpen = () => {}, onNewC
     }
     if (!open[key] && !search && items.length > shown && shown > 0) {
       const more = make(doc, "button", { className: "menu-more", text: MENU_TEXT.showAll(items.length), attrs: { type: "button" } });
-      more.addEventListener("click", () => { open[key] = true; render(); });
+      more.addEventListener("click", () => { toggle(key, true); render(); });
       box.append(more);
     }
     if (extra) box.append(extra);
@@ -76,7 +81,7 @@ export function createSideMenu({ doc = document, root, onOpen = () => {}, onNewC
   function back(label, key) {
     const b = make(doc, "button", { className: "menu-back", attrs: { type: "button" } });
     b.append(icon(doc, "back"), make(doc, "span", { text: label }));
-    b.addEventListener("click", () => { focus = null; if (key) open[key] = true; render(); root.querySelector(".menu-new")?.focus(); });
+    b.addEventListener("click", () => { focus = null; if (key) toggle(key, true); render(); root.querySelector(".menu-new")?.focus(); });
     return b;
   }
 
