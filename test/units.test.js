@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import os from 'node:os';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeEvent } from '../server/storage/records.js';
 import { matchApiRoute, handleApi } from '../server/api.js';
@@ -147,4 +148,9 @@ test('the Learn start card: the prompt to choose options, and topics under unit 
   assert.deepEqual(groups.map((g) => [g.attributes.label, g.children.map((o) => o.textContent)]), [
     ['Topic 2B: Coastal Landscapes and Change (studying now)', ['Coastal management']], ['Topic 1: Tectonic Processes and Hazards', ['Tectonic hazard profiles']],
   ]);
+});
+
+test('the page script makes the units section after the api it uses (live check, 1 Dec: a white screen)', () => {
+  const app = readFileSync(new URL('../web/chat-app.js', import.meta.url), 'utf8');
+  assert.ok(app.indexOf('const api = createApi(') < app.indexOf('createUnitsPage({ api'), 'used before it exists, the page script stops');
 });
