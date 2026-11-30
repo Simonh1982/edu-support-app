@@ -17,6 +17,7 @@ import { buildMenu } from './domain/menu.js';
 import { addDraft, listDrafts, listFeedback, draftView, feedbackView, reviewDraft } from './domain/drafts.js';
 import { checkSpelling } from './domain/spelling.js';
 import { gatherThoughts, commentOnPlan } from './domain/gather.js';
+import { buildNotes } from './domain/notes-export.js';
 
 const ID = '([A-Za-z0-9][A-Za-z0-9_-]{0,99})';
 const LEARNER = Object.freeze(['learner']);
@@ -70,6 +71,8 @@ export const API_ROUTES = Object.freeze([
   // WP-145 (A-021): Gather my thoughts (proposals for him to keep, move or leave out) and the tutor's section comments
   route('POST', `/api/tasks/${ID}/plan/gather`, 'gatherThoughts'),
   route('POST', `/api/tasks/${ID}/plan/comments`, 'commentOnPlan'),
+  // WP-146 (A-021 §5): Download my notes, a Word file made on request and never stored
+  route('GET', `/api/tasks/${ID}/plan/notes`, 'downloadNotes'),
   // WP-117a (§9.3, A-019): his drafts on a task ({ text } or { uploadId }) and the tutor's review of one
   route('GET', `/api/tasks/${ID}/drafts`, 'listDrafts'),
   route('POST', `/api/tasks/${ID}/drafts`, 'addDraft'),
@@ -189,6 +192,9 @@ const HANDLERS = {
   },
   async gatherThoughts({ store, params: [id], ctx }) {
     return { status: 200, body: await gatherThoughts(store, id, ctx) };
+  },
+  async downloadNotes({ store, params: [id], ctx }) {
+    return { status: 200, body: { notes: await buildNotes(store, id, ctx) } };
   },
   async commentOnPlan({ store, params: [id], ctx }) {
     return { status: 200, body: await commentOnPlan(store, id, ctx) };

@@ -82,6 +82,12 @@ export const PLAN_TEXT = Object.freeze({
   commenting: "The tutor is reading your plan… this can take a minute or two.",
   commentsHint: "One comment for each section: what you have, what's missing for the question, and one thing to do. It won't write it for you.",
   commentLabel: "Tutor's comment:",
+  // WP-146 (A-021 §5): Download my notes
+  downloadHeading: "Download my notes",
+  downloadHint: "A Word file of your plan, with the question, the brief, your words in each section and the tutor's comments in the margin. It's notes, not a draft.",
+  download: "Download my notes (Word)",
+  downloading: "Making your file…",
+  downloaded: (name) => `Downloaded: ${name}. On a shared computer, delete it from Downloads when you've finished.`,
 });
 
 /** "(research chat, 28 Nov)" for a gathered thought's source. */
