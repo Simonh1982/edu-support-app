@@ -397,7 +397,12 @@ export function buildProposal(reading, { qualifications = [] } = {}) {
 export function topicCandidates(curriculum, qualificationId = null) {
   const scoped = qualificationId ? listTopics(curriculum, { qualId: qualificationId }) : [];
   const list = scoped.length ? scoped : listTopics(curriculum);
-  return list.filter((t) => t.title).slice(0, READ_LIMITS.candidates);
+  // WP-120 (owner's choice A1): topics from units he is studying now come first; none are hidden
+  const now = (t) => {
+    const st = curriculum?.qualifications?.get?.(t.qualId)?.status;
+    return st?.currentSet && st.current.includes(t.unitId) ? 0 : 1;
+  };
+  return list.filter((t) => t.title).sort((a, b) => now(a) - now(b)).slice(0, READ_LIMITS.candidates);
 }
 
 /** The topic-matching prompt, or null if there is nothing to match. Brief text is data, in tags. */

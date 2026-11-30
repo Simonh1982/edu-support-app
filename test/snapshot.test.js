@@ -55,6 +55,7 @@ test('snapshot: learner and parent sections from the records', async () => {
     assert.deepEqual(learner.settings, {
       accessibility: { textSize: 'large', lineSpacing: 1.8, reducedMotion: true },
       presentation: { paragraphLength: 'short', numberedSteps: true },
+      units: {},
     });
     assert.deepEqual(learner.recent.map((r) => `${r.type}:${r.id}:${r.title}`), [
       'notebook:n-2:Sea walls', 'notebook:n-1:Note', 'feedback:f-1:Feedback: Coasts essay',
@@ -88,7 +89,7 @@ test('snapshot of an empty or missing clone is valid and empty', async () => {
   const snap = await buildSnapshot({ dir });
   assert.deepEqual(snap.learner, {
     appName: null, upcoming: [], planStatus: null, nextSession: null,
-    settings: { accessibility: {}, presentation: {} }, recent: [], notebook: [], menu: { subjects: [], chats: [], tasks: [], topics: [] }, inboxPending: 0,
+    settings: { accessibility: {}, presentation: {}, units: {} }, recent: [], notebook: [], menu: { subjects: [], chats: [], tasks: [], topics: [] }, inboxPending: 0,
   });
   assert.deepEqual(snap.parent, { appName: null, upcoming: [], planStatus: null, shared: [] });
 });

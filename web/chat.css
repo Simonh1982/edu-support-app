@@ -1201,3 +1201,73 @@ html:has(.chat-page) {
   margin: 0 0 0.3rem;
   font-weight: 700;
 }
+
+/* WP-120 (A-005): Your subjects and units */
+.units-page {
+  margin-top: 1.5rem;
+}
+.units-subject {
+  margin: 1rem 0;
+  padding: 0.8rem 1rem;
+  border: var(--border-width) solid color-mix(in srgb, var(--muted) 55%, transparent);
+  border-radius: 0.8rem;
+}
+.units-subject h2 {
+  margin: 0 0 0.4rem;
+  font-size: 1.15em;
+}
+.units-subject h3 {
+  margin: 0.8rem 0 0.3rem;
+  font-size: 1em;
+}
+.units-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.units-list li {
+  padding: 0.35rem 0;
+  border-bottom: var(--border-width) solid color-mix(in srgb, var(--muted) 30%, transparent);
+}
+.unit-name {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.unit-choice,
+.unit-now {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+}
+.unit-now {
+  padding-left: 1.6rem;
+  font-size: 0.9em;
+}
+.unit-choice input,
+.unit-now input {
+  width: 1.4rem;
+  height: 1.4rem;
+  flex: none;
+}
+.units-pair {
+  margin: 0.5rem 0;
+  padding: 0.4rem 0.8rem;
+  border: var(--border-width) solid color-mix(in srgb, var(--muted) 40%, transparent);
+  border-radius: 0.6rem;
+}
+.units-incomplete {
+  font-weight: 600;
+  color: var(--warn);
+}
+.units-subject > .primary {
+  margin-top: 0.8rem;
+}
+.learn-nudge {
+  margin: 0.5rem 0 1rem;
+  padding: 0.5rem 0.8rem;
+  border-left: 4px solid var(--accent);
+}
+.learn-nudge p {
+  margin: 0 0 0.3rem;
+}

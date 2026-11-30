@@ -23,6 +23,7 @@ export const LEARN_TEXT = Object.freeze({
   quickText: (t) => `Give me a quick introduction to ${t}.`,
   sourcesText: (t) => `Find me some good sources to learn about ${t}.`,
   learnThis: "Learn this",
+  studyingNow: "(studying now)",
   // question cards
   question: (n, of, marks) => [n && of ? `Question ${n} of ${of}` : "Question", `${marks} mark${marks === 1 ? "" : "s"}`].join(" · "),
   answerLabel: "Your answer",
@@ -51,9 +52,15 @@ function button(doc, text, { className = "secondary", onClick, attrs = {} } = {}
  * recent: [{ id, title }]; subjects: [{ id, label }]; canCarryOn(topicId) → boolean.
  * on: { pickTopic(topic), pickSubject(id), clearTopic(), quick(), sources(), carryOn() }.
  */
-export function learnStart(doc, { state, recent = [], subjects = [], canCarryOn = () => false, ready = true, on }) {
+export function learnStart(doc, { state, recent = [], subjects = [], canCarryOn = () => false, ready = true, nudge = null, on }) {
   const box = make(doc, "section", { className: "learn-start", attrs: { "aria-labelledby": "learn-start-h" } });
   box.append(make(doc, "h1", { text: LEARN_TEXT.heading, attrs: { id: "learn-start-h", tabindex: "-1" } }));
+  // WP-120 (owner's choice B1): while his options aren't all chosen, a short prompt to choose them
+  if (nudge?.text) {
+    const n = make(doc, "div", { className: "learn-nudge" });
+    n.append(make(doc, "p", { text: nudge.text }), button(doc, nudge.button, { className: "link-button", onClick: on.chooseUnits }));
+    box.append(n);
+  }
   if (state.topic) {
     box.append(make(doc, "p", { className: "learn-chosen", text: LEARN_TEXT.chosen(state.topic.title) }));
     const row = make(doc, "div", { className: "learn-options" });
@@ -91,7 +98,18 @@ export function learnStart(doc, { state, recent = [], subjects = [], canCarryOn 
       if (state.subject && Array.isArray(state.topics) && state.topics.length) {
         pick.append(make(doc, "label", { text: LEARN_TEXT.topic, attrs: { for: "learn-topic" } }));
         const topic = make(doc, "select", { attrs: { id: "learn-topic" } });
-        for (const t of [{ id: "", title: LEARN_TEXT.pickTopic }, ...state.topics]) topic.append(make(doc, "option", { text: t.title, attrs: { value: t.id } }));
+        topic.append(make(doc, "option", { text: LEARN_TEXT.pickTopic, attrs: { value: "" } }));
+        // WP-120 (owner's request): topics under bold unit headings, units he is studying now first
+        if (Array.isArray(state.units) && state.units.length) {
+          for (const u of state.units) {
+            const heading = [u.code && u.code !== u.title ? `${u.code}: ${u.title}` : u.title, u.current ? LEARN_TEXT.studyingNow : ""].filter(Boolean).join(" ");
+            const group = make(doc, "optgroup", { attrs: { label: heading } });
+            for (const t of u.topics) group.append(make(doc, "option", { text: t.title, attrs: { value: t.id } }));
+            topic.append(group);
+          }
+        } else {
+          for (const t of state.topics) topic.append(make(doc, "option", { text: t.title, attrs: { value: t.id } }));
+        }
         const use = button(doc, LEARN_TEXT.use, { className: "primary" });
         use.disabled = true;
         topic.addEventListener("change", () => { use.disabled = !topic.value; });

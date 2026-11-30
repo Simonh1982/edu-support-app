@@ -20,6 +20,7 @@ import { createChatCards, CARD_TEXT } from "./chat-cards.js";
 import { createSourceCards } from "./chat-sources.js";
 import { createTaskPanel } from "./task-panel.js";
 import { LEARN_TEXT, learnStart, questionCard, markLine } from "./learn-parts.js";
+import { UNITS_TEXT, createUnitsPage, incompleteSubjects } from "./units.js";
 import { createTopicNotes, TOPIC_TEXT } from "./chat-topic.js";
 import { createCaptureScreen, resizeImage } from "./capture.js";
 import { createNotebook } from "./notebook.js";
@@ -95,6 +96,8 @@ export function initChat({ doc = document, win = window } = {}) {
   // WP-119b (A-023 §2, §4): the Learn start card's choices, and what he is typing in each question card (memory only)
   let learn = { topic: null, subject: null, topics: null, loading: false };
   const qForms = new Map();
+  // WP-120: Settings' Your subjects and units (keeps its own element and state)
+  const unitsPage = createUnitsPage({ api, doc, onSaved: () => { loadMenu(); learn.incomplete = undefined; }, failed: (r) => (r.kind === "auth" ? (signedOut(), "") : talkErrorMessage(r).message) });
   let busy = false;
   let renaming = false;
   let pasteMode = false;
@@ -240,6 +243,7 @@ export function initChat({ doc = document, win = window } = {}) {
     if (next.kind === "task") panelFor(next.id);
     if (next.kind === "topic") topicNotes.load(next.id);
     if (next.kind === "notebook") notebook?.show();
+    if (next.kind === "settings") unitsPage.load();
     renaming = false;
     setText(els.note, "");
     side.setCurrent(next.kind === "chat" || next.kind === "task" || next.kind === "topic" ? next : null);
@@ -505,8 +509,10 @@ export function initChat({ doc = document, win = window } = {}) {
     if (view.kind === "new" && pendingRoute === "learn") {
       const col = make(doc, "div", { className: "column" });
       const recent = [...menuData.topics].sort((a, b) => String(b.lastWorked ?? "").localeCompare(String(a.lastWorked ?? ""))).slice(0, 3);
+      if (learn.incomplete === undefined && ready) loadIncomplete();
       col.append(learnStart(doc, {
         state: learn, recent, subjects: menuData.subjects, ready,
+        nudge: learn.incomplete?.length ? { text: UNITS_TEXT.nudge(learn.incomplete), button: UNITS_TEXT.nudgeButton } : null,
         canCarryOn: (topicId) => Boolean(lastLearnChat(topicId)),
         on: {
           pickTopic: (t) => { learn = { ...learn, topic: { id: t.id, title: t.title } }; render(); doc.getElementById("learn-quick")?.focus(); },
@@ -515,6 +521,7 @@ export function initChat({ doc = document, win = window } = {}) {
           quick: () => sendText(LEARN_TEXT.quickText(learn.topic.title), { topicId: learn.topic.id }),
           sources: () => sendText(LEARN_TEXT.sourcesText(learn.topic.title), { topicId: learn.topic.id }),
           carryOn: () => { const c = lastLearnChat(learn.topic.id); if (c) openItem("chat", c.id); },
+          chooseUnits: () => show({ kind: "settings" }),
         },
       }));
       return [col];
@@ -593,6 +600,8 @@ export function initChat({ doc = document, win = window } = {}) {
     const col = make(doc, "div", { className: "column page" });
     col.append(make(doc, "h1", { text: CHAT_TEXT.settingsHeading, attrs: { tabindex: "-1" } }), make(doc, "p", { text: CHAT_TEXT.settingsText }));
     if (sharedComputer) col.append(make(doc, "p", { className: "hint", text: CHAT_TEXT.sharedNote }));
+    // WP-120 (A-005): Your subjects and units (learner only)
+    col.append(unitsPage.element);
     return [col];
   }
 
@@ -714,13 +723,21 @@ export function initChat({ doc = document, win = window } = {}) {
       .sort((a, b) => String(b.updatedAt ?? "").localeCompare(String(a.updatedAt ?? "")))[0] ?? null;
   }
 
+  // WP-120: which subjects' options aren't all chosen yet, for the Learn start card (asked once a visit)
+  async function loadIncomplete() {
+    learn.incomplete = null;
+    const r = await api.listUnits();
+    learn.incomplete = r.kind === "ok" ? incompleteSubjects(r.body?.subjects) : [];
+    if (pendingRoute === "learn" && view.kind === "new") render();
+  }
+
   async function pickSubject(id) {
     learn = { ...learn, subject: id, topics: null, loading: Boolean(id) };
     render();
     if (!id) return;
     const r = await api.listTopics(id);
     if (learn.subject !== id) return;
-    learn = { ...learn, loading: false, topics: r.kind === "ok" && Array.isArray(r.body?.topics) ? r.body.topics : [] };
+    learn = { ...learn, loading: false, topics: r.kind === "ok" && Array.isArray(r.body?.topics) ? r.body.topics : [], units: r.kind === "ok" && Array.isArray(r.body?.units) ? r.body.units : null };
     render();
     doc.getElementById("learn-topic")?.focus();
   }

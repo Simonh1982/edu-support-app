@@ -75,7 +75,7 @@ test('the topics route lists a subject\'s topics from the course outline; the pa
     topics: new Map([['geo-1-5', { id: 'geo-1-5', qualId: 'demo-geo', title: 'Tectonic hazard profiles', record: { kind: 'key idea' } }], ['dr-1', { id: 'dr-1', qualId: 'demo-drama', title: 'Other', record: {} }]]),
   };
   const call = (url) => handleApi({ match: matchApiRoute('GET', url.split('?')[0]), pass: { role: 'learner' }, store: { status: () => ({ ready: true }) }, query: new URLSearchParams(url.split('?')[1] ?? ''), getCurriculum: () => curriculum, log: { log() {}, error() {} } });
-  assert.deepEqual((await call('/api/curriculum/topics?qualId=demo-geo')).body, { topics: [{ id: 'geo-1-5', title: 'Tectonic hazard profiles', kind: 'key idea' }] });
+  assert.deepEqual((await call('/api/curriculum/topics?qualId=demo-geo')).body.topics, [{ id: 'geo-1-5', title: 'Tectonic hazard profiles', kind: 'key idea' }]);
   assert.equal((await call('/api/curriculum/topics?qualId=nope')).status, 404);
   const parent = await handleApi({ match: matchApiRoute('GET', '/api/curriculum/topics'), pass: { role: 'parent' }, store: { status: () => ({ ready: true }) }, query: new URLSearchParams('qualId=demo-geo'), getCurriculum: () => curriculum });
   assert.equal(parent.status, 403);

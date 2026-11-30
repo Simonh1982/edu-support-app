@@ -136,6 +136,9 @@ export function createApi({
     // WP-118: Check my spelling ({ text, taskId? } or { taskId, draftId }); a long draft is checked in parts
     checkSpelling: (body) => talk("api/spelling", body),
     // WP-119b: a subject's topics from the course outline
+    // WP-120 (A-005): his subjects and units, and saving one subject's choice
+    listUnits: () => call("api/units"),
+    updateUnits: (qualId, body) => call(`api/units/${encodeURIComponent(qualId)}`, { method: "PATCH", body }),
     listTopics: (qualId) => call(`api/curriculum/topics?qualId=${encodeURIComponent(qualId)}`),
     listDrafts: (taskId) => call(`api/tasks/${encodeURIComponent(taskId)}/drafts`),
     addDraft: (taskId, body) => call(`api/tasks/${encodeURIComponent(taskId)}/drafts`, { method: "POST", body }),
