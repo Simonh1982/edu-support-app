@@ -19,6 +19,7 @@ import { STAGE_LABELS } from "./shared/upcoming.js";
 import { createChatCards, CARD_TEXT } from "./chat-cards.js";
 import { createSourceCards } from "./chat-sources.js";
 import { createTaskPanel } from "./task-panel.js";
+import { LEARN_TEXT, learnStart, questionCard, markLine } from "./learn-parts.js";
 import { createTopicNotes, TOPIC_TEXT } from "./chat-topic.js";
 import { createCaptureScreen, resizeImage } from "./capture.js";
 import { createNotebook } from "./notebook.js";
@@ -91,6 +92,9 @@ export function initChat({ doc = document, win = window } = {}) {
   let view = { kind: "new" };
   let conv = null; // { id, route, taskId, name, turns, loaded }
   let pendingRoute = null;
+  // WP-119b (A-023 §2, §4): the Learn start card's choices, and what he is typing in each question card (memory only)
+  let learn = { topic: null, subject: null, topics: null, loading: false };
+  const qForms = new Map();
   let busy = false;
   let renaming = false;
   let pasteMode = false;
@@ -249,6 +253,7 @@ export function initChat({ doc = document, win = window } = {}) {
   function newChat() {
     conv = null;
     pendingRoute = null;
+    learn = { topic: null, subject: null, topics: null, loading: false };
     side.setFocus(null);
     show({ kind: "new" });
     els.message.focus();
@@ -410,7 +415,22 @@ export function initChat({ doc = document, win = window } = {}) {
     }
     const tutor = make(doc, "div", { className: "message-tutor", attrs: { id: `turn-${turn.id}`, tabindex: "-1" } });
     tutor.append(make(doc, "p", { className: "who", text: CHAT_TEXT.tutor }));
+    const mark = markLine(turn.answered);
+    if (mark) tutor.append(make(doc, "p", { className: `mark-line ${turn.answered.correct ? "mark-right" : "mark-not"}`, text: mark }));
     tutor.append(make(doc, "p", { className: "text", text: turn.reply ?? TALK_MESSAGES.noReply }));
+    // WP-119b (A-023 §4): the question card this reply set
+    if (turn.question) {
+      const q = turn.question;
+      const form = qForms.get(q.id) ?? { shownAt: Date.now() };
+      if (!qForms.has(q.id)) qForms.set(q.id, form);
+      tutor.append(questionCard(doc, q, {
+        done: turn.questionAnswered === true, form, ready, busy,
+        on: {
+          change: (changes) => { Object.assign(form, changes, { message: "" }); if ("confidence" in changes) render(); },
+          submit: () => answerQuestion(turn),
+        },
+      }));
+    }
     if (showsCare(turn)) tutor.append(careBox());
     // WP-132b: the sources as cards with Save and Summarise (Attach a copy is on the task page, WP-133)
     const sourceCards = sources.render(turn);
@@ -482,6 +502,23 @@ export function initChat({ doc = document, win = window } = {}) {
       col.append(ol);
       return [col];
     }
+    if (view.kind === "new" && pendingRoute === "learn") {
+      const col = make(doc, "div", { className: "column" });
+      const recent = [...menuData.topics].sort((a, b) => String(b.lastWorked ?? "").localeCompare(String(a.lastWorked ?? ""))).slice(0, 3);
+      col.append(learnStart(doc, {
+        state: learn, recent, subjects: menuData.subjects, ready,
+        canCarryOn: (topicId) => Boolean(lastLearnChat(topicId)),
+        on: {
+          pickTopic: (t) => { learn = { ...learn, topic: { id: t.id, title: t.title } }; render(); doc.getElementById("learn-quick")?.focus(); },
+          pickSubject: (id) => pickSubject(id),
+          clearTopic: () => { learn = { ...learn, topic: null }; render(); },
+          quick: () => sendText(LEARN_TEXT.quickText(learn.topic.title), { topicId: learn.topic.id }),
+          sources: () => sendText(LEARN_TEXT.sourcesText(learn.topic.title), { topicId: learn.topic.id }),
+          carryOn: () => { const c = lastLearnChat(learn.topic.id); if (c) openItem("chat", c.id); },
+        },
+      }));
+      return [col];
+    }
     if (view.kind === "new") {
       const box = make(doc, "div", { className: "welcome" });
       box.append(make(doc, "h1", { text: MENU_TEXT.greeting, attrs: { tabindex: "-1" } }));
@@ -532,6 +569,12 @@ export function initChat({ doc = document, win = window } = {}) {
       if (!f?.topic) return [col];
       const subject = menuData.subjects.find((s) => s.id === f.topic.qualId)?.label ?? "";
       col.append(make(doc, "h1", { text: f.topic.title, attrs: { tabindex: "-1" } }), make(doc, "p", { className: "meta", text: subject }));
+      // WP-119b (A-023 §2): Learn this starts a Learn something chat on the topic
+      const learnRow = make(doc, "div", { className: "actions" });
+      const learnThis = make(doc, "button", { className: "primary", text: LEARN_TEXT.learnThis, attrs: { type: "button" } });
+      learnThis.addEventListener("click", () => { const t = f.topic; newChat(); pendingRoute = "learn"; learn = { ...learn, topic: { id: t.id, title: t.title } }; render(); doc.getElementById("learn-quick")?.focus(); });
+      learnRow.append(learnThis);
+      col.append(learnRow);
       // WP-133: what the course outline says about it, then his notes and summaries on it
       if (f.topic.description) {
         const about = make(doc, "div", { className: "topic-about" });
@@ -601,24 +644,36 @@ export function initChat({ doc = document, win = window } = {}) {
 
   els.composer.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (busy) return;
+    if (busy) return undefined;
     if (pasteMode) return sendPaste();
     const checked = checkMessage(els.message.value);
-    if (checked.error) { setText(els.note, checked.error); els.message.focus(); return; }
-    if (!ready) { setText(els.note, CHAT_TEXT.waiting); return; }
+    if (checked.error) { setText(els.note, checked.error); els.message.focus(); return undefined; }
+    const ok = await sendText(checked.text);
+    if (ok) { els.message.value = ""; autosize(); render(); }
+    return undefined;
+  });
+
+  /**
+   * Sends one message: starting a chat first when needed (WP-119b: on a topic, for Learn something).
+   * extra: { answerTo, confidence, timeMs } when it answers a question card. Returns true when sent.
+   */
+  async function sendText(text, { extra = {}, topicId = null } = {}) {
+    if (busy) return false;
+    if (!ready) { setText(els.note, CHAT_TEXT.waiting); return false; }
     busy = true;
     setText(els.note, "");
-    const text = checked.text;
     let id = view.kind === "chat" ? conv?.id : null;
     if (!id) {
       const route = await routeFor(text);
       const body = { route };
       if (view.kind === "task") body.taskId = view.id;
+      else if (route === "learn" && (topicId || learn.topic?.id)) body.topicId = topicId ?? learn.topic.id;
       const started = await api.startConversation(body);
-      if (started.kind !== "ok" || typeof started.body?.conversation?.id !== "string") { busy = false; renderComposer(); return failed(started); }
+      if (started.kind !== "ok" || typeof started.body?.conversation?.id !== "string") { busy = false; renderComposer(); failed(started); return false; }
       id = started.body.conversation.id;
       conv = { id, route, taskId: body.taskId ?? null, name: null, turns: [], loaded: true };
       pendingRoute = null;
+      learn = { topic: null, subject: null, topics: null, loading: false };
       side.setFocus({ kind: "chat", id });
       view = { kind: "chat", id };
       side.setCurrent(view);
@@ -628,21 +683,47 @@ export function initChat({ doc = document, win = window } = {}) {
     mine.turns.push({ id: `pending-${sentAt}`, at: sentAt, learnerText: text, pending: true });
     render();
     jumpTo(els.view.scrollHeight);
-    const r = await api.sendMessage(id, { text });
+    const r = await api.sendMessage(id, { text, ...extra });
     busy = false;
     mine.turns = mine.turns.filter((t) => !t.pending);
-    if (r.kind !== "ok") { render(); return failed(r); }
+    if (r.kind !== "ok") { render(); failed(r); return false; }
     const turn = turnFromReply(r.body?.turn, { learnerText: text });
     if (turn) mine.turns.push({ ...turn, at: sentAt });
     if (r.body?.conversation?.name) mine.name = r.body.conversation.name;
-    els.message.value = "";
-    autosize();
     render();
     jumpTo(els.view.scrollHeight);
     if (turn) doc.getElementById(`turn-${turn.id}`)?.focus({ preventScroll: true });
     loadMenu();
-    return undefined;
-  });
+    return true;
+  }
+
+  // WP-119b (A-023 §4): his answer to a question card goes as his message, with how sure he was
+  async function answerQuestion(turn) {
+    const q = turn.question;
+    const form = qForms.get(q.id) ?? {};
+    const text = String(form.text ?? "").trim();
+    if (!text) { form.message = LEARN_TEXT.needAnswer; render(); doc.getElementById(`q-${q.id}-answer`)?.focus(); return; }
+    const extra = { answerTo: q.id, timeMs: Math.max(0, Math.min(3_600_000, Date.now() - (form.shownAt ?? Date.now()))) };
+    if (form.confidence) extra.confidence = form.confidence;
+    const sent = await sendText(text, { extra });
+    if (sent) { turn.questionAnswered = true; qForms.delete(q.id); render(); }
+  }
+
+  function lastLearnChat(topicId) {
+    return menuData.chats.filter((c) => c.route === "learn" && c.topicIds.includes(topicId))
+      .sort((a, b) => String(b.updatedAt ?? "").localeCompare(String(a.updatedAt ?? "")))[0] ?? null;
+  }
+
+  async function pickSubject(id) {
+    learn = { ...learn, subject: id, topics: null, loading: Boolean(id) };
+    render();
+    if (!id) return;
+    const r = await api.listTopics(id);
+    if (learn.subject !== id) return;
+    learn = { ...learn, loading: false, topics: r.kind === "ok" && Array.isArray(r.body?.topics) ? r.body.topics : [] };
+    render();
+    doc.getElementById("learn-topic")?.focus();
+  }
 
   // ---------- the help-type menu (WP-132b, A-013 §6) ----------
   // Before a chat starts it sets the kind of help. In a chat that has started, picking another kind
