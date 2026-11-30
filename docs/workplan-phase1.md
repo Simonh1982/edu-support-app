@@ -184,7 +184,7 @@
 ### Owner's reminders (30 Nov; raise now WP-146, the Word download, is done)
 | Item | Notes |
 |---|---|
-| Geography textbook and revision book as suggested sources | Weighted highly as official curriculum textbooks. Simon has photos of the contents pages; they belong in the private repository (sources settings) |
+| ~~Geography textbook and revision book as suggested sources~~ | **Done (1 Dec):** private `profile/books.json`; the tutor recommends the matching chapters first on research, learn and plan chats |
 | ~~Rename the subject filters in the side menu~~ | **Done (1 Dec):** private `profile/subjects.json` |
 | ~~Side menu shows a single chat or task~~ | **Done:** WP-148 |
 | ~~Delete chats and tasks~~ | **Done:** WP-122 |
