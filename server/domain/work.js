@@ -103,7 +103,7 @@ function planAddsField(list) {
 export function newAiTurn(fields, { now = new Date() } = {}) {
   plainObject(fields, 'AI turn');
   onlyKeys(fields, ['feature', 'role', 'model', 'taskId', 'topicId', 'attemptId', 'learnerText', 'text', 'tokens',
-    'credits', 'latencyMs', 'success', 'taskSpecific', 'checkResult', 'wellbeingLevel', 'sources', 'planCovers', 'stuck', 'buildUp', 'planAdds'], 'AI turn');
+    'credits', 'latencyMs', 'success', 'taskSpecific', 'checkResult', 'wellbeingLevel', 'sources', 'planCovers', 'stuck', 'buildUp', 'planAdds', 'questionId', 'answerTo'], 'AI turn');
   if (typeof fields.feature !== 'string' || !FEATURE_PATTERN.test(fields.feature)) throw bad('feature is not valid');
   const role = oneOf(fields.role, 'role', ROLES, { required: true });
   if (typeof fields.model !== 'string' || fields.model.length > 80) throw bad('model is not valid');
@@ -140,6 +140,9 @@ export function newAiTurn(fields, { now = new Date() } = {}) {
     ...(fields.stuck === true ? { stuck: true } : {}),
     // WP-139: on a research or review reply where the build-up check ran: did the replies add up to too much?
     ...(fields.buildUp === true || fields.buildUp === false ? { buildUp: fields.buildUp } : {}),
+    // WP-119a (A-023 §4): the question this reply set, and the question his message answered
+    ...(fields.questionId ? { questionId: recordId(fields.questionId, 'questionId') } : {}),
+    ...(fields.answerTo ? { answerTo: recordId(fields.answerTo, 'answerTo') } : {}),
     // WP-147 (A-022 §5): his own words from this message, offered for a plan section (already checked)
     ...(keepText && Array.isArray(fields.planAdds) && fields.planAdds.length ? { planAdds: planAddsField(fields.planAdds) } : {}),
   }, { createdBy: 'ai', now });

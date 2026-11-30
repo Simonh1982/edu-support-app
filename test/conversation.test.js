@@ -151,7 +151,7 @@ test('route rules from the task stage; work routes are conversation routes', () 
 
 test('reply parsing: the model\'s reply type is kept only as a claim (WP-130); levels must be 0–3', () => {
   assert.deepEqual(parseTutorReply('```json\n{"reply":" Hi ","replyType":"answer","wellbeingLevel":1,"taskSpecific":true}\n```'),
-    { reply: 'Hi', taskSpecific: true, wellbeingLevel: 1, replyType: 'answer', planCovers: null, planAdds: [] });
+    { reply: 'Hi', taskSpecific: true, wellbeingLevel: 1, replyType: 'answer', planCovers: null, planAdds: [], question: null, mark: null });
   assert.equal(parseTutorReply('{"reply":"Hi","wellbeingLevel":7}').wellbeingLevel, null);
   assert.equal(parseTutorReply('{"reply":"  "}'), null);
   assert.equal(parseTutorReply('not json'), null);
@@ -175,95 +175,6 @@ test('start: route required, task must exist, topic taken from the task; event w
   const ev = store.events.find((e) => e.type === 'conversation.started');
   assert.deepEqual(ev.payload, { route: 'research' });
   assert.equal(ev.links.conversationId, c.id);
-  await rm(store.dir, { recursive: true, force: true });
-});
-
-test('attempt before help: the attempt opens the first pair', async () => {
-  const { call, task, store, ai } = await setup();
-  const c = await start(call, { route: 'learn', taskId: task.id });
-  // WP-134b: the support buttons' route is retired; help comes through messages (WP-130)
-  assert.equal(matchApiRoute('POST', `/api/conversations/${c.id}/support`), null);
-  assert.equal((await call('POST', `/api/conversations/${c.id}/messages`, { text: '   ' })).status, 400);
-
-  const r = await call('POST', `/api/conversations/${c.id}/messages`, { text: LEARNER_WORDS });
-  assert.equal(r.status, 201);
-  assert.deepEqual(r.body.conversation.offered, ['hint', 'breakdown']);
-  assert.equal(r.body.conversation.needsAttempt, false);
-  assert.equal(r.body.turn.reply, 'Invented tutor reply.');
-  assert.equal(r.body.turn.replyType, 'other', 'set by the server, not the model');
-  assert.equal(r.body.turn.wellbeingLevel, 0);
-  const { system, prompt } = ai.prompts[0];
-  assert.match(system, /Route skill:/);
-  assert.match(prompt, /<task>[\s\S]*Evaluate hard engineering[\s\S]*location: Imaginary Bay[\s\S]*<\/task>/);
-  assert.match(prompt, /<curriculum>[\s\S]*demo-geo-1a/);
-  assert.match(prompt, new RegExp(`<learner_message>${LEARNER_WORDS}</learner_message>`));
-  assert.ok(prompt.includes(ACTION_INSTRUCTIONS.attempt));
-
-  const attempt = await store.read(attemptPath(r.body.attemptId));
-  assert.deepEqual(attempt.text, { value: LEARNER_WORDS, author: 'learner' });
-  const turn = await store.read(aiTurnPath(r.body.turn.id));
-  assert.deepEqual([turn.feature, turn.role, turn.model, turn.attemptId, turn.wellbeingLevel], ['learn', 'conversation', MODELS.conversation, attempt.id, 0]);
-  assert.deepEqual(turn.learnerText, { value: LEARNER_WORDS, author: 'learner' });
-  assert.equal(JSON.stringify(store.events).includes('sea walls'), false, 'events hold no text');
-  await rm(store.dir, { recursive: true, force: true });
-});
-
-test('second pair only after a fresh attempt; outcome logged; events hold no text', async () => {
-  // WP-134b: through messages, as the chat page asks (the ladder, WP-130)
-  const { call, task, store, ai } = await setup();
-  const c = await start(call, { route: 'learn', taskId: task.id });
-  await call('POST', `/api/conversations/${c.id}/messages`, { text: 'my main point is cost' });
-  const hint = await call('POST', `/api/conversations/${c.id}/messages`, { text: "I'm stuck" });
-  assert.equal(hint.status, 201);
-  assert.equal(hint.body.turn.action, 'support');
-  assert.ok(['hint', 'breakdown'].includes(hint.body.turn.type), 'the first pair');
-  assert.ok(ai.prompts.at(-1).prompt.includes('<learner_attempt>my main point is cost</learner_attempt>'));
-
-  const fresh = await call('POST', `/api/conversations/${c.id}/messages`, { text: 'cost and who pays' });
-  assert.equal(fresh.body.turn.action, 'attempt');
-  assert.deepEqual(fresh.body.conversation.offered, ['pointer', 'explanation']);
-  const second = await call('POST', `/api/conversations/${c.id}/messages`, { text: 'can you explain it?' });
-  assert.equal(second.body.turn.action, 'support');
-  assert.ok(['pointer', 'explanation'].includes(second.body.turn.type), 'the second pair');
-  const turn = await store.read(aiTurnPath(second.body.turn.id));
-  assert.equal(turn.attemptId, fresh.body.attemptId);
-
-  const types = store.events.map((e) => e.type);
-  assert.deepEqual(types.filter((t) => t.startsWith('support.')), ['support.requested', 'support.outcome', 'support.requested']);
-  const outcome = store.events.find((e) => e.type === 'support.outcome');
-  assert.equal(outcome.links.supportEventId, store.events.find((e) => e.type === 'support.requested').id);
-  assert.deepEqual(outcome.payload, { outcome: 'tried-again' });
-  assert.equal(types.filter((t) => t === 'attempt.recorded').length, 2);
-  assert.equal(JSON.stringify(store.events).includes('cost'), false);
-  await rm(store.dir, { recursive: true, force: true });
-});
-
-test('a free message after the first pair is offered is not an attempt and changes nothing', async () => {
-  const { call, store, task } = await setup();
-  // on set work (WP-130b: a chat with no task doesn't wait for an attempt)
-  const c = await start(call, { route: 'learn', taskId: task.id, topicId: 'demo-geo-1a' });
-  await call('POST', `/api/conversations/${c.id}/messages`, { text: 'Nothing yet' });
-  const r = await call('POST', `/api/conversations/${c.id}/messages`, { text: 'what is a groyne?' });
-  assert.equal(r.body.attemptId, null);
-  assert.deepEqual(r.body.conversation.offered, ['hint', 'breakdown']);
-  assert.equal(store.events.filter((e) => e.type === 'attempt.recorded').length, 1);
-  await rm(store.dir, { recursive: true, force: true });
-});
-
-test('escape: no AI call, Break it down only, recorded as an escape attempt', async () => {
-  const { call, task, store, ai } = await setup();
-  const c = await start(call, { route: 'learn', taskId: task.id });
-  assert.equal((await call('POST', `/api/conversations/${c.id}/messages`, { escape: true, text: 'x' })).status, 400);
-  const r = await call('POST', `/api/conversations/${c.id}/messages`, { escape: true });
-  assert.equal(r.status, 201);
-  assert.equal(r.body.turn, null);
-  assert.equal(ai.prompts.length, 0);
-  assert.deepEqual(r.body.conversation.offered, ['breakdown']);
-  assert.equal(r.body.conversation.canEscape, false);
-  assert.equal((await store.read(attemptPath(r.body.attemptId))).escape, true);
-  const help = await call('POST', `/api/conversations/${c.id}/messages`, { text: "I'm stuck" });
-  assert.deepEqual([help.body.turn.action, help.body.turn.type], ['support', 'breakdown'], 'Break it down only');
-  assert.equal((await call('POST', `/api/conversations/${c.id}/messages`, { escape: true })).status, 409);
   await rm(store.dir, { recursive: true, force: true });
 });
 
@@ -352,7 +263,8 @@ test('resume: the conversation comes back with its turns; missing ones 404', asy
   const r = await call('GET', `/api/conversations/${c.id}`);
   assert.equal(r.status, 200);
   const turns = r.body.conversation.turns;
-  assert.deepEqual(turns.map((t) => [t.action, t.type]), [['attempt', null], ['support', help.body.turn.type]]);
+  // WP-119a: no route waits for a go now, so both are plain messages
+  assert.deepEqual(turns.map((t) => [t.action, t.type]), [['message', null], ['message', help.body.turn.type ?? null]]);
   assert.equal(turns[0].learnerText, 'invented first go');
   assert.equal(turns[1].reply, 'Invented tutor reply.');
   assert.equal((await call('GET', '/api/conversations/conv_missing')).status, 404);

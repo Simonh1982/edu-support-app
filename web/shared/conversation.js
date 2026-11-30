@@ -162,7 +162,16 @@ export function turnFromReply(turn, { learnerText = null } = {}) {
     wellbeingLevel: Number.isInteger(turn.wellbeingLevel) ? turn.wellbeingLevel : null,
     sources: cardsFrom(turn.sources),
     planAdds: planAddsFrom(turn.planAdds),
+    // WP-119b (A-023 §4): the question card this reply set, and the mark for the answer it replied to
+    question: questionFrom(turn.question),
+    questionAnswered: false,
+    answered: turn.answered && typeof turn.answered === "object" ? { correct: turn.answered.correct ?? null, marks: turn.answered.marks ?? null } : null,
   };
+}
+
+function questionFrom(q) {
+  if (!q || typeof q.id !== "string" || typeof q.prompt !== "string") return null;
+  return { id: q.id, prompt: q.prompt, marks: Number.isInteger(q.marks) ? q.marks : 1, number: Number.isInteger(q.number) ? q.number : null, of: Number.isInteger(q.of) ? q.of : null };
 }
 
 /** The turns of a reopened conversation (GET /api/conversations/:id), oldest first. */
@@ -179,6 +188,8 @@ export function turnsFromServer(conversation) {
       wellbeingLevel: Number.isInteger(t.wellbeingLevel) ? t.wellbeingLevel : null,
       sources: cardsFrom(t.sources),
       planAdds: planAddsFrom(t.planAdds),
+      question: questionFrom(t.question),
+      questionAnswered: t.questionAnswered === true,
     }));
 }
 

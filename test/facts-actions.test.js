@@ -67,7 +67,7 @@ async function setup() {
   return { store, call, task, prompts, done: () => rm(dir, { recursive: true, force: true }) };
 }
 
-test("research and review answer his first message straight away; learn still waits for his go", async () => {
+test("research, review and learn answer his first message straight away (WP-119a: no route waits for a go)", async () => {
   const s = await setup();
   try {
     const research = (await s.call('POST', '/api/conversations', { route: 'research', taskId: s.task.id })).body.conversation;
@@ -81,6 +81,6 @@ test("research and review answer his first message straight away; learn still wa
     assert.equal(v.body.turn.action, 'message', 'the draft is his go (WP-117a)');
     const learn = (await s.call('POST', '/api/conversations', { route: 'learn', taskId: s.task.id })).body.conversation;
     const l = await s.call('POST', `/api/conversations/${learn.id}/messages`, { text: 'How do groynes work?' });
-    assert.equal(l.body.turn.action, 'attempt', 'learn on a task keeps the ladder');
+    assert.equal(l.body.turn.action, 'message', 'learn answers straight away too (A-023 §1)');
   } finally { await s.done(); }
 });

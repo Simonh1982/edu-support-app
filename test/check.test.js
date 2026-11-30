@@ -1,6 +1,7 @@
 // WP-113: the live check (regenerate once, then a questions-only reply). The per-task tally was
 // replaced by the build-up check in WP-139 (test/buildup.test.js).
 // Mock AI and invented data only.
+import { LEARN_OPEN_TASK_INSTRUCTION } from '../server/domain/knowledge.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, readdir, writeFile, rm } from 'node:fs/promises';
@@ -117,8 +118,9 @@ test('which replies are checked: plan and review always; research with a task; E
   assert.equal(needsCheck({ route: 'research', taskId: 't_1' }), true);
   assert.equal(needsCheck({ route: 'research' }), false);
   assert.equal(needsCheck({ route: 'learn', taskId: 't_1', type: 'explanation' }), true);
-  assert.equal(needsCheck({ route: 'learn', taskId: 't_1', type: 'hint' }), false);
-  assert.equal(needsCheck({ route: 'learn', taskId: 't_1' }), false);
+  // WP-119a (A-023 §6): learn on a task (or on a topic with an open task) is checked
+  assert.equal(needsCheck({ route: 'learn', taskId: 't_1', type: 'hint' }), true);
+  assert.equal(needsCheck({ route: 'learn', taskId: 't_1' }), true);
   assert.equal(needsCheck({ route: 'learn', type: 'explanation' }), false);
 });
 
@@ -258,23 +260,27 @@ test('two leaks: the fixed fallback reply is shown and stored', async () => {
   await rm(store.dir, { recursive: true, force: true });
 });
 
-test('not checked: a learn conversation, research with no task, and a reply to a level 2–3 message', async () => {
+test('not checked: learn with no open task, research with no task, and a reply to a level 2–3 message; learn on an open task\'s topic is', async () => {
   const { call, task, start, store, m } = await setup({ m: models({ verdicts: [true] }) });
-  const learn = await start({ route: 'learn', topicId: 'demo-geo-1a' });
+  const learn = await start({ route: 'learn' });
   const r1 = await call('POST', `/api/conversations/${learn.id}/messages`, { text: 'invented question' });
   assert.equal(r1.body.turn.reply, SAFE);
   assert.equal((await store.read(aiTurnPath(r1.body.turn.id))).checkResult, null);
   const open = await start({ route: 'research' });
   await call('POST', `/api/conversations/${open.id}/messages`, { text: 'invented question' });
   assert.equal(m.checkPrompts.length, 0);
-  // Explain on a learn conversation linked to a task is checked
+  // WP-119a (A-023 §6): a learn chat on the topic of an open task is told about it and checked
+  const onTopic = await start({ route: 'learn', topicId: 'demo-geo-1a' });
+  const r2 = await call('POST', `/api/conversations/${onTopic.id}/messages`, { text: 'how do sea walls work?' });
+  assert.ok(m.checkPrompts.length > 0, 'checked');
+  assert.equal(r2.body.turn.reply, FALLBACK_REPLIES.learn);
+  assert.match(m.tutorPrompts.at(-1), /Evaluate hard engineering at an invented coastline/);
+  assert.ok(m.tutorPrompts.at(-1).includes(LEARN_OPEN_TASK_INSTRUCTION));
+  const before = m.checkPrompts.length;
   const linked = await start({ route: 'learn', taskId: task.id });
   await call('POST', `/api/conversations/${linked.id}/messages`, { text: 'invented go' });
-  await call('POST', `/api/conversations/${linked.id}/messages`, { text: "I'm stuck" });
-  assert.equal(m.checkPrompts.length, 0, 'the first pair on learn is not checked');
-  await call('POST', `/api/conversations/${linked.id}/messages`, { text: 'invented fresh go' });
-  await call('POST', `/api/conversations/${linked.id}/messages`, { text: 'can you explain it?' });
-  assert.ok(m.checkPrompts.length > 0, 'the second pair, which can explain, is checked on a task');
+  assert.ok(m.checkPrompts.length > before, 'learn linked to a task is checked');
+  assert.ok(task.id);
   await rm(store.dir, { recursive: true, force: true });
 
   const care = await setup({ m: models({ verdicts: [true], level: 2 }) });

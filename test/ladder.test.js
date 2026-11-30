@@ -102,52 +102,6 @@ async function setup({ claims = ['other'], level = 0 } = {}) {
   return { store, prompts, say, sayFree, supports, done: () => rm(store.dir, { recursive: true, force: true }) };
 }
 
-test('stuck at the start: like "I don\'t know where to start", a breakdown only, recorded as an escape', async () => {
-  const s = await setup({ claims: ['explanation'] });
-  try {
-    const r = await s.say("I'm stuck");
-    assert.deepEqual([r.turn.action, r.turn.type], ['support', 'breakdown'], 'one kind allowed: no second ask');
-    assert.equal(s.prompts.length, 1);
-    assert.ok(s.prompts[0].includes(ACTION_INSTRUCTIONS.breakdown));
-    const attempt = await s.store.read(attemptPath(r.attemptId));
-    assert.equal(attempt.escape, true);
-    assert.deepEqual(s.supports(), ['breakdown']);
-    assert.deepEqual([r.conversation.needsAttempt, r.conversation.offered], [true, []], 'now a fresh try first');
-  } finally { await s.done(); }
-});
-
-test('after a go, "I\'m stuck" gets the first pair; stuck again counts as the next try and opens the second', async () => {
-  const s = await setup({ claims: ['other', 'hint', 'pointer'] });
-  try {
-    const a = await s.say('Waves move sand along the beach I think');
-    assert.equal(a.turn.action, 'attempt');
-    const b = await s.say("I'm stuck");
-    assert.deepEqual([b.turn.action, b.turn.type], ['support', 'hint']);
-    assert.match(s.prompts[1], /"hint" or "breakdown"/);
-    const c = await s.say('still stuck');
-    assert.deepEqual([c.turn.action, c.turn.type], ['support', 'pointer']);
-    assert.match(s.prompts[2], /"pointer" or "explanation"/);
-    assert.ok(c.attemptId, 'recorded as his next try');
-    assert.deepEqual(s.supports(), ['hint', 'pointer']);
-  } finally { await s.done(); }
-});
-
-test('the second pair needs a fresh try; a kind not on offer is asked for again as the lightest allowed', async () => {
-  const s = await setup({ claims: ['other', 'explanation', 'hint', 'other', 'answer', 'pointer'] });
-  try {
-    await s.say('Waves move sand along the beach I think');
-    const first = await s.say('just tell me');
-    // it claimed an explanation in the first pair: asked again for a hint, recorded as a hint
-    assert.deepEqual([first.turn.action, first.turn.type], ['support', 'hint']);
-    assert.match(s.prompts[2], /^[\s\S]*The student asked for a hint\./);
-    await s.say('The sand moves the way the waves come in from');
-    const second = await s.say('can you explain it?');
-    assert.match(s.prompts[4], /"pointer" or "explanation"/, 'second pair after a fresh try');
-    assert.deepEqual([second.turn.action, second.turn.type], ['support', 'pointer']);
-    assert.deepEqual(s.supports(), ['hint', 'pointer']);
-  } finally { await s.done(); }
-});
-
 test('a level-3 message asking for help is care, not coursework: no attempt and no help recorded', async () => {
   const s = await setup({ level: 3 });
   try {

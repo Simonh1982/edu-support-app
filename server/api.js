@@ -62,6 +62,8 @@ export const API_ROUTES = Object.freeze([
   // WP-116: Plan my answer (build spec §9.2)
   // WP-131a (A-013): the side menu's lists, and renaming a chat with no task
   route('GET', '/api/menu', 'getMenu'),
+  // WP-119b (A-023 §2): a subject's topics from the course outline, for Learn something's start card
+  route('GET', '/api/curriculum/topics', 'listTopics'),
   route('PATCH', `/api/conversations/${ID}`, 'renameChat'),
   route('GET', `/api/tasks/${ID}/plan`, 'getPlan'),
   route('PATCH', `/api/tasks/${ID}/plan`, 'updatePlan'),
@@ -198,6 +200,13 @@ const HANDLERS = {
   },
   async commentOnPlan({ store, params: [id], ctx }) {
     return { status: 200, body: await commentOnPlan(store, id, ctx) };
+  },
+  async listTopics({ query, curriculum }) {
+    const qual = curriculum?.qualifications?.get?.(query.get('qualId') ?? '');
+    if (!qual) return { status: 404, body: { error: 'Subject not found.' } };
+    const topics = [...curriculum.topics.values()].filter((t) => t.qualId === qual.id)
+      .map((t) => ({ id: t.id, title: t.title, kind: typeof t.record?.kind === 'string' ? t.record.kind : null }));
+    return { status: 200, body: { topics } };
   },
   async findGaps({ store, params: [id], ctx }) {
     return { status: 200, body: await findGaps(store, id, ctx) };

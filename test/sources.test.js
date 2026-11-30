@@ -12,7 +12,7 @@ import { createAiCeiling } from '../server/rate-limits.js';
 import { matchApiRoute, handleApi } from '../server/api.js';
 import { WEB_TOOLS } from '../server/ai/tools.js';
 import {
-  WEB_ROUTES, WEB_INSTRUCTION, parseSources, cleanUrl, filterSources, isBlockedHost, hostOf, sourceLines,
+  WEB_ROUTES, WEB_INSTRUCTION, LEARN_WEB_INSTRUCTION, parseSources, cleanUrl, filterSources, isBlockedHost, hostOf, sourceLines,
   parseSummaryReply, SOURCE_LIMITS,
 } from '../server/ai/sources.js';
 import { FALLBACK_REPLIES, CHECK_FEATURE } from '../server/ai/check.js';
@@ -185,9 +185,9 @@ test('AI turns keep source cards, except at wellbeing levels 2–3', () => {
 
 // ---------- in the conversation ----------
 
-test('research: web tools offered (allowed list only); other routes never; the tutor decides', async () => {
+test('research and learn: web tools offered (allowed list only); other routes never; the tutor decides', async () => {
   const { call, task, start, store, m } = await setup();
-  assert.deepEqual(WEB_ROUTES, ['research']);
+  assert.deepEqual(WEB_ROUTES, ['research', 'learn']);
   const c = await start({ route: 'research', taskId: task.id });
   const r = await call('POST', `/api/conversations/${c.id}/messages`, { text: 'invented first go' });
   assert.equal(r.status, 201);
@@ -201,7 +201,14 @@ test('research: web tools offered (allowed list only); other routes never; the t
   // the checker reads the cards with the reply
   assert.match(m.checkPrompts[0], /Source cards shown with this reply:[\s\S]*Invented coastal data series/);
 
-  for (const route of ['plan', 'learn']) {
+  // WP-119a (A-023 §3): learn gets the learning-level tiers, not the research ones
+  const learn = await start({ route: 'learn' });
+  await call('POST', `/api/conversations/${learn.id}/messages`, { text: 'how do sea walls work?' });
+  assert.deepEqual(m.ai.calls.filter((x) => x.model === MODELS.conversation).at(-1).tools, [...WEB_TOOLS]);
+  assert.ok(m.tutorCalls.at(-1).prompt.includes(LEARN_WEB_INSTRUCTION));
+  assert.equal(m.tutorCalls.at(-1).prompt.includes(WEB_INSTRUCTION), false);
+  assert.match(LEARN_WEB_INSTRUCTION, /Only if they ask for more depth: 4\. Go deeper/);
+  for (const route of ['plan']) {
     const other = await start({ route, taskId: task.id });
     const before = m.ai.calls.length;
     const o = await call('POST', `/api/conversations/${other.id}/messages`, { text: 'invented go' });
