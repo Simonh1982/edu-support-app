@@ -68,6 +68,17 @@ export const FADED_INSTRUCTION = 'They have shown they can plan this kind of wor
 export const WALKTHROUGH_INSTRUCTION = 'Their plan still has empty sections. Unless they ask you to check their plan or to work '
   + 'on something specific, walk them through it one section at a time, as your skill describes: on the first reply set out '
   + 'the order in a line, then ask about one section per reply, and keep track of which are left.';
+/**
+ * The order for this plan, worked out in code (A-022 §4): each section by name, and whether he has
+ * written it. sections: [{ label, written }] in walk order.
+ */
+export function walkOrderInstruction(sections) {
+  return `A suggested order for their plan: ${sections.map((s, n) => `${n + 1}. ${s.label} (${s.written ? 'written' : 'empty'})`).join('; ')}. `
+    + 'Use it as your starting point. Change it only if this task clearly needs a different order, or they ask for one, and say why. '
+    + 'Set out the order in your first walk-through reply, and say in a few words why any section comes out of the plan\'s own order '
+    + '(for example: key terms early, so the rest of the plan uses the right terms; the introduction last, once they know what '
+    + 'they are introducing). Written sections get a quick check; empty ones get a question.';
+}
 export const WALKTHROUGH_OFFER_INSTRUCTION = 'Their plan still has empty sections, and they have shown they can plan this kind '
   + 'of work: offer the section-by-section walk-through ("section by section, or shall I check your plan?") rather than starting it.';
 export function planAddInstruction(sections) {

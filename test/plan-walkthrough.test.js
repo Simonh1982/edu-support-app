@@ -14,7 +14,7 @@ import { WALKTHROUGH_INSTRUCTION, WALKTHROUGH_OFFER_INSTRUCTION } from '../serve
 import { checkPlanAdds } from '../server/domain/plan.js';
 import { aiTurnPath } from '../server/domain/work.js';
 import { GATHER_SYSTEM } from '../server/domain/gather.js';
-import { sectionInfo } from '../server/domain/plan-layout.js';
+import { sectionInfo, walkOrder } from '../server/domain/plan-layout.js';
 import { turnsFromServer, PLAN_ADD_TEXT } from '../web/shared/conversation.js';
 
 const MODELS = Object.freeze({ conversation: 'mock-conversation', review: 'mock-review', light: 'mock-light', spelling: 'mock-spelling', checker: 'mock-checker', judge: 'mock-judge' });
@@ -74,6 +74,8 @@ test('with empty sections the tutor walks through the plan and may offer his own
     assert.equal(r.status, 201);
     const prompt = s.prompts.at(-1);
     assert.ok(prompt.includes(WALKTHROUGH_INSTRUCTION));
+    // the order is worked out in code (owner, 30 Nov): key terms early, introduction last
+    assert.match(prompt, /A suggested order for their plan: 1\. What is the task asking you to do\? \(empty\); 2\. Your overall argument[^;]*\(empty\); 3\. Point 1[\s\S]*Another view[^;]*; \d+\. Your judgement \(your conclusion\), and why \(empty\); \d+\. What your introduction will set up \(empty\)\./);
     assert.match(prompt, /Section keys: taskFocus \([^)]*\); mainPoint/);
     assert.ok(!/Section keys:[^\n]*otherNotes/.test(prompt), 'never Other notes');
     // only the offer that is his own words survives
@@ -114,6 +116,15 @@ test('no offers beside the fixed fallback; a full plan gets no walk-through', as
     const prompt = full.prompts.at(-1);
     assert.ok(!prompt.includes(WALKTHROUGH_INSTRUCTION) && !prompt.includes(WALKTHROUGH_OFFER_INSTRUCTION));
   } finally { await full.done(); }
+});
+
+test('the walk-through order: what the task asks first, key terms among the first few, the introduction last, never Other notes', () => {
+  assert.deepEqual(walkOrder(['taskFocus', 'mainPoint', 'introduction', 'point1', 'point2', 'otherView', 'judgement', 'keyTerms', 'otherNotes']),
+    ['taskFocus', 'keyTerms', 'mainPoint', 'point1', 'point2', 'otherView', 'judgement', 'introduction']);
+  assert.deepEqual(walkOrder(['brief', 'references', 'stage1', 'stage2', 'tools', 'otherNotes']), ['brief', 'references', 'stage1', 'stage2', 'tools']);
+  assert.deepEqual(walkOrder(['audience', 'keyMessage', 'part1', 'visuals', 'timing', 'taskFocus']), ['taskFocus', 'audience', 'keyMessage', 'part1', 'visuals', 'timing']);
+  assert.deepEqual(walkOrder(['taskFocus', 'marker', 'questionParts', 'pointsPerPart', 'keyTerms']), ['taskFocus', 'marker', 'questionParts', 'keyTerms', 'pointsPerPart'], 'short answers: the parts, then their key terms');
+  assert.deepEqual(walkOrder(['taskFocus', 'stage1', 'stage2', 'tools', 'whatWorked', 'whatDidnt', 'learned']), ['taskFocus', 'stage1', 'stage2', 'tools', 'whatWorked', 'whatDidnt', 'learned'], 'a log keeps its own order');
 });
 
 test('the Plan skill: an order suited to the kind of work, his lead, every section, Gather later; the judgement is the conclusion', () => {
