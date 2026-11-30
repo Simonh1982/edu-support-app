@@ -44,6 +44,8 @@ export function createTaskPlan({ api, doc = document, failed = () => "" }) {
   let gathering = false;
   let commenting = false;
   let gatherNote = "";
+  let downloading = false;
+  let downloadNote = "";
   const sectionChoice = new Map(); // proposal id → the section he picked (memory only)
   // WP-118: Check my spelling on the plan (memory only)
   const spell = createSpellCheck({ api, onChange: () => render() });
@@ -485,7 +487,55 @@ export function createTaskPlan({ api, doc = document, failed = () => "" }) {
     box.append(row);
     if (hasWords) box.append(make(doc, "p", { className: "hint", text: PLAN_TEXT.commentsHint }));
     if (gatherNote) box.append(make(doc, "p", { className: "status", text: gatherNote, attrs: { role: "status" } }));
+    // WP-146 (A-021 §5): Download my notes
+    if (hasWords) {
+      box.append(make(doc, "h4", { text: PLAN_TEXT.downloadHeading }), make(doc, "p", { className: "hint", text: PLAN_TEXT.downloadHint }));
+      const row2 = make(doc, "div", { className: "actions" });
+      const d = button(doc, downloading ? PLAN_TEXT.downloading : PLAN_TEXT.download, { action: "download-notes" });
+      d.disabled = busy || downloading;
+      d.addEventListener("click", downloadNotes);
+      row2.append(d);
+      box.append(row2);
+      if (downloadNote) box.append(make(doc, "p", { className: "status", text: downloadNote, attrs: { role: "status" } }));
+    }
     return box;
+  }
+
+  async function downloadNotes() {
+    if (downloading || busy || !ready || !taskId) return;
+    if (dirty()) await saveSections({ auto: true });
+    const mine = generation;
+    downloading = true;
+    downloadNote = PLAN_TEXT.downloading;
+    render();
+    const result = await api.downloadNotes(taskId);
+    downloading = false;
+    if (mine !== generation) return;
+    const notes = result.kind === "ok" ? result.body?.notes : null;
+    if (notes && typeof notes.base64 === "string") {
+      try {
+        saveFile(notes);
+        downloadNote = PLAN_TEXT.downloaded(notes.filename);
+      } catch {
+        downloadNote = PLAN_TEXT.failed;
+      }
+    } else {
+      downloadNote = failed(result) || (typeof result.body?.error === "string" ? result.body.error : PLAN_TEXT.failed);
+    }
+    render();
+  }
+
+  // the file goes straight to his device: a link to the bytes, clicked once, then let go
+  function saveFile({ base64, filename, contentType }) {
+    const bytes = Uint8Array.from(globalThis.atob(base64), (c) => c.charCodeAt(0));
+    const url = globalThis.URL.createObjectURL(new globalThis.Blob([bytes], { type: contentType }));
+    const a = doc.createElement("a");
+    a.href = url;
+    a.download = filename;
+    doc.body?.append?.(a);
+    a.click();
+    a.remove?.();
+    setTimeout(() => globalThis.URL.revokeObjectURL(url), 10_000);
   }
 
   async function gather() {
@@ -546,7 +596,7 @@ export function createTaskPlan({ api, doc = document, failed = () => "" }) {
 
   // ---------- public ----------
   function show(id, { open = false } = {}) {
-    if (id !== taskId) { spell.reset(); sectionChoice.clear(); gatherNote = ""; gathering = false; commenting = false; }
+    if (id !== taskId) { spell.reset(); sectionChoice.clear(); gatherNote = ""; gathering = false; commenting = false; downloading = false; downloadNote = ""; }
     taskId = typeof id === "string" ? id : null;
     plan = null;
     notes = [];

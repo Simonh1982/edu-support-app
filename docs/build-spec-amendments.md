@@ -334,7 +334,7 @@ Build spec generated from master specification **v3.7** (31 October 2026). Curre
 - his notes and saved quotes with their citations, where he kept them;
 - **Not placed yet**, and the plan's open gaps as **Still to look into**.
 - The file is made on the server and downloaded to his device; it is not stored. On a shared computer the page reminds him to delete it from Downloads.
-- Needs one new library to write Word files (`docx`, an exact version pinned and its reason recorded).
+- Needs one new library to write Word files (`docx`, an exact version pinned and its reason recorded). **Built in WP-146 without it:** the app writes the file itself with Node's own tools, so no dependency was added.
 
 **6. Assessed coursework (exam boards' AI guidance).** For coursework that counts towards the qualification, using AI must not make the work less his own, and must be acknowledged. Gathering his own words is designed to stay on the right side of this, but the cover note and a reminder say: "If this is assessed coursework, tell your teacher you used the app to gather your notes."
 
