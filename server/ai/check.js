@@ -145,7 +145,8 @@ export const FALLBACK_REPLIES = Object.freeze({
 export function needsCheck({ route, taskId = null, type = null } = {}) {
   if (route === 'plan' || route === 'review') return true;
   if (!taskId) return false;
-  return route === 'research' || type === 'explanation';
+  // WP-119a (A-023 §6): learn on a task's topic is checked too
+  return route === 'research' || route === 'learn' || type === 'explanation';
 }
 
 function taskLines(task) {
@@ -211,7 +212,7 @@ export async function askChecker({
 }
 
 // WP-147: a planning reply's offers to add his own words travel with the reply that is shown
-const shown = (a) => ({ reply: a.reply, taskSpecific: a.taskSpecific === true, model: a.model, planAdds: Array.isArray(a.planAdds) ? a.planAdds : [] });
+const shown = (a) => ({ reply: a.reply, taskSpecific: a.taskSpecific === true, model: a.model, planAdds: Array.isArray(a.planAdds) ? a.planAdds : [], question: a.question ?? null, mark: a.mark ?? null });
 
 /**
  * Check a reply; write it again once if it fails; then fall back to fixed questions.

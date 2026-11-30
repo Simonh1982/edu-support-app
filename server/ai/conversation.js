@@ -134,6 +134,9 @@ export function parseTutorReply(text) {
     planCovers: typeof parsed.planCovers === 'boolean' ? parsed.planCovers : null,
     // WP-147: planning only: his words the tutor offers to add to a section (checked by code before use)
     planAdds: Array.isArray(parsed.addToPlan) ? parsed.addToPlan.slice(0, 3) : [],
+    // WP-119a (A-023 §4): learn only: a knowledge-check question to set, and the mark for his answer (checked by code)
+    question: parsed.question && typeof parsed.question === 'object' ? parsed.question : null,
+    mark: parsed.mark && typeof parsed.mark === 'object' ? parsed.mark : null,
   };
 }
 

@@ -35,6 +35,10 @@ import {
 } from './tasks.js';
 import { mainPointFromAttempt, readPlan, planForTutor, fitLayout, checkPlanAdds } from './plan.js';
 import { reviewContext } from './drafts.js';
+import {
+  LEARN_INSTRUCTION, LEARN_OPEN_TASK_INSTRUCTION, CONFIDENCE, markingInstruction, openTaskForTopic, parseMark, parseQuestion,
+  questionPath, questionView, saveAnswer, saveQuestion,
+} from './knowledge.js';
 import { resolveLayout, workGroup, sectionInfo, walkOrder } from './plan-layout.js';
 import { planRun, FADE_AFTER } from '../derived/fading.js';
 import { nameChat, MENU_LIMITS, MENU_MESSAGES } from './menu.js';
@@ -55,6 +59,7 @@ export const STATE_MESSAGES = Object.freeze({
   full: 'This conversation is full. Please start a new one.',
   notFound: 'Conversation not found.',
   turnNotFound: 'Reply not found.',
+  answered: 'You have already answered that question.',
 });
 
 export function conversationPath(id) {
@@ -219,6 +224,9 @@ export async function openConversation(store, id, { disengageAfter } = {}) {
       wellbeingLevel: Number.isInteger(turn?.wellbeingLevel) ? turn.wellbeingLevel : null,
       sources: Array.isArray(turn?.sources) ? turn.sources : [],
       planAdds: planAddsView(turn),
+      // WP-119a: the question card this reply set, and whether he has answered it
+      question: turn?.questionId ? questionView(await store.read(questionPath(turn.questionId) ?? '')) : null,
+      questionAnswered: Boolean(turn?.questionId && conv.turns.some((x) => x.answerTo === turn.questionId)),
       createdAt: turn?.createdAt ?? null,
     });
   }
@@ -371,7 +379,7 @@ async function tutorCall(store, conv, { ctx, task, message, attempt, instruction
   if (useWeb) {
     const sites = await loadSourceSettings({ storageDir: store.dir });
     const qualId = task?.qualificationId ?? curriculum?.topics?.get?.(conv.topicId)?.qualId ?? null;
-    webText = webInstruction({ preferred: preferredSites(sites, qualId) });
+    webText = webInstruction({ preferred: preferredSites(sites, qualId), route: conv.route });
   }
   const { system, prompt } = await buildRequest({
     route: conv.route,
@@ -425,9 +433,15 @@ export function earlierWords(turns, conv) {
  * kept only when that first reply passes, and never beside a reply to a level 2–3 message.
  * Returns { answer, checkResult, checks }; throws only as tutorCall does (first reply).
  */
-async function answerFor(store, conv, { ctx, action, type = null, choice = null, message, attempt, writing, disengaged, needLevel }) {
+async function answerFor(store, conv, { ctx, action, type = null, choice = null, message, attempt, writing, disengaged, needLevel, answerTo = null }) {
   const handle = requireAi(ctx.getAi);
   const task = conv.taskId ? await readTask(store, conv.taskId) : null;
+  // WP-119a (A-023 §6): a learn chat on a topic with an open task is told about that task, and checked
+  const topicTask = conv.route === 'learn' && !task && conv.topicId ? await openTaskForTopic(store, conv.topicId) : null;
+  const promptTask = task ?? topicTask;
+  const learnExtra = conv.route === 'learn'
+    ? [LEARN_INSTRUCTION, promptTask ? LEARN_OPEN_TASK_INSTRUCTION : '', answerTo ? markingInstruction(answerTo, { modelAnswer: !promptTask }) : ''].filter(Boolean).join('\n')
+    : '';
   const planning = conv.route === 'plan' && Boolean(task);
   // WP-139 (A-015 §6): research and review on a task have the build-up check instead of a help limit
   const buildUpRoute = BUILDUP_ROUTES.includes(conv.route) && Boolean(task);
@@ -491,7 +505,7 @@ async function answerFor(store, conv, { ctx, action, type = null, choice = null,
     }
   }
   const missing = conv.route === 'plan' && task && !task.detailsAskedAt ? missingDetails(task) : [];
-  const instruction = [instructionFor(type ?? action, disengaged, stepBack, choice), planningExtra, reviewExtra, detailsInstruction(missing)].filter(Boolean).join('\n');
+  const instruction = [instructionFor(type ?? action, disengaged, stepBack, choice), planningExtra, reviewExtra, learnExtra, detailsInstruction(missing)].filter(Boolean).join('\n');
   // asked once: recorded unless the reply was care or the fixed fallback (where nothing was asked)
   const asked = async (result) => {
     if (missing.length && !isDisclosure(result.answer.wellbeingLevel) && result.checkResult !== 'fallback') await markDetailsAsked(store, task.id);
@@ -504,7 +518,7 @@ async function answerFor(store, conv, { ctx, action, type = null, choice = null,
   };
   const log = ctx.log ?? console;
   const ask = (extra, level, web = false) => tutorCall(store, conv, {
-    ctx, task, message, attempt, needLevel: level, web, plan: planPart, earlier, draft: draftPart, instruction: [instruction, extra].filter(Boolean).join('\n'),
+    ctx, task: promptTask, message, attempt, needLevel: level, web, plan: planPart, earlier, draft: draftPart, instruction: [instruction, extra].filter(Boolean).join('\n'),
   });
   const raw = await ask('', needLevel, true);
   const targets = raw.sources?.length ? await openTaskTargets(store, task) : [];
@@ -512,7 +526,7 @@ async function answerFor(store, conv, { ctx, action, type = null, choice = null,
   if (filtered.dropped) log.log(`[sources] ${filtered.dropped} dropped by the source filter`);
   const first = { ...raw, sources: isDisclosure(raw.wellbeingLevel) ? [] : filtered.kept };
   const checkType = type ?? (choice?.includes('explanation') ? 'explanation' : null);
-  if (!needsCheck({ route: conv.route, taskId: conv.taskId, type: checkType }) || isDisclosure(first.wellbeingLevel)) {
+  if (!needsCheck({ route: conv.route, taskId: conv.taskId ?? promptTask?.id ?? null, type: checkType }) || isDisclosure(first.wellbeingLevel)) {
     return asked({ answer: first, checkResult: null, checks: [] });
   }
   const checked = await liveCheck({
@@ -521,7 +535,7 @@ async function answerFor(store, conv, { ctx, action, type = null, choice = null,
     check: (reply) => askChecker({
       ai: handle.ai,
       model: handle.models?.checker,
-      task: taskForPrompt(task),
+      task: taskForPrompt(promptTask),
       reply: reply === first.reply ? `${reply}${sourceLines(first.sources)}` : reply,
       writing,
       ceiling: ctx.aiCeiling,
@@ -584,7 +598,7 @@ function planAddsView(turn) {
  */
 export async function sendMessage(store, id, body, ctx = {}) {
   plainObject(body, 'message');
-  onlyKeys(body, ['text', 'escape'], 'message');
+  onlyKeys(body, ['text', 'escape', 'answerTo', 'confidence', 'timeMs'], 'message');
   const escape = flag(body.escape, 'escape', false);
   const now = ctx.now ?? new Date();
   const after = ctx.disengageAfter ?? DEFAULT_DISENGAGE_AFTER;
@@ -614,7 +628,17 @@ export async function sendMessage(store, id, body, ctx = {}) {
     // WP-130 (A-013 §7): the invisible ladder. What he wrote decides the step; the server keeps the rules.
     // WP-136 (A-015 §2), WP-140 (A-018 §2): planning and research don't wait for a go, so the ladder
     // doesn't apply on those routes
-    const step = ladderStep(conv, helpKind(text.value), { taskLinked: Boolean(conv.taskId) && !['plan', 'research', 'review'].includes(conv.route) });
+    // WP-119a (A-023 §1): nor does learn, so no route waits for a go now (the ladder code stays for later use)
+    const step = ladderStep(conv, helpKind(text.value), { taskLinked: Boolean(conv.taskId) && !['plan', 'research', 'review', 'learn'].includes(conv.route) });
+    // WP-119a (A-023 §4): his message may answer a question card in this chat, once, with his confidence
+    let answerTo = null;
+    if (body.answerTo !== undefined) {
+      const qid = recordId(body.answerTo, 'answerTo', { required: true });
+      answerTo = await store.read(questionPath(qid) ?? '');
+      if (!answerTo || answerTo.conversationId !== conv.id) throw notFound('Question');
+      if ((conv.turns ?? []).some((t) => t.answerTo === answerTo.id)) throw new DomainError(409, STATE_MESSAGES.answered);
+    }
+    if (body.confidence !== undefined && body.confidence !== null && !CONFIDENCE.includes(body.confidence)) throw bad(`confidence must be one of: ${CONFIDENCE.join(', ')}`);
     // stuck before any attempt counts as "I don't know where to start": a breakdown only (§21.1);
     // stuck again after help counts as his next try (WP-130b), so the next help opens at once
     const escapeState = step === 'escape' ? advance(conv, { action: 'attempt', escape: true })
@@ -631,6 +655,7 @@ export async function sendMessage(store, id, body, ctx = {}) {
       writing: offered.length ? `${attemptText}\n${text.value}`.trim() : text.value,
       disengaged,
       needLevel: true,
+      answerTo,
     });
     let { answer, checkResult, checks } = await ask(offered.length ? offered : null);
     let supportType = null;
@@ -694,13 +719,29 @@ export async function sendMessage(store, id, body, ctx = {}) {
         planCovers: !disclosure && checkResult !== 'fallback' ? answer.planCovers ?? null : null,
         stuck: !disclosure && helpKind(text.value) === 'stuck',
       } : {}),
+      ...(answerTo ? { answerTo: answerTo.id } : {}),
     }, { now });
     await saveChecks(store, conv, checks, now);
+    // WP-119a (A-023 §4): a question the tutor set is saved as a Question item; his answer as an Answer
+    let asked = null;
+    if (conv.route === 'learn' && !disclosure && checkResult !== 'fallback') {
+      const q = parseQuestion(answer.question);
+      if (q) {
+        asked = await saveQuestion(store, q, {
+          conversationId: conv.id, turnId: turn.id, topicId: conv.topicId ?? null, taskId: conv.taskId ?? null,
+          qualId: ctx.curriculum?.topics?.get?.(conv.topicId)?.qualId ?? null, model: answer.model, now,
+        });
+        await store.put(aiTurnPath(turn.id), { ...turn, questionId: asked.id });
+      }
+    }
+    const answered = answerTo && !disclosure
+      ? await saveAnswer(store, answerTo, { response: text.value, mark: parseMark(answer.mark, answerTo.marks), confidence: body.confidence ?? null, timeMs: body.timeMs ?? null, conversationId: conv.id, now })
+      : null;
     const changes = {
       ...state,
       lastAttemptId: attemptId ?? conv.lastAttemptId,
       lastSupportEventId: supportEventId ?? (counts ? null : conv.lastSupportEventId),
-      turns: [...conv.turns, { turnId: turn.id, action, ...(supported ? { type: supportType } : {}), idk: idk && !disclosure }],
+      turns: [...conv.turns, { turnId: turn.id, action, ...(supported ? { type: supportType } : {}), idk: idk && !disclosure, ...(answered ? { answerTo: answerTo.id } : {}) }],
     };
     // WP-131a: a chat with no task is named from his first message, unless that was a level 2–3 message
     if (!conv.taskId && !conv.name && conv.turns.length === 0 && !disclosure) {
@@ -720,7 +761,7 @@ export async function sendMessage(store, id, body, ctx = {}) {
     await noteDisclosure(store, answer.wellbeingLevel, { wellbeing: ctx.wellbeing ?? null, log });
     return {
       conversation: conversationView(saved, { disengageAfter: after }),
-      turn: await shownTurn(store, turnView(turn, { action, type: supportType, reply: answer.reply, wellbeingLevel: answer.wellbeingLevel })),
+      turn: await shownTurn(store, { ...turnView(turn, { action, type: supportType, reply: answer.reply, wellbeingLevel: answer.wellbeingLevel }), question: questionView(asked), answered: answered ? { correct: answered.correct, marks: answered.marksAwarded } : null }),
       attemptId,
     };
   });

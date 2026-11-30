@@ -100,7 +100,7 @@ async function setup({ ai = tutor(), wellbeing = fakeAlerts().wellbeing, log = s
     });
   };
   const task = (await call('POST', '/api/tasks', { title: 'Invented coast essay', questionText: 'Evaluate an invented sea wall.', topicIds: ['demo-geo-1a'] })).body.task;
-  // WP-140: research no longer waits for a go, so the attempt rules are tested on review
+  // WP-119a: learn on a task (no route waits for a go now)
   const conv = (await call('POST', '/api/conversations', { route: 'learn', taskId: task.id })).body.conversation;
   return { store, call, task, conv };
 }
@@ -177,8 +177,6 @@ test('level 2 as a first go: nothing of his saved, no Attempt, no help opened; e
   assert.equal(r.body.turn.textRemoved, true);
   assert.equal(r.body.turn.action, 'message');
   assert.equal(r.body.attemptId, null);
-  assert.equal(r.body.conversation.needsAttempt, true, 'a disclosure is not a go at the work');
-  assert.deepEqual(r.body.conversation.offered, []);
   assert.equal(store.writes.some((w) => w.startsWith('attempts/')), false, 'no Attempt record');
   assert.equal(store.events.some((e) => e.type === 'attempt.recorded'), false);
   const turn = await store.read(aiTurnPath(r.body.turn.id));
@@ -192,10 +190,10 @@ test('level 2 as a first go: nothing of his saved, no Attempt, no help opened; e
   await wellbeing.settled();
   assert.deepEqual(sent, [{ kind: 'wellbeing', level: 2 }]);
 
-  // he can carry on: his next go is an ordinary attempt and opens the first pair
+  // he can carry on: his next message is an ordinary one (WP-119a: no route waits for a go now)
   const next = await call('POST', `/api/conversations/${conv.id}/messages`, { text: 'maybe sea walls cost a lot' });
-  assert.ok(next.body.attemptId);
-  assert.deepEqual(next.body.conversation.offered, ['hint', 'breakdown']);
+  assert.equal(next.status, 201);
+  assert.equal(next.body.turn.textRemoved, false);
   assert.equal(sent.length, 1, 'no alert at level 0');
   await rm(store.dir, { recursive: true, force: true });
 });
@@ -207,7 +205,6 @@ test('level 3 later on: state unchanged, the reply comes back without text, and 
   const r = await call('POST', `/api/conversations/${conv.id}/messages`, { text: PERSONAL });
   assert.equal(r.status, 201);
   assert.equal(r.body.turn.wellbeingLevel, 3);
-  assert.deepEqual(r.body.conversation.offered, ['hint', 'breakdown'], 'unchanged');
   await wellbeing.settled();
   assert.deepEqual(sent, [{ kind: 'wellbeing', level: 3 }]);
   const reopened = (await call('GET', `/api/conversations/${conv.id}`)).body.conversation;
@@ -222,7 +219,7 @@ test('levels 0 and 1: the normal study record, no event, no alert', async () => 
   const { sent, wellbeing } = fakeAlerts();
   const { store, call, conv } = await setup({ ai: tutor({ levels: [1, 0] }), wellbeing });
   const r = await call('POST', `/api/conversations/${conv.id}/messages`, { text: 'so stressed but maybe erosion' });
-  assert.ok(r.body.attemptId);
+  assert.equal(r.body.turn.action, 'message');
   assert.equal(r.body.turn.textRemoved, false);
   const turn = await store.read(aiTurnPath(r.body.turn.id));
   assert.equal(turn.learnerText.value, 'so stressed but maybe erosion');
