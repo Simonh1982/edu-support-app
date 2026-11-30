@@ -151,6 +151,16 @@ async function menuFor(dir, curriculum) {
  * Build the snapshot from the local clone. Never throws for missing folders or bad files.
  * Plan status and the next session are calculated in later phases, so they are null for now.
  */
+/** { <qualId>: { selected, current, complete } } from the loaded curriculum, or {} without it. */
+function unitSettings(curriculum) {
+  const out = {};
+  for (const q of curriculum?.qualifications?.values?.() ?? []) {
+    if (!q?.status) continue;
+    out[q.id] = { selected: [...q.status.mandatory, ...q.status.chosen], current: q.status.currentSet ? [...q.status.current] : [], complete: q.status.complete };
+  }
+  return out;
+}
+
 export async function buildSnapshot({ dir, now = new Date(), curriculum = null }) {
   const { tasks, items } = await collect(dir);
   const app = await readJson(dir, 'profile/app.json');
@@ -205,7 +215,8 @@ export async function buildSnapshot({ dir, now = new Date(), curriculum = null }
       upcoming,
       planStatus: null,
       nextSession: null,
-      settings: { accessibility, presentation },
+      // WP-120 (A-005; blueprint §4): his selected and current units per subject (never in the parent section)
+      settings: { accessibility, presentation, units: unitSettings(curriculum) },
       recent,
       notebook,
       // WP-131a (A-013): the side menu while the tutor rests: names and titles only, never text

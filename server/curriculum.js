@@ -90,7 +90,31 @@ export function optionalGroupUnitIds(groups) {
   return ids;
 }
 
-function unitKind(record, id, groupIds) {
+// WP-120 (pending edit): the course files keep their unit rules under "structure"; older ones at the top
+function structureOf(record) {
+  const s = isObject(record?.structure) ? record.structure : {};
+  const list = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
+  return {
+    mandatory: list(s.mandatoryUnits ?? record?.mandatoryUnits),
+    optional: list(s.optionalUnits ?? record?.optionalUnits),
+    toChoose: Number.isInteger(s.optionalToChoose ?? record?.optionalToChoose) ? (s.optionalToChoose ?? record.optionalToChoose) : null,
+    groups: s.optionalGroups ?? record?.optionalGroups ?? [],
+  };
+}
+
+/** The either/or groups as lists of unit IDs (each group with two or more units). */
+export function unitGroups(groups) {
+  const out = [];
+  for (const g of Array.isArray(groups) ? groups : []) {
+    const ids = [...optionalGroupUnitIds([g])];
+    if (ids.length > 1) out.push(ids);
+  }
+  return out;
+}
+
+function unitKind(record, id, groupIds, structure = { mandatory: [], optional: [] }) {
+  if (structure.mandatory.includes(id)) return 'mandatory';
+  if (structure.optional.includes(id)) return 'optional';
   if (record.optional === true || record.mandatory === false || record.required === false) return 'optional';
   if (record.mandatory === true || record.required === true || record.optional === false) return 'mandatory';
   for (const key of ['type', 'status', 'kind', 'category']) {
@@ -113,13 +137,22 @@ export function unitStatus(qual) {
   const mandatory = qual.units.filter((u) => u.kind === 'mandatory').map((u) => u.id);
   const optional = qual.units.filter((u) => u.kind === 'optional').map((u) => u.id);
   const selected = stringList(record.selectedUnits).filter((id) => known.has(id));
-  const complete = record.optionalChoiceComplete === true && (optional.length === 0 || selected.length > 0);
+  // WP-120: worked out from the choice when the number to choose is known (statuses are calculated);
+  // otherwise the stored flag, as before
+  const structure = structureOf(record);
+  const groups = unitGroups(structure.groups).map((g) => g.filter((id) => known.has(id))).filter((g) => g.length > 1);
+  const chosen = selected.filter((id) => optional.includes(id));
+  const complete = optional.length === 0
+    || (structure.toChoose !== null ? chosen.length === structure.toChoose : record.optionalChoiceComplete === true && selected.length > 0);
   const activeSet = complete ? new Set([...mandatory, ...selected]) : new Set(allIds);
   const active = allIds.filter((id) => activeSet.has(id));
   const marked = stringList(record.currentUnits).filter((id) => activeSet.has(id));
   return {
     complete,
     incomplete: !complete && optional.length > 0,
+    toChoose: structure.toChoose ?? (complete ? chosen.length : null),
+    groups,
+    chosen,
     mandatory,
     optional,
     selected,
@@ -169,7 +202,8 @@ export async function loadQualification(root, name) {
     return { qual: null, errors };
   }
   const record = qualRecords[0];
-  const groupIds = optionalGroupUnitIds(record.optionalGroups);
+  const structure = structureOf(record);
+  const groupIds = optionalGroupUnitIds(structure.groups);
 
   const units = [];
   for (const [i, u] of ((await read('units')) || []).entries()) {
@@ -180,7 +214,7 @@ export async function loadQualification(root, name) {
       code: text(u.code) ?? id,
       title: text(firstOf(u, ['title', 'name'])),
       assessment: text(firstOf(u, ['assessment', 'assessed', 'assessmentType', 'assessmentMode'])),
-      kind: unitKind(u, id, groupIds),
+      kind: unitKind(u, id, groupIds, structure),
       record: u,
     });
   }
