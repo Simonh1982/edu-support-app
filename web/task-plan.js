@@ -96,8 +96,11 @@ export function createTaskPlan({ api, doc = document, failed = () => "" }) {
     const form = make(doc, "form", { className: "plan-form", attrs: { novalidate: "" } });
     for (const { key, label, hint, max } of layoutOf()) {
       const id = `plan-${key}`;
-      form.append(make(doc, "label", { text: label, attrs: { for: id } }));
-      if (hint) form.append(make(doc, "p", { className: "hint", text: hint, attrs: { id: `${id}-hint` } }));
+      // A-022 §2: each section is a bordered panel holding its box, its comment and its controls
+      const panel = make(doc, "div", { className: "plan-section", attrs: { id: `${id}-panel` } });
+      form.append(panel);
+      panel.append(make(doc, "label", { text: label, attrs: { for: id } }));
+      if (hint) panel.append(make(doc, "p", { className: "hint", text: hint, attrs: { id: `${id}-hint` } }));
       const area = make(doc, "textarea", { attrs: { id, rows: key === "mainPoint" ? "2" : "4", maxlength: String(max ?? 3000), ...(hint ? { "aria-describedby": `${id}-hint` } : {}) } });
       area.value = draft[key] ?? plan.sections[key] ?? "";
       area.readOnly = !ready;
@@ -108,21 +111,21 @@ export function createTaskPlan({ api, doc = document, failed = () => "" }) {
       // WP-137: saved as he leaves the box, so the tutor always sees what he has written
       // after the tap that moved him on has finished, so the redraw keeps the box he tapped
       area.addEventListener("change", () => { setTimeout(() => { if (dirty()) saveSections({ auto: true }); }, 0); });
-      form.append(area);
+      panel.append(area);
       if (key !== "otherNotes" && ready) {
         const remove = make(doc, "button", { className: "link-button", text: PLAN_TEXT.removeSection, attrs: { type: "button", "aria-label": `${PLAN_TEXT.removeSection}: ${label}` } });
         remove.dataset.action = "remove-section";
         remove.disabled = busy;
         remove.addEventListener("click", () => removeSection(key));
-        form.append(remove);
+        panel.append(remove);
       }
-      // WP-145: his kept thoughts under the section, then the tutor's comment on it
+      // WP-145: thoughts kept before WP-145b that didn't fit into the box, then the tutor's comment
       const kept = plan.thoughts?.[key] ?? [];
-      if (kept.length) form.append(keptList(key, label, kept));
+      if (kept.length) panel.append(keptList(key, label, kept));
       if (plan.comments?.[key]) {
         const c = make(doc, "p", { className: "plan-comment" });
         c.append(make(doc, "strong", { text: `${PLAN_TEXT.commentLabel} ` }), make(doc, "span", { text: plan.comments[key] }));
-        form.append(c);
+        panel.append(c);
       }
     }
     if (ready && Array.isArray(plan.canAdd) && plan.canAdd.length) {
@@ -380,6 +383,7 @@ export function createTaskPlan({ api, doc = document, failed = () => "" }) {
     return li;
   }
 
+  // thoughts kept under a box before WP-145b that didn't fit into it (A-022 §1): Remove only
   function keptList(key, label, kept) {
     const box = make(doc, "div", { className: "plan-kept" });
     box.append(make(doc, "p", { className: "card-sub", text: PLAN_TEXT.fromChats }));
@@ -387,17 +391,10 @@ export function createTaskPlan({ api, doc = document, failed = () => "" }) {
     for (const t of kept) {
       const li = thoughtText(t);
       if (ready) {
-        const row = make(doc, "div", { className: "plan-thought-actions" });
-        const id = `thought-${t.id}-move`;
-        row.append(make(doc, "label", { text: PLAN_TEXT.moveTo, attrs: { for: id } }));
-        const select = sectionSelect(id, key);
-        select.disabled = busy;
-        select.addEventListener("change", () => { if (select.value && select.value !== key) send({ thought: { id: t.id, action: "move", section: select.value } }); });
         const remove = button(doc, PLAN_TEXT.removeThought, { label: `${PLAN_TEXT.removeThought}: ${t.text.slice(0, 40)}` });
         remove.disabled = busy;
         remove.addEventListener("click", () => send({ thought: { id: t.id, action: "remove" } }));
-        row.append(select, remove);
-        li.append(row);
+        li.append(remove);
       }
       ul.append(li);
     }
@@ -405,8 +402,16 @@ export function createTaskPlan({ api, doc = document, failed = () => "" }) {
     return box;
   }
 
-  function proposalItem(t) {
-    const li = thoughtText(t);
+  // A-022 §1–§3: each suggestion is a bordered card naming its section and how developed it is;
+  // Keep puts his words into that box. Earlier versions of the same point sit under it.
+  function proposalItem(t, earlier = [], { isEarlier = false } = {}) {
+    const li = make(doc, "li", { className: isEarlier ? "plan-card plan-card-earlier" : "plan-card", attrs: { id: `proposal-${t.id}` } });
+    const label = layoutOf().find((x) => x.key === (sectionChoice.get(t.id) ?? t.section))?.label;
+    const head = make(doc, "p", { className: "plan-card-head" });
+    if (isEarlier) head.append(make(doc, "span", { className: "plan-earlier-tag", text: PLAN_TEXT.earlierVersion }));
+    head.append(make(doc, "span", { text: label ? PLAN_TEXT.suggestedFor(label) : PLAN_TEXT.notPlaced }));
+    if (PLAN_TEXT.levels[t.level]) head.append(make(doc, "span", { className: `plan-level level-${t.level}`, text: PLAN_TEXT.levels[t.level] }));
+    li.append(head, make(doc, "p", { text: `“${t.text}”` }), make(doc, "p", { className: "hint", text: [thoughtSource(t.source), t.cut ? PLAN_TEXT.cut : ""].filter(Boolean).join(" ") }));
     const id = `proposal-${t.id}-section`;
     const chosen = sectionChoice.get(t.id) ?? t.section ?? "";
     const row = make(doc, "div", { className: "plan-thought-actions" });
@@ -414,35 +419,55 @@ export function createTaskPlan({ api, doc = document, failed = () => "" }) {
     const select = sectionSelect(id, chosen, { blank: PLAN_TEXT.chooseSection });
     const keep = button(doc, PLAN_TEXT.keep, { className: "primary", label: `${PLAN_TEXT.keep}: ${t.text.slice(0, 40)}` });
     keep.disabled = busy || !chosen;
-    select.addEventListener("change", () => { sectionChoice.set(t.id, select.value); keep.disabled = busy || !select.value; });
-    keep.addEventListener("click", () => {
-      const section = sectionChoice.get(t.id) ?? t.section;
-      if (section) send({ thought: { id: t.id, action: "keep", section } }, () => sectionChoice.delete(t.id));
-    });
+    select.addEventListener("change", () => { sectionChoice.set(t.id, select.value); keep.disabled = busy || !select.value; render(); });
+    keep.addEventListener("click", () => keepThought(t));
     const leave = button(doc, PLAN_TEXT.leaveOut, { label: `${PLAN_TEXT.leaveOut}: ${t.text.slice(0, 40)}` });
     leave.disabled = busy;
     leave.addEventListener("click", () => send({ thought: { id: t.id, action: "leave" } }, () => sectionChoice.delete(t.id)));
     row.append(select, keep, leave);
     li.append(row);
+    if (earlier.length) {
+      const sub = make(doc, "ul", { className: "plan-earlier", attrs: { "aria-label": PLAN_TEXT.earlierVersion } });
+      for (const e of earlier) sub.append(proposalItem(e, [], { isEarlier: true }));
+      li.append(sub);
+    }
     return li;
+  }
+
+  async function keepThought(t) {
+    const section = sectionChoice.get(t.id) ?? t.section;
+    if (!section || busy) return;
+    // his latest typing counts: save it first, so his words are added after it
+    if (dirty()) await saveSections({ auto: true });
+    if (draft[section] !== undefined && draft[section].trim() === (plan.sections?.[section] ?? "").trim()) delete draft[section];
+    await send({ thought: { id: t.id, action: "keep", section } }, () => sectionChoice.delete(t.id));
+  }
+
+  // the suggestions in their section order (Not placed yet last), each with its earlier versions under it
+  function cards(list) {
+    const ids = new Set(list.map((t) => t.id));
+    const top = list.filter((t) => !t.earlierOf || !ids.has(t.earlierOf));
+    return top.map((t) => proposalItem(t, list.filter((e) => e.earlierOf === t.id)));
   }
 
   function gatherPart() {
     const box = make(doc, "section", { className: "plan-gather", attrs: { "aria-labelledby": "plan-gather-h" } });
     box.append(make(doc, "h4", { text: PLAN_TEXT.gatherHeading, attrs: { id: "plan-gather-h" } }), make(doc, "p", { className: "hint", text: PLAN_TEXT.gatherHint }));
     const proposals = plan.proposals ?? [];
-    const placed = proposals.filter((t) => t.section);
+    const order = layoutOf().map((x) => x.key);
+    const rank = (t) => (t.section && order.includes(t.section) ? order.indexOf(t.section) : order.length);
+    const placed = proposals.filter((t) => t.section).sort((a, b) => rank(a) - rank(b));
     const loose = proposals.filter((t) => !t.section);
     if (placed.length) {
       box.append(make(doc, "p", { className: "card-sub", text: PLAN_TEXT.proposalsHeading }), make(doc, "p", { className: "hint", text: PLAN_TEXT.proposalsHint }));
       const ul = make(doc, "ul", { className: "plan-thoughts" });
-      ul.append(...placed.map(proposalItem));
+      ul.append(...cards(placed));
       box.append(ul);
     }
     if (loose.length) {
       box.append(make(doc, "p", { className: "card-sub", text: PLAN_TEXT.notPlaced }), make(doc, "p", { className: "hint", text: PLAN_TEXT.notPlacedHint }));
       const ul = make(doc, "ul", { className: "plan-thoughts" });
-      ul.append(...loose.map(proposalItem));
+      ul.append(...cards(loose));
       box.append(ul);
     }
     const row = make(doc, "div", { className: "actions" });
