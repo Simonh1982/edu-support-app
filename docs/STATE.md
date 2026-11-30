@@ -1,6 +1,6 @@
-STATE version: 89
+STATE version: 90
 Updated: 2026-11-29 (UK time)
-Last work package applied: WP-120 (unit selection, A-005)
+Last work package applied: WP-120 (unit selection, A-005), plus a page fix
 
 ## File tree
 ```
@@ -525,7 +525,7 @@ Case files are JSON arrays in `evals/cases/`, generic and invented only. Each ca
 - WP-146 (1 Dec 2026): `npm test` 824 pass.
 - WP-148 (1 Dec 2026): `npm test` 824 pass; live check passed after a fresh Pages run.
 - WP-119a and WP-119b (1 Dec 2026): `npm test` 828 pass.
-- WP-120 (1 Dec 2026, before the live check): `npm test` 832 pass. Seven tests that drove the attempt-first ladder through a live chat were removed (no route uses it now; its unit tests remain); wellbeing tests keep every safeguarding check. A sample file opened in python-docx and rendered in LibreOffice with the comments in the margin.
+- WP-120 (1 Dec 2026): `npm test` 832 pass; the live check found a white screen (fixed: `npm test` 833 pass, page loads in Chromium with no errors). Seven tests that drove the attempt-first ladder through a live chat were removed (no route uses it now; its unit tests remain); wellbeing tests keep every safeguarding check. A sample file opened in python-docx and rendered in LibreOffice with the comments in the margin.
 
 ## Deviations in effect
 - WP-132a fix (live check, 29 Nov 2026, Simon's requests): on the chat page the top bar hides while scrolling down the chat and returns at once on scrolling up (`.main.top-away`); the message box steps aside while focus is anywhere in a card (`.main.editing-card`), and returns when focus leaves it or the card is finished; the shell is sized with `100dvh` (the space above a phone's keyboard); cards and messages share one timeline ordered by when they happened (saved turns first), so new messages go at the bottom; on a phone the task button says "Task". Found in testing: nothing in the message box may change size on focus, or a tap moves and misses. Fix 2 (live check video, 29 Nov): the bar flickered when a chat opened (hiding it made the chat taller, the browser moved the scroll position, which read as scrolling up, and so on; reproduced at 92 toggles in 1.5 s). Now the app's own jumps (`jumpTo`) don't count, scroll events for 400 ms after a change are ignored, and the bar hides only with more than 240 px to scroll through.
@@ -584,6 +584,8 @@ Case files are JSON arrays in `evals/cases/`, generic and invented only. Each ca
 - Task subject names (owner, 1 Dec): `cleanMenu` gives each task the menu's subject label for its qualification (so the side menu and the task page match the subject buttons), else the subject read from its brief. `CLAUDE.md` records Simon's standing permission to start a fresh `pages` run after GitHub's artifact error.
 
 - WP-119a/b: confidence is optional on the card (one tap, encouraged); without it the Answer's confidence is null. Continue previous work opens his latest Learn chat on the topic from the menu's list.
+
+- WP-120 fix (live check, 1 Dec: a white screen): `web/chat-app.js` made the units section before `api` existed, so the page script stopped on load. It is now made after `api`; a test checks the order, and the page was loaded in Chromium with no errors.
 
 ## Known issues
 - Long documents (A-011, A-012): the summary reads at most 120,000 characters (about 35–40 pages of a typical article, as the app counts them, with headers, captions and references). Summaries still stop at about 900 words, however long the document. The coverage note's page count is rounded down to whole pages; a Word file gets a share, not pages. A 900-word summary takes longer; the screen waits up to 5 minutes. Not yet seen live. The first live try (17 Nov) was refused as too close; see WP-114g-fix.

@@ -96,8 +96,6 @@ export function initChat({ doc = document, win = window } = {}) {
   // WP-119b (A-023 §2, §4): the Learn start card's choices, and what he is typing in each question card (memory only)
   let learn = { topic: null, subject: null, topics: null, loading: false };
   const qForms = new Map();
-  // WP-120: Settings' Your subjects and units (keeps its own element and state)
-  const unitsPage = createUnitsPage({ api, doc, onSaved: () => { loadMenu(); learn.incomplete = undefined; }, failed: (r) => (r.kind === "auth" ? (signedOut(), "") : talkErrorMessage(r).message) });
   let busy = false;
   let renaming = false;
   let pasteMode = false;
@@ -105,6 +103,8 @@ export function initChat({ doc = document, win = window } = {}) {
   let sharedComputer = false; // WP-132a: the message box takes a task to add
 
   const api = createApi({ getBackendUrl: () => backendUrl, getToken: () => token });
+  // WP-120: Settings' Your subjects and units (keeps its own element and state); made after the api it uses
+  const unitsPage = createUnitsPage({ api, doc, onSaved: () => { loadMenu(); learn.incomplete = undefined; }, failed: (r) => (r.kind === "auth" ? (signedOut(), "") : talkErrorMessage(r).message) });
   const accessibility = createAccessibility({ workerUrl: config.workerUrl, root: doc.documentElement, local });
   const phone = () => win.matchMedia?.("(max-width: 719px)").matches === true;
   const cards = createChatCards({
