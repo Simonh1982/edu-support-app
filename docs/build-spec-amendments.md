@@ -309,7 +309,7 @@ Build spec generated from master specification **v3.7** (31 October 2026). Curre
 **5. Unchanged.** Results are shown, then discarded; only an AI turn with no text is saved, and no event. His writing is never rated for wellbeing and is always transcribed exactly as written (A-001).
 
 ### A-021: Gather my thoughts
-**Decided:** 30 November 2026 (owner's idea, after the tutor became more helpful in research and planning). **Status:** approved by the owner, 30 November 2026 (choices A1, B1, C1, D1; comments visible when the document opens). **Changes:** build spec §9.1 to §9.3 (how research, planning and review connect), §29 (notebook), §32 (what is kept), Appendix A (plan record); a new skill section for gathering. **Workplan:** WP-145 (gather into the plan), WP-146 (Download as Word).
+**Decided:** 30 November 2026 (owner's idea, after the tutor became more helpful in research and planning). **Status:** approved by the owner, 30 November 2026 (choices A1, B1, C1, D1; comments visible when the document opens). **Changes:** build spec §9.1 to §9.3 (how research, planning and review connect), §29 (notebook), §32 (what is kept), Appendix A (plan record); a new skill section for gathering. **Workplan:** WP-145 (gather into the plan), WP-146 (Download as Word). **Amended by A-022** (kept thoughts go into the box; development labels; guided planning).
 
 **Why:** good, insightful points he makes in Understand and research it and Plan my answer stay in the chat logs and are easily forgotten, and the plan sits on its own. Gathering his own words into the plan joins research, planning and writing: the core skill the course rewards. It also shows him he already has more to say than he thinks.
 
@@ -345,6 +345,37 @@ Build spec generated from master specification **v3.7** (31 October 2026). Curre
 - **B1:** research, planning and review chats on the task (not Learn something chats).
 - **C1:** available for all work, with the coursework reminder in §6.
 - **D1:** tutor comments as Word margin comments, shown when the document opens.
+
+### A-022: Kept thoughts go into the box; development labels; guided planning
+**Decided:** 30 November 2026 (owner, after the first live check of Gather my thoughts). **Status:** approved by the owner, 30 November 2026 (choices A1, B1, C1, D1, E1, with a responsive order). **Changes:** A-021 §1, §4 and §5; build spec §9.2 (Plan my answer); the plan skill file. **Workplan:** WP-145b (gathering), WP-147 (guided planning chat); both before WP-146 (Download as Word).
+
+**Why:** in the live check, kept thoughts sat under the plan boxes, apart from his own notes, and a long list of suggestions was hard to match to sections. Early, thin messages were suggested alongside later, fuller ones with nothing to tell them apart. And the planning chat ran beside the plan rather than filling it: it suggested Gather my thoughts before the sections had a focus.
+
+**1. Kept thoughts go into the box (owner's choice A1; replaces A-021 §4).** **Keep** adds the words to the end of that section's own text, on a new line, with a short source tag he can delete, for example "[research chat, 30 Nov]". From then on they are simply his plan text: he can merge, trim and reword them, and removing one means deleting the text. If the box would go over its limit, nothing is added and he is told. The message is then never suggested again. Thoughts already kept under a box before this change are moved into the box the same way.
+
+**2. Clearer layout.** Each plan section is a bordered panel holding its box, its tutor comment and its controls. Each suggestion in Gather my thoughts is its own bordered card, showing the suggested section's name.
+
+**3. How developed each suggestion is (owner's choice B1).** The tutor gives each suggestion one fixed label: **Well developed**, **Getting there** or **Early idea**. Where a later message makes the same point more fully, the later one is shown first and the earlier one beneath it, marked **Earlier version**. The labels are fixed words chosen from a list, never free text, so they carry no content; the per-section comments (A-021 §3) give the advice on developing a section.
+
+**4. The planning chat fills the plan (owner's choices C1, E1).** When he asks for help planning and the plan still has empty sections, the tutor walks through the plan **one section at a time**: it asks what he intends to put there, gives feedback and help where he is unsure (as A-015 allows), and moves on when the section has a focus. "Check my plan", or a plan with every section written, gets feedback instead.
+- **Order: responsive, not fixed.** The tutor sets out a planning order that suits the kind of work, then follows his lead: he can say "skip", choose a section, or come back to one. Good practice it starts from:
+  - **essay or report:** what the task asks → his overall answer → each point → another view → his judgement (the conclusion) → the introduction last;
+  - **presentation:** audience and key message → each section → visuals → timing;
+  - **production or composition:** the brief → references → each stage → tools and techniques;
+  - **investigation:** the question or hypothesis → data and methods → findings → limits → judgement;
+  - **portfolio or reflection:** what he did → what worked and what didn't, with evidence → changes → what he learned → next steps;
+  - **short answers:** each part and its marks → points for each part → key terms;
+  - **performance:** intention → influences → techniques → rehearsal.
+- **Every box, in the end.** By the end of the walk-through every section has been discussed, unless there is a good reason not to (for example he has already written it well, or it doesn't fit this task, in which case the tutor suggests removing it). Other notes is never asked about.
+- **Fading (A-015 §3) still applies:** once he has planned this kind of work well three times running, the walk-through is offered ("section by section, or shall I check your plan?") rather than started.
+
+**5. Adding his words from the chat (owner's choice D1).** When he has said what a section will hold, the tutor's reply can carry an **Add to [section]** button with **his own words from that message**, chosen by the tutor and checked by code word for word (as for Gather). One tap adds them to the box as in §1, tagged "[planning chat, date]". The tutor never adds anything without his tap, and never its own words.
+
+**6. Gather my thoughts comes later.** The tutor suggests it once the sections have a focus, or when a section is thin and his research chats have more on it ("your research chats say more about the farmers; Gather my thoughts can bring it in"), not at the start.
+
+**7. The judgement is the conclusion.** In the essay layout, "Your judgement, and why" is where the conclusion is planned; its label becomes "Your judgement (your conclusion), and why". Section keys never change.
+
+**8. Unchanged.** Only his words ever go into the plan; the line in the core skill; A-015 planning help; the safety checks; A-021 §2, §3 and §6.
 
 ---
 
