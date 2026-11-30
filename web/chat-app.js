@@ -21,6 +21,7 @@ import { createSourceCards } from "./chat-sources.js";
 import { createTaskPanel } from "./task-panel.js";
 import { LEARN_TEXT, learnStart, questionCard, markLine } from "./learn-parts.js";
 import { UNITS_TEXT, createUnitsPage, incompleteSubjects } from "./units.js";
+import { createDeleter } from "./delete.js";
 import { createTopicNotes, TOPIC_TEXT } from "./chat-topic.js";
 import { createCaptureScreen, resizeImage } from "./capture.js";
 import { createNotebook } from "./notebook.js";
@@ -55,6 +56,8 @@ export const CHAT_TEXT = Object.freeze({
   // WP-132a: the "+" menu
   pasteChip: "Adding a task",
   placeholderPaste: "Paste or type the task here: the whole thing, with any instructions…",
+  deleteChat: "Delete this chat",
+  deleteTask: "Delete this task",
   sourceNeedsTask: "A source belongs to a task. Open the task (or add one with Paste a task) first.",
   draftNeedsTask: "A draft belongs to a task. Open the task (or add one with Paste a task) first.",
   placeholderKind: (label) => `Start a new chat: ${label}…`,
@@ -104,6 +107,9 @@ export function initChat({ doc = document, win = window } = {}) {
 
   const api = createApi({ getBackendUrl: () => backendUrl, getToken: () => token });
   // WP-120: Settings' Your subjects and units (keeps its own element and state); made after the api it uses
+  // WP-122 (§32.2): one confirmation for every Delete; parts of the page ask for it with an "app:delete" event
+  const deleter = createDeleter({ api, doc, onDeleted: (d) => afterDelete(d), failed: (r) => (r.kind === "auth" ? (signedOut(), "") : talkErrorMessage(r).message) });
+  doc.addEventListener("app:delete", (e) => deleter?.ask(e.detail));
   const unitsPage = createUnitsPage({ api, doc, onSaved: () => { loadMenu(); learn.incomplete = undefined; }, failed: (r) => (r.kind === "auth" ? (signedOut(), "") : talkErrorMessage(r).message) });
   const accessibility = createAccessibility({ workerUrl: config.workerUrl, root: doc.documentElement, local });
   const phone = () => win.matchMedia?.("(max-width: 719px)").matches === true;
@@ -150,6 +156,8 @@ export function initChat({ doc = document, win = window } = {}) {
     onOpen: (kind, id) => openItem(kind, id),
     onNewChat: () => newChat(),
     onFoot: (kind) => (kind === "sign-out" ? askSignOut() : show({ kind })),
+    // WP-122 (owner's choice C2): chats and tasks can be deleted from the menu; the dialog asks first
+    onDelete: (kind, id, title, opener) => deleter?.ask({ type: kind, id, name: title, opener }),
   });
 
   // ---------- drawer (phone) ----------
@@ -239,6 +247,9 @@ export function initChat({ doc = document, win = window } = {}) {
   // ---------- navigation ----------
   function show(next) {
     if (next.kind !== view.kind || next.id !== view.id) { cards.clear(); sources.clear(); pasteMode = false; closeSide(); }
+    // WP-122: a delete's notice clears when he moves on
+    const notice = doc.getElementById("app-notice");
+    if (notice && !notice.hidden) { notice.hidden = true; notice.textContent = ""; }
     view = next;
     if (next.kind === "task") panelFor(next.id);
     if (next.kind === "topic") topicNotes.load(next.id);
@@ -540,6 +551,14 @@ export function initChat({ doc = document, win = window } = {}) {
     }
     if (view.kind === "chat") {
       const col = make(doc, "div", { className: "column" });
+      // WP-122: Delete this chat (a saved chat only)
+      if (conv?.loaded && conv.turns.some((t) => !t.pending && !t.local)) {
+        const row = make(doc, "div", { className: "chat-tools" });
+        const del = make(doc, "button", { className: "link-button", text: CHAT_TEXT.deleteChat, attrs: { type: "button" } });
+        del.addEventListener("click", () => deleter?.ask({ type: "chat", id: conv.id, name: typeof conv.name === "string" ? conv.name : "", opener: del }));
+        row.append(del);
+        col.append(row);
+      }
       if (!ready && !conv?.loaded) col.append(make(doc, "p", { className: "hint", text: CHAT_TEXT.notReadyChat }));
       const ul = make(doc, "ol", { className: "messages", attrs: { "aria-label": "Your conversation" } });
       // one timeline in the order things happened: saved turns first (at 0), then this visit's
@@ -566,6 +585,7 @@ export function initChat({ doc = document, win = window } = {}) {
         make(doc, "p", { className: "meta", text: [t.subject, due.text, STAGE_LABELS[t.stage] ?? t.stage].filter(Boolean).join(" · ") }),
         pageList(CHAT_TEXT.chatsAbout(f.chats.length), f.chats.map((c) => listButton(c.name, whenLabel(c.updatedAt), () => openItem("chat", c.id))), CHAT_TEXT.noChatsYet),
         ...(f.topics.length ? [pageList(MENU_TEXT.topicsLabel, f.topics.map((p) => listButton(p.title, whenLabel(p.lastWorked), () => openItem("topic", p.id))))] : []),
+        deleteTaskButton(t),
       );
       if (panel) placePanel(taskPage.col);
       return [taskPage.col];
@@ -721,6 +741,26 @@ export function initChat({ doc = document, win = window } = {}) {
   function lastLearnChat(topicId) {
     return menuData.chats.filter((c) => c.route === "learn" && c.topicIds.includes(topicId))
       .sort((a, b) => String(b.updatedAt ?? "").localeCompare(String(a.updatedAt ?? "")))[0] ?? null;
+  }
+
+  // WP-122: Delete task, at the foot of the task page's top part
+  function deleteTaskButton(t) {
+    const row = make(doc, "div", { className: "actions" });
+    const del = make(doc, "button", { className: "secondary danger", text: CHAT_TEXT.deleteTask, attrs: { type: "button" } });
+    del.addEventListener("click", () => deleter?.ask({ type: "task", id: t.id, name: t.title, opener: del }));
+    row.append(del);
+    return row;
+  }
+
+  // After a delete: say so in the §32.2 words, leave anything that has gone, and refresh what showed it
+  function afterDelete({ type, id, message }) {
+    if ((type === "chat" && conv?.id === id) || (type === "task" && ((view.kind === "task" && view.id === id) || conv?.taskId === id))) newChat();
+    const notice = doc.getElementById("app-notice");
+    if (notice) { notice.textContent = message; notice.hidden = !message; }
+    if (type === "upload") capture?.forget?.(id);
+    loadMenu();
+    if (panelTask && type !== "task") panel?.refreshAll?.();
+    if (view.kind === "notebook") notebook?.show();
   }
 
   // WP-120: which subjects' options aren't all chosen yet, for the Learn start card (asked once a visit)

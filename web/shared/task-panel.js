@@ -12,6 +12,7 @@ export const OWN_SOURCE_LIMITS = Object.freeze({ title: 200, author: 120, url: 5
 export const MAX_ATTACHMENTS = 5;
 
 export const PANEL_MESSAGES = Object.freeze({
+  deleteSource: "Delete this source",
   showQuestion: "Show the question",
   noQuestion: "No question saved for this task yet.",
   waitQuestion: "The question shows once the tutor's ready.",

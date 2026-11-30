@@ -34,6 +34,7 @@ import { quoteForm } from "./notebook-parts.js";
 import { createTaskNotes } from "./task-notes.js";
 import { createTaskPlan } from "./task-plan.js";
 import { createTaskDrafts } from "./task-drafts.js";
+import { askDelete } from "./delete.js";
 import { createTaskDetails } from "./task-details.js";
 
 const READY_STATES = new Set(["ready", "readyNoAi"]);
@@ -73,7 +74,7 @@ function attachBox(doc, { key, left, open = false, disabled = false, onToggle = 
  */
 export function sourceItems(doc, sources, {
   stateOf = () => ({}), ready = true, onSummarise = () => {}, onPaste = () => {}, onChange = () => {}, onOpenSummary = () => {},
-  attachOf = () => NO_COPIES, canAttach = false, onAttach = () => {}, onRetry = () => {}, onQuote = null,
+  attachOf = () => NO_COPIES, canAttach = false, onAttach = () => {}, onRetry = () => {}, onQuote = null, onDelete = null,
 } = {}) {
   return sources.map((source) => {
     const state = stateOf(source.id) ?? {};
@@ -166,6 +167,13 @@ export function sourceItems(doc, sources, {
         onChange: (changes) => onChange(source, changes),
         onSave: (values) => onQuote(source, values),
       }));
+    }
+    // WP-122: Delete this source (the page asks first)
+    if (onDelete && ready) {
+      const del = make(doc, "button", { className: "link-button", text: PANEL_MESSAGES.deleteSource, attrs: { type: "button" } });
+      del.dataset.action = "delete";
+      del.addEventListener("click", () => onDelete(source, del));
+      item.append(del);
     }
     return item;
   });
@@ -295,6 +303,7 @@ export function createTaskPanel({
       onAttach: attachTo,
       onRetry: (s) => sendCopies(s.id),
       onQuote: notes ? saveQuote : null,
+      onDelete: (source, opener) => askDelete(doc, { type: "source", id: source.id, name: source.title, opener }),
     }));
     els.ownAdd.disabled = !ready || busy;
   }
@@ -697,5 +706,8 @@ export function createTaskPanel({
   // WP-117b: after a review in the chat
   const refreshDrafts = () => drafts?.refresh();
 
-  return { show, setTutor, refresh, clear, openAttach, canAttach, refreshPlan, openPlan, refreshDrafts };
+  // WP-122: after a delete, everything the panel shows is loaded again
+  const refreshAll = () => { refresh(); notes?.refresh(); drafts?.refresh(); plan?.refresh(); };
+
+  return { show, setTutor, refresh, clear, openAttach, canAttach, refreshPlan, openPlan, refreshDrafts, refreshAll };
 }

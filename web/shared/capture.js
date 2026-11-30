@@ -412,13 +412,16 @@ export function mergeCaptures({ local = [], inbox = [], uploads = [], maxRows = 
     if (row) Object.assign(row, extra, { time: row.time ?? item.updatedAt });
     else add({ uploadId: item.uploadId, title: item.title, time: item.updatedAt, bytes: null, ...extra });
   }
-  return rows.slice(0, maxRows).map((row) => {
+  return rows.map((row) => {
     const taskId = row.taskId ?? added.get(row.uploadId) ?? null;
     const state = taskId && row.state !== "failed" ? "added" : row.state;
     const out = { ...row, state, taskId };
     // checking the details needs the server, so the button appears only once it answers
     return { ...out, canCheck: state === "read" && serverUp(tutor), message: row.message ?? rowMessage(out, tutor) };
-  });
+  })
+    // A-008 (1A, WP-122): once it is a task, it leaves the list (it opens from its task until removed)
+    .filter((row) => row.state !== "added")
+    .slice(0, maxRows);
 }
 
 const PENDING_STATES = new Set(["sending", "sent", "waiting", "reading"]);

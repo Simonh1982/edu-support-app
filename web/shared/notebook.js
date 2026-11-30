@@ -20,6 +20,7 @@ export const KIND_FILTERS = Object.freeze([
 ]);
 
 export const NOTEBOOK_TEXT = Object.freeze({
+  delete: "Delete",
   heading: "Your notebook",
   searchLabel: "Search your notebook",
   searchHint: "Words from a title, a note or a source.",

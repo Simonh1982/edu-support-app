@@ -461,7 +461,7 @@ test("snapshotUploads keeps the failure reason and task id, and nothing else new
   assert.ok(list.every((u) => !("text" in u)));
 });
 
-test("the list shows reading, read, added and the reason for a failure", () => {
+test("the list shows reading, read and the reason for a failure; a brief that became a task leaves it (A-008)", () => {
   const uploads = [
     { uploadId: "up_pA-11111111", title: "Photo", status: "processing", updatedAt: null },
     { uploadId: "up_pB-22222222", title: "Photo", status: "done", updatedAt: null },
@@ -473,18 +473,17 @@ test("the list shows reading, read, added and the reason for a failure", () => {
   assert.equal(asleep["up_pB-22222222"].message, CAPTURE_MESSAGES.readLater);
   assert.equal(asleep["up_pB-22222222"].canCheck, false, "checking needs the tutor");
   assert.equal(asleep["up_fC-33333333"].message, FAILURE_MESSAGES["scanned-pdf"]);
-  assert.equal(asleep["up_tD-44444444"].message, CAPTURE_MESSAGES.added);
+  assert.equal(asleep["up_tD-44444444"], undefined, "it became a task, so it leaves the list (A-008 1A)");
 
   const awake = Object.fromEntries(mergeCaptures({ uploads, tutor: "ready" }).map((r) => [r.uploadId, r]));
   assert.equal(awake["up_pA-11111111"].message, CAPTURE_MESSAGES.reading);
   assert.equal(awake["up_pB-22222222"].canCheck, true);
-  assert.equal(awake["up_tD-44444444"].canCheck, false);
   const noAi = Object.fromEntries(mergeCaptures({ uploads, tutor: "readyNoAi" }).map((r) => [r.uploadId, r]));
   assert.equal(noAi["up_pA-11111111"].message, CAPTURE_MESSAGES.waiting, "the server is up but can't read");
   assert.equal(noAi["up_pB-22222222"].canCheck, true);
 
   const added = mergeCaptures({ uploads, tutor: "ready", added: new Map([["up_pB-22222222", "t_new_01"]]) });
-  assert.equal(added.find((r) => r.uploadId === "up_pB-22222222").state, "added");
+  assert.equal(added.find((r) => r.uploadId === "up_pB-22222222"), undefined, "confirmed on this device: it leaves the list too");
   assert.equal(needsPolling(mergeCaptures({ uploads: [uploads[0]] })), true, "keeps checking while reading");
   assert.equal(rowMessage({ state: "failed", failureReason: null }), CAPTURE_MESSAGES.couldNotRead);
 });
@@ -505,7 +504,7 @@ test("the queue shows a pasted brief at once, follows the tutor, and marks a bri
   assert.ok(pending.length > 0, "checks again for the reading");
   queue.setTutor("ready");
   queue.markAdded(uploadId, "t_new_01");
-  assert.equal(queue.rows()[0].message, CAPTURE_MESSAGES.added);
+  assert.equal(queue.rows().length, 0, "once a task, it leaves the list (A-008 1A)");
   queue.stop();
   assert.deepEqual(queue.rows(), []);
 });

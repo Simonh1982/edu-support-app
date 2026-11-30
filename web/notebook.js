@@ -8,6 +8,7 @@ import {
 } from "./shared/notebook.js";
 import { entryItem, make, noteForm } from "./notebook-parts.js";
 import { createSpellCheck } from "./spelling.js";
+import { askDelete } from "./delete.js";
 
 // the tutor answers (with or without AI): the same states as the conversation
 const READY_STATES = new Set(["ready", "readyNoAi"]);
@@ -90,6 +91,8 @@ export function createNotebook({ api, workerUrl, getTasks = () => [], onSignedOu
       if (ready && entry.type === "note" && state.open && state.full) {
         actions.push({ label: NOTEBOOK_TEXT.edit, action: "edit", disabled: Boolean(editor), onClick: () => edit(state.full) });
       }
+      // WP-122: Delete (the page asks first)
+      if (ready) actions.push({ label: NOTEBOOK_TEXT.delete, action: "delete", onClick: () => askDelete(doc, { type: "note", id: entry.id, name: entry.title ?? "" }) });
       return entryItem(doc, entry, { key: entry.id, taskTitle: taskTitle(entry.taskId), state, onToggle: toggle, actions });
     }));
   }

@@ -43,6 +43,7 @@ export const DRAFT_TEXT = Object.freeze({
   revise: "Submit a revised version",
   // the task panel's list
   panelHeading: "Your drafts for this task",
+  deleteDraft: "Delete this draft",
   panelCount: (n) => (n === 0 ? "Your drafts for this task" : `Your drafts for this task (${n})`),
   none: "No drafts yet.",
   add: "Add a draft",
