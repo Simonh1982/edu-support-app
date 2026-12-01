@@ -35,6 +35,7 @@ import {
 } from './tasks.js';
 import { mainPointFromAttempt, readPlan, planForTutor, fitLayout, checkPlanAdds } from './plan.js';
 import { reviewContext } from './drafts.js';
+import { BOOK_ROUTES, loadBooks, bookSectionsFor, booksInstruction } from './books.js';
 import {
   LEARN_INSTRUCTION, LEARN_OPEN_TASK_INSTRUCTION, CONFIDENCE, markingInstruction, openTaskForTopic, parseMark, parseQuestion,
   questionPath, questionView, saveAnswer, saveQuestion,
@@ -374,6 +375,10 @@ async function tutorCall(store, conv, { ctx, task, message, attempt, instruction
     .slice(0, CONVERSATION_LIMITS.topics);
   const extracts = curriculum ? topics.map((t) => topicExtract(curriculum, t)).filter(Boolean) : [];
   const settings = await loadProfileSettings({ storageDir: store.dir });
+  // his own books first (owner, 1 Dec 2026): the chapters and pages that cover this chat's topics
+  const bookText = BOOK_ROUTES.includes(conv.route) && curriculum
+    ? booksInstruction(bookSectionsFor(await loadBooks({ storageDir: store.dir }), curriculum, topics))
+    : '';
   // A-009: the preferred sites for this task's qualification (private settings), for "Start here"
   let webText = '';
   if (useWeb) {
@@ -392,7 +397,7 @@ async function tutorCall(store, conv, { ctx, task, message, attempt, instruction
     conversation: await recentTurns(store, conv),
     attempt,
     message,
-    instruction: [instruction, webText].filter(Boolean).join('\n'),
+    instruction: [instruction, bookText, webText].filter(Boolean).join('\n'),
   });
   const customTools = createReadTools({
     getCurriculum: () => curriculum,
