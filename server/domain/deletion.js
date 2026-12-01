@@ -37,7 +37,7 @@ async function names(store, rel) {
 }
 
 /** Every JSON record in a folder and its month folders: [{ rel, record }]. */
-async function scan(store, folder) {
+export async function scan(store, folder) {
   const out = [];
   for (const e of await names(store, folder)) {
     if (e.isDirectory() && /^\d{4}-\d{2}$/.test(e.name)) {
@@ -58,7 +58,7 @@ async function scan(store, folder) {
 }
 
 /** Removes an upload's record and its file. Returns the number of files removed. */
-async function removeUpload(store, upload) {
+export async function removeUpload(store, upload) {
   if (!upload) return 0;
   let n = 0;
   if (typeof upload.file === 'string' && /^uploads\/[A-Za-z0-9._-]+$/.test(upload.file)) { await store.remove(upload.file); n += 1; }
@@ -67,7 +67,7 @@ async function removeUpload(store, upload) {
 }
 
 /** Removes a conversation, its AI turns and the attempts they made. Returns the number of files. */
-async function removeChat(store, conv) {
+export async function removeChat(store, conv) {
   let n = 0;
   for (const t of conv.turns ?? []) {
     const p = aiTurnPath(t.turnId);

@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { createStore } from './store.js';
 import { gitEnv } from './git.js';
 import { buildSnapshot } from './snapshot.js';
+import { runRetention } from '../retention.js';
 import { SNAPSHOT_PATH } from './items.js';
 import { startInboxPoller } from './inbox.js';
 
@@ -73,6 +74,12 @@ export async function startStorage({
     log.log(`[storage] ready: ${store.status().detail}`);
     // the first event of every run, and the server's own check that it can write and push
     await store.logEvent('system.start');
+    // WP-123 (A-024): the retention clean-ups, before anything else reads the records
+    try {
+      await runRetention(store, { log });
+    } catch (err) {
+      log.error(`[retention] could not run: ${err.message}`);
+    }
     // take in captures the Worker saved while the Codespace slept, then keep checking (blueprint §4.4)
     if (inbox && typeof store.sync === 'function' && typeof store.move === 'function') {
       try {

@@ -62,9 +62,9 @@ export const SETTINGS_TEXT = Object.freeze({
   sees: (labels) => `Only those alerts. ${cap(labels.parent)} can't open your chats, work, notes or marks in the app.`,
   howLongHeading: "How long things are kept",
   howLong: (r) => [
-    `Chats, photos and files, and copies attached to sources, for a task: ${r.afterTaskDone} days after the task is first marked submitted or done.`,
+    `A task's chats, photos and files, and copies attached to its sources: ${r.afterTaskDone} days after the task is marked submitted or done. Using one of its chats starts the ${r.afterTaskDone} days again, and nothing goes while the task is active.`,
     `The same things with no task: ${r.noTask} days after they were last used or sent.`,
-    "Plans, drafts, feedback, notes, sources and your answers stay as your learning history.",
+    "Tasks, plans, drafts, feedback, notes, sources and your answers stay as your learning history.",
   ],
   deleteHeading: "Deleting things",
   deleting: (labels) => `You can delete chats, tasks, notes, sources, drafts, photos and files yourself, from the menu or their page. A backup copy stays in the app's history; ask ${labels.parent} if you want it erased completely.`,

@@ -41,7 +41,7 @@ test('his settings: learner only; known choices only; saved to the private setti
     assert.deepEqual(r.body.accessibility, ACCESSIBILITY_DEFAULTS);
     assert.deepEqual(r.body.presentation, { bullets: 'fewer' });
     assert.equal(r.body.labels.parent, 'Alex');
-    assert.deepEqual(r.body.retention, { afterTaskDone: 30, noTask: 60 });
+    assert.deepEqual(r.body.retention, { afterTaskDone: 60, noTask: 60 });
 
     const bad = async (body) => (await s.call('PATCH', '/api/settings', body)).status;
     assert.equal(await bad({ accessibility: { textSize: 'huge' } }), 400);
@@ -92,7 +92,7 @@ test('the page copies match the server: every accessibility and presentation cho
   assert.equal(ACCESSIBILITY_CHOICES.length, Object.keys(ACCESSIBILITY_OPTIONS).length);
   assert.deepEqual(PRESENTATION_CHOICES.map((e) => [e.key, Object.keys(e.choices)]), Object.entries(PRESENTATION_WORDINGS).map(([k, v]) => [k, Object.keys(v)]));
   const lines = SETTINGS_TEXT.howLong(RETENTION_DAYS).join(' ');
-  assert.match(lines, /30 days after the task is first marked submitted or done/);
+  assert.match(lines, /60 days after the task is marked submitted or done\. Using one of its chats starts the 60 days again/);
   assert.match(lines, /60 days/);
 });
 
@@ -115,7 +115,7 @@ test('Settings page: each change shows at once and is saved; the knows section u
   const page = createSettingsPage({
     doc,
     api: {
-      getSettings: async () => ({ kind: 'ok', body: { accessibility: { ...ACCESSIBILITY_DEFAULTS, textSize: 'large' }, presentation: { bullets: 'more' }, labels: { parent: 'Alex', parents: 'Alex and Sam' }, retention: { afterTaskDone: 30, noTask: 60 } } }),
+      getSettings: async () => ({ kind: 'ok', body: { accessibility: { ...ACCESSIBILITY_DEFAULTS, textSize: 'large' }, presentation: { bullets: 'more' }, labels: { parent: 'Alex', parents: 'Alex and Sam' }, retention: { afterTaskDone: 60, noTask: 60 } } }),
       updateSettings: async (b) => { sent.push(b); return { kind: 'ok', body: {} }; },
     },
     onAccessibility: (a) => shown.push(a),
@@ -149,7 +149,7 @@ test('Settings page: each change shows at once and is saved; the knows section u
   assert.match(k, /When Alex is told/);
   assert.match(k, /What Alex sees/);
   assert.match(k, /never your words/);
-  assert.match(k, /30 days after the task is first marked submitted or done/);
+  assert.match(k, /60 days after the task is marked submitted or done/);
   assert.match(k, /ask Alex if you want it erased completely/);
 });
 
