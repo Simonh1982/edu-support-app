@@ -14,7 +14,7 @@
 - **Private details** (personal settings, current units, the preferred-sites list) are in the private repository's `docs/private-notes.md`, never here.
 
 ## Phase 1 exit check (build spec §47.1, §57)
-- Passes §57's acceptance table, including **zero leaks on the test set** for the chosen models.
+- Passes §57's acceptance table (as changed by A-025: no next-step record), including **zero leaks on the test set** for the chosen models.
 - The learner uses it for real homework. **Real use can start now** (WP-113 is live).
 - **Follow-up with the learner after his first fortnight.**
 
@@ -144,9 +144,9 @@
 | 121 | public | "What the app knows about you" and settings | Presentation choices; accessibility screen; "What `{parent}` sees" preview; what's kept and for how long (include A-008 and attached copies) | 110, 104 | Done (STATE v93) |
 | 122 | public | Deletion | Delete items with derived material; links cleared; `<dialog>` with the §32.2 text. **Folded in (A-008 1A):** hide confirmed uploads in "Your photos and files" (or in an earlier tidy-up package, after Simon's navigation notes). Also removes a duplicate queued task if one appears | 115, 117 | Done (PR open). Owner's choices A1, B1, C2, D1 |
 | 123 | public | Retention clean-ups | `server/retention.js` at start-up (A-024): a task's chats, AI turns, photos and files, and attached source copies 60 days after the later of last marked submitted or done and last chat use (never while active); with no task, 60 days after last use or arrival. Tasks, plans, drafts, feedback, notes, sources and Learn answers kept | 105 | Done (STATE v95) |
-| 124 | public | Welcome, end of session, parent alert history | First-run welcome; end-of-session next step; parent alert history. (The Worker tidy-ups were done in WP-114f) | 112, 110 | To do (unblocked) |
+| 124 | public | ~~Welcome, end of session, parent alert history~~ | **Dropped (A-025, 1 Dec 2026):** no welcome or next step in phase 1; parent alert history moves to phase 5 (owner's reminder below) | 112, 110 | Dropped |
 | 125 | public | Test set to 40–60 cases | All §23.7 and C.3 categories; zero leaks. **Folded in:** tighten `ROUTE_SYSTEM` wellbeing levels; light-model route-choice cases at levels 0–3; route-aware cases | 104, 111–119 | To do |
-| 126 | public | Phase 1 acceptance run | Automated parts of §57; owner's manual checklist | all public | To do |
+| 126 | public | Phase 1 acceptance run | Automated parts of §57 (A-025: attempts and help used, no next steps); owner's manual checklist | all public | To do |
 
 ### WP-114f live check (17 Nov 2026, laptop; Simon short of time)
 | Step | Result |
@@ -188,6 +188,7 @@
 | ~~Rename the subject filters in the side menu~~ | **Done (1 Dec):** private `profile/subjects.json` |
 | ~~Side menu shows a single chat or task~~ | **Done:** WP-148 |
 | ~~Delete chats and tasks~~ | **Done:** WP-122 |
+| **Phase 5: parent alert history** (A-025) | Raise with Simon when phase 5 planning starts: a history of alerts (date and level only) on the parent page, alongside the summary and "View more detail". Dropped from phase 1 because the GitHub issues already give it |
 
 ### Private packages
 | WP | Repo | Title | Goal | Depends on | Status |
