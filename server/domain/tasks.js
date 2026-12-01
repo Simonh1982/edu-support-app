@@ -101,7 +101,7 @@ export function newTask(body, { curriculum = null, createdBy = 'learner', now = 
     ...f,
     anchors,
     sourceUploads: [...sourceUploads],
-    // the retention clock starts the first time the task is submitted or done (build spec §32.2)
+    // the retention clock starts when the task is marked submitted or done (A-024)
     completedAt: FINISHED_STAGES.includes(f.stage) ? ukIso(now) : null,
   }, { createdBy, now });
 }
@@ -114,7 +114,9 @@ export function applyTaskChanges(task, body, { curriculum = null, now = new Date
   const changed = Object.keys(f).filter((key) => JSON.stringify(f[key]) !== JSON.stringify(task[key] ?? null));
   if (changed.length === 0) return { task, changed, stage: null };
   const changes = Object.fromEntries(changed.map((key) => [key, f[key]]));
-  if (changed.includes('stage') && FINISHED_STAGES.includes(f.stage) && !task.completedAt) changes.completedAt = ukIso(now);
+  // A-024: the retention clock starts each time the task is marked submitted or done, and stops
+  // (cleared) when it goes back to an active stage
+  if (changed.includes('stage')) changes.completedAt = FINISHED_STAGES.includes(f.stage) ? ukIso(now) : null;
   const stage = changed.includes('stage') ? { from: task.stage ?? null, to: f.stage } : null;
   return { task: updateRecord(task, changes, { now }), changed, stage };
 }

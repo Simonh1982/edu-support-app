@@ -401,6 +401,20 @@ Build spec generated from master specification **v3.7** (31 October 2026). Curre
 
 ---
 
+### A-024: Things linked to a task are kept for 60 days after the last activity
+**Decided:** 1 December 2026 (owner, with WP-123 choices A1, B1, C1, D1). **Changes:** build spec §32.2 ("How long conversations are kept"); A-008 §1 and A-010 §3 (the 30-day period); blueprint §4.6 (retention table). **Workplan:** WP-123.
+
+**Why:** one period for everything, and nothing goes while he's still using a finished task.
+
+1. **One period: 60 days.** A task's chats (with their AI turns and attempts), its other AI turns, its photos and files, and the copies attached to its sources are removed 60 days after the **later** of: the task last being marked submitted or done, and a chat on it last being used.
+2. **The clock restarts** each time the task is marked submitted or done, and each time he uses a chat on it.
+3. **No clock while active.** Moving the task back to an active stage stops the countdown; it starts again from 60 days when the task is next marked submitted or done.
+4. **Things with no task:** chats go 60 days after they were last used (D1); photos and files 60 days after they arrived.
+5. **What goes with a chat (A1):** the conversation, its AI turns and its attempts; his answers to Learn questions stay.
+6. **Always kept:** tasks, plans, drafts (and the files they were read from), feedback, notes, sources and summaries.
+7. **No warning (B1)**: Settings explains the rule. **Runs for real from the start (C1)**, each time the server starts.
+8. **No restore** (owner, 1 Dec 2026): the task and its work stay, so a new chat does the job. Copies remain in the private repository's history until erased with the runbook.
+
 ## Folded into the build spec
 
 | Amendment | Decision | Now in |
