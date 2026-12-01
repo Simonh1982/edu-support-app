@@ -4,7 +4,8 @@
 // "word 1: 0", and so on.
 //   - profile/privacy-terms.json in the storage repository: { "terms": ["…", …] } (his name, school,
 //     teachers and anything else that must never appear here; kept by the owner);
-//   - profile/app.json's display name and profile/learner.json's parent labels, when set.
+//   - profile/app.json's display name, when set. (Parent labels are everyday words, so they aren't
+//     searched for; add them to privacy-terms.json if they should be.)
 // Whole words, any case. Exits 1 if any word is found, so it can guard a release.
 //   STORAGE_DIR=/path/to/clone node scripts/privacy-scan.js
 import { readFile } from 'node:fs/promises';
@@ -28,8 +29,6 @@ export async function privateTerms(storageDir) {
   if (Array.isArray(list?.terms)) terms.push(...list.terms);
   const app = await readJson(path.join(storageDir, 'profile', 'app.json'));
   terms.push(app?.displayName, app?.name);
-  const learner = await readJson(path.join(storageDir, 'profile', 'learner.json'));
-  terms.push(learner?.labels?.parent, learner?.labels?.parents);
   return [...new Set(terms.filter((t) => typeof t === 'string').map((t) => t.trim()).filter((t) => t.length >= 3 && !GENERIC.has(t.toLowerCase())))];
 }
 

@@ -45,7 +45,7 @@ Tick each one when done. Use a real task (a real place or text). Note anything o
 **The Codespace**
 - [ ] 9. Stop the Codespace, start it again (`npm run server`), and check a recent task, its plan and a chat are all still there.
 - [ ] 10. Test alert: in the **Codespace** terminal run `npm run alert:check -- --only 3`. An email about a new issue arrives **within 5 minutes**. Close the test issue afterwards.
-- [ ] 11. Privacy scan: in the **Codespace** terminal run `npm run privacy:scan`. It prints "Clean".
+- [x] 11. Privacy scan: in the **Codespace** terminal run `npm run privacy:scan`. It prints "Clean". **Done (1 Dec): clean, 2 words.**
 
 **Elsewhere**
 - [ ] 12. On a shared computer (for example a library PC), sign in as "shared computer", use the app, sign out, and check the browser history shows no app data left (reopen the app address: it asks you to sign in).

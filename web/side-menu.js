@@ -31,6 +31,7 @@ export function createSideMenu({ doc = document, root, onOpen = () => {}, onNewC
   let focus = null; // { kind, id } at the focus level
   let current = null; // { kind, id } open in the main window
   const open = { chats: false, tasks: false, topics: false, done: false };
+  let brandName = MENU_TEXT.appName; // the name he chose (private settings), once the snapshot gives it
 
   // WP-148: opening chats, tasks or topics closes the other two (Done sits inside tasks)
   function toggle(key, on) {
@@ -154,7 +155,7 @@ export function createSideMenu({ doc = document, root, onOpen = () => {}, onNewC
     const hadSearch = active?.classList?.contains?.("menu-search");
     const head = [];
     const brand = make(doc, "p", { className: "menu-brand" });
-    brand.append(make(doc, "span", { className: "menu-brand-mark", attrs: { "aria-hidden": "true" } }), make(doc, "span", { text: MENU_TEXT.appName }));
+    brand.append(make(doc, "span", { className: "menu-brand-mark", attrs: { "aria-hidden": "true" } }), make(doc, "span", { text: brandName }));
     const newChat = make(doc, "button", { className: "menu-new", attrs: { type: "button" } });
     newChat.append(icon(doc, "newc"), make(doc, "span", { text: MENU_TEXT.newChat }));
     newChat.addEventListener("click", () => onNewChat());
@@ -177,6 +178,8 @@ export function createSideMenu({ doc = document, root, onOpen = () => {}, onNewC
 
   return {
     setMenu(next) { menu = next; render(); },
+    /** The app's display name from private settings (co-design, C1); the public name stays "Study". */
+    setAppName(name) { if (typeof name === "string" && name.trim() && name.trim() !== brandName) { brandName = name.trim().slice(0, 40); render(); } },
     /** What is open in the main window, marked in the menu. */
     setCurrent(view) { current = view; render(); },
     /** The focus level (A-013 §3); null for the top level. */
