@@ -1079,6 +1079,9 @@ export function initChat({ doc = document, win = window } = {}) {
     els.signIn.hidden = true;
     els.shell.hidden = false;
     accessibility.start({ token, shared: sharedComputer }).catch(() => {});
+    // the display name he chose shows in the menu; the tab title and icon stay "Study" (public)
+    workerRequest({ workerUrl: config.workerUrl, path: "snapshot", token })
+      .then((r) => { if (r.kind === "ok") side?.setAppName?.(r.body?.appName); }).catch(() => {});
     render();
     side.render();
     loadMenu();

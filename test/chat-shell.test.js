@@ -192,3 +192,16 @@ test("WP-134a: sign-in, Try again and the pages from the menu's foot live on the
     assert.equal(existsSync(path.join(WEB, gone)), false, gone);
   }
 });
+
+test("the menu shows the display name from private settings once the snapshot gives it; Study until then", () => {
+  const { root, side } = menuOnPage();
+  const brand = () => root.all((e) => e.className === "menu-brand")[0].textContent;
+  assert.equal(brand(), "Study");
+  side.setAppName("  Invented Name  ");
+  assert.equal(brand(), "Invented Name");
+  side.setAppName(null);
+  side.setAppName("");
+  assert.equal(brand(), "Invented Name", "nothing usable keeps the name");
+  const app = readFileSync(new URL("../web/chat-app.js", import.meta.url), "utf8");
+  assert.match(app, /side\?\.setAppName\?\.\(r\.body\?\.appName\)/);
+});
