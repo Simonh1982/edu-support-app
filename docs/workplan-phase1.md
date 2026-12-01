@@ -151,6 +151,16 @@
 | 126b | owner | Phase 1 acceptance: owner's checklist | `docs/acceptance-phase1.md` checklist; worked through alongside phase 2 (owner's choice, 1 Dec 2026) | 126a | In progress (Simon) |
 | 126c | public | Phase 1 acceptance: evals | Zero leaks, help-first without complete answers (A-026), feedback actions, spelling 95%: with the Copilot allowance left at the end of December (reminder set for 27 Dec), together with WP-125 | 125 | To do (27 Dec) |
 
+### Revise (A-027; build spec phase 3, brought forward)
+| WP | Repo | Title | Scope | Depends on | Status |
+|---|---|---|---|---|---|
+| 150 | public | Learn and Revise area; Review the topic | Home chip "Learn and Revise"; the topic card's **Learn this topic** and **Revise this topic**; Review the topic (blurt first, overview with what was missed, quick checks); outside revision links in the learn skill | 119b | To do (rules first) |
+| 151 | public | Question banks and quizzes | 20 per topic, checked; rounds of 8 to 10; Learn's knowledge test and Revise's quiz; confidence; misconception tags; full explanations. **Mixed quizzes: agree the design with Simon first** | 150 | To do |
+| 152 | public | Exam-style questions | Shorter and longer questions; levels marking; model answer after his attempt (§23.4); his answer typed or as photos | 150 | To do |
+| 153 | public | Graphs and diagrams | Graphs from data drawn by the page (with a text description); a trial of labelled drawings | 150 | To do |
+| 154 | public | Flashcards | His own and the tutor's, per topic; Got it / Not yet; hard cards return sooner; a card from a notebook note | 150 | To do |
+| 155 | public | Revision order | Mocks as assessment tasks (topics proposed, he confirms); Surprise me; mastery labels; mixed practice | 151 | To do |
+
 ### WP-114f live check (17 Nov 2026, laptop; Simon short of time)
 | Step | Result |
 |---|---|
@@ -191,6 +201,7 @@
 | ~~Rename the subject filters in the side menu~~ | **Done (1 Dec):** private `profile/subjects.json` |
 | ~~Side menu shows a single chat or task~~ | **Done:** WP-148 |
 | ~~Delete chats and tasks~~ | **Done:** WP-122 |
+| **Past papers and mark schemes** (A-027 §6) | Raise once WP-152 (exam-style questions) is done: collect real past papers and mark schemes per subject, privately, to improve marking |
 | **Phase 5: parent alert history** (A-025) | Raise with Simon when phase 5 planning starts: a history of alerts (date and level only) on the parent page, alongside the summary and "View more detail". Dropped from phase 1 because the GitHub issues already give it |
 
 ### Private packages

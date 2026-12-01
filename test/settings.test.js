@@ -214,3 +214,10 @@ test('Settings sections fold (Simon, 1 Dec): closed by default, each heading in 
   assert.match(app, /col\.append\(folds\.access, folds\.present, folds\.units, folds\.knows\)/);
   assert.match(app, /chooseUnits: \(\) => \{ folds\.units\.open = true;/, 'Choose my options opens the units section');
 });
+
+test('the headings agree with a plural parent label', () => {
+  assert.equal(SETTINGS_TEXT.alertsHeading({ parent: 'Sam and Alex' }), 'When Sam and Alex are told');
+  assert.equal(SETTINGS_TEXT.seesHeading({ parent: 'Sam and Alex' }), 'What Sam and Alex see');
+  assert.equal(SETTINGS_TEXT.alertsHeading({ parent: 'a parent' }), 'When a parent is told');
+  assert.equal(SETTINGS_TEXT.seesHeading({ parent: 'Alex' }), 'What Alex sees');
+});
