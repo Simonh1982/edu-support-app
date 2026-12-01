@@ -16,6 +16,9 @@ import { readTask } from './tasks.js';
 export const SUPPORT_TYPES = Object.freeze(['hint', 'breakdown', 'pointer', 'explanation']);
 export const SUPPORT_OUTCOMES = Object.freeze(['tried-again', 'solved', 'gave-up']);
 export const CHECK_RESULTS = Object.freeze(['passed', 'regenerated', 'fallback']);
+// WP-126a (§57, A-025: "help used is recorded"): the kind of help each tutor reply gave, from the reply
+// contract (server/ai/prompt.js REPLY_CONTRACT). Anything else is saved as null.
+export const REPLY_TYPES = Object.freeze(['hint', 'breakdown', 'pointer', 'explanation', 'clarification', 'summary', 'feedback', 'other']);
 export const WORK_LIMITS = Object.freeze({ attemptText: 4000, learnerText: 8000, replyText: 20000 });
 const FEATURE_PATTERN = /^[a-z][a-z0-9-]{1,30}$/;
 
@@ -103,7 +106,7 @@ function planAddsField(list) {
 export function newAiTurn(fields, { now = new Date() } = {}) {
   plainObject(fields, 'AI turn');
   onlyKeys(fields, ['feature', 'role', 'model', 'taskId', 'topicId', 'attemptId', 'learnerText', 'text', 'tokens',
-    'credits', 'latencyMs', 'success', 'taskSpecific', 'checkResult', 'wellbeingLevel', 'sources', 'planCovers', 'stuck', 'buildUp', 'planAdds', 'questionId', 'answerTo'], 'AI turn');
+    'credits', 'latencyMs', 'success', 'taskSpecific', 'checkResult', 'wellbeingLevel', 'sources', 'planCovers', 'stuck', 'buildUp', 'planAdds', 'questionId', 'answerTo', 'replyType'], 'AI turn');
   if (typeof fields.feature !== 'string' || !FEATURE_PATTERN.test(fields.feature)) throw bad('feature is not valid');
   const role = oneOf(fields.role, 'role', ROLES, { required: true });
   if (typeof fields.model !== 'string' || fields.model.length > 80) throw bad('model is not valid');
@@ -133,6 +136,8 @@ export function newAiTurn(fields, { now = new Date() } = {}) {
     taskSpecific: flag(fields.taskSpecific, 'taskSpecific', false),
     checkResult: oneOf(fields.checkResult, 'checkResult', CHECK_RESULTS),
     wellbeingLevel: level,
+    // WP-126a: the kind of help a tutor reply gave (only on replies that say)
+    ...(REPLY_TYPES.includes(fields.replyType) ? { replyType: fields.replyType } : {}),
     // source cards shown with the reply (WP-114a); none are kept when the text isn't
     sources: keepText ? parseSources(fields.sources) : [],
     // WP-138: on planning replies only: the tutor's verdict on his plan, and whether he said he was stuck

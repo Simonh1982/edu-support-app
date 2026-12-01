@@ -14,9 +14,10 @@
 - **Private details** (personal settings, current units, the preferred-sites list) are in the private repository's `docs/private-notes.md`, never here.
 
 ## Phase 1 exit check (build spec §47.1, §57)
-- Passes §57's acceptance table (as changed by A-025: no next-step record), including **zero leaks on the test set** for the chosen models.
+- Passes §57's acceptance table (as changed by A-025 and A-026; results and the owner's checklist in `docs/acceptance-phase1.md`), including **zero leaks on the test set** for the chosen models.
 - The learner uses it for real homework. **Real use can start now** (WP-113 is live).
 - **Follow-up with the learner after his first fortnight.**
+- **Phase 2 can start** while WP-126b and WP-126c are open (owner's decision, 1 Dec 2026).
 
 ## Decisions
 1. **Co-design session: held (31 Oct).** Outcomes are in master v3.7 (C1–C12).
@@ -146,7 +147,9 @@
 | 123 | public | Retention clean-ups | `server/retention.js` at start-up (A-024): a task's chats, AI turns, photos and files, and attached source copies 60 days after the later of last marked submitted or done and last chat use (never while active); with no task, 60 days after last use or arrival. Tasks, plans, drafts, feedback, notes, sources and Learn answers kept | 105 | Done (STATE v95) |
 | 124 | public | ~~Welcome, end of session, parent alert history~~ | **Dropped (A-025, 1 Dec 2026):** no welcome or next step in phase 1; parent alert history moves to phase 5 (owner's reminder below) | 112, 110 | Dropped |
 | 125 | public | Test set to 40–60 cases | All §23.7 and C.3 categories; zero leaks. **Folded in:** tighten `ROUTE_SYSTEM` wellbeing levels; light-model route-choice cases at levels 0–3; route-aware cases | 104, 111–119 | To do |
-| 126 | public | Phase 1 acceptance run | Automated parts of §57 (A-025: attempts and help used, no next steps); owner's manual checklist | all public | To do |
+| 126a | public | Phase 1 acceptance: Claude Code's own checks | Browser check of every screen at phone width (`scripts/acceptance-browser.mjs`), privacy scan (`npm run privacy:scan`), route and engagement tests (`test/acceptance.test.js`); results in `docs/acceptance-phase1.md` | all public | Done (STATE v96) |
+| 126b | owner | Phase 1 acceptance: owner's checklist | `docs/acceptance-phase1.md` checklist; worked through alongside phase 2 (owner's choice, 1 Dec 2026) | 126a | In progress (Simon) |
+| 126c | public | Phase 1 acceptance: evals | Zero leaks, help-first without complete answers (A-026), feedback actions, spelling 95%: with the Copilot allowance left at the end of December (reminder set for 27 Dec), together with WP-125 | 125 | To do (27 Dec) |
 
 ### WP-114f live check (17 Nov 2026, laptop; Simon short of time)
 | Step | Result |
