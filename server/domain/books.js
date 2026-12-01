@@ -7,7 +7,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 export const BOOKS_FILE = 'profile/books.json';
-export const BOOK_ROUTES = Object.freeze(['research', 'learn', 'plan']);
+export const BOOK_ROUTES = Object.freeze(['research', 'learn', 'plan', 'revise']);
 export const BOOK_LIMITS = Object.freeze({ books: 10, sections: 200, label: 120, lines: 8 });
 
 const str = (v, max) => (typeof v === 'string' && v.trim() ? v.replace(/\s+/g, ' ').trim().slice(0, max) : null);

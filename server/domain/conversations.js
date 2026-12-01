@@ -241,6 +241,10 @@ export async function openConversation(store, id, { disengageAfter } = {}) {
 // WP-114h: the screen carries on from his latest conversation for a task, up to this many days after
 // it was last used (Simon, 17 Nov 2026: the same 60 days that unlinked conversations are kept).
 export const RESUME_DAYS = 60;
+// WP-150 (A-027): Learn this topic and Revise this topic share the knowledge checks, the open-task rule and saved questions
+export const LEARN_ROUTES = Object.freeze(['learn', 'revise']);
+// Revise is chosen with its button, never suggested from a message
+const SUGGEST_ROUTES = Object.freeze(ROUTES.filter((r) => r !== 'revise'));
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The UK months from `from` to `to`, newest first ("2026-11", "2026-10", ...), stepping a day at a time. */
@@ -442,9 +446,9 @@ async function answerFor(store, conv, { ctx, action, type = null, choice = null,
   const handle = requireAi(ctx.getAi);
   const task = conv.taskId ? await readTask(store, conv.taskId) : null;
   // WP-119a (A-023 §6): a learn chat on a topic with an open task is told about that task, and checked
-  const topicTask = conv.route === 'learn' && !task && conv.topicId ? await openTaskForTopic(store, conv.topicId) : null;
+  const topicTask = LEARN_ROUTES.includes(conv.route) && !task && conv.topicId ? await openTaskForTopic(store, conv.topicId) : null;
   const promptTask = task ?? topicTask;
-  const learnExtra = conv.route === 'learn'
+  const learnExtra = LEARN_ROUTES.includes(conv.route)
     ? [LEARN_INSTRUCTION, promptTask ? LEARN_OPEN_TASK_INSTRUCTION : '', answerTo ? markingInstruction(answerTo, { modelAnswer: !promptTask }) : ''].filter(Boolean).join('\n')
     : '';
   const planning = conv.route === 'plan' && Boolean(task);
@@ -634,7 +638,7 @@ export async function sendMessage(store, id, body, ctx = {}) {
     // WP-136 (A-015 §2), WP-140 (A-018 §2): planning and research don't wait for a go, so the ladder
     // doesn't apply on those routes
     // WP-119a (A-023 §1): nor does learn, so no route waits for a go now (the ladder code stays for later use)
-    const step = ladderStep(conv, helpKind(text.value), { taskLinked: Boolean(conv.taskId) && !['plan', 'research', 'review', 'learn'].includes(conv.route) });
+    const step = ladderStep(conv, helpKind(text.value), { taskLinked: Boolean(conv.taskId) && !['plan', 'research', 'review', ...LEARN_ROUTES].includes(conv.route) });
     // WP-119a (A-023 §4): his message may answer a question card in this chat, once, with his confidence
     let answerTo = null;
     if (body.answerTo !== undefined) {
@@ -731,7 +735,7 @@ export async function sendMessage(store, id, body, ctx = {}) {
     await saveChecks(store, conv, checks, now);
     // WP-119a (A-023 §4): a question the tutor set is saved as a Question item; his answer as an Answer
     let asked = null;
-    if (conv.route === 'learn' && !disclosure && checkResult !== 'fallback') {
+    if (LEARN_ROUTES.includes(conv.route) && !disclosure && checkResult !== 'fallback') {
       const q = parseQuestion(answer.question);
       if (q) {
         asked = await saveQuestion(store, q, {
@@ -790,7 +794,7 @@ export async function suggestRoute(store, body, ctx = {}) {
   }
   const message = textField(body.message, 'message', { max: WORK_LIMITS.attemptText, authors: ['learner'], defaultAuthor: 'learner' });
   const handle = ctx.getAi?.() ?? null;
-  if (!message || !handle?.ai || !handle.models?.light) return { route: null, options: [...ROUTES], by: 'none' };
+  if (!message || !handle?.ai || !handle.models?.light) return { route: null, options: [...SUGGEST_ROUTES], by: 'none' };
   const answer = await askRoute({
     ai: handle.ai, model: handle.models.light, message: message.value, ceiling: ctx.aiCeiling, log: ctx.log ?? console,
   });
@@ -800,7 +804,8 @@ export async function suggestRoute(store, body, ctx = {}) {
       success: answer.route !== null, wellbeingLevel: answer.wellbeingLevel,
     }, { now: ctx.now ?? new Date() });
   }
-  const out = { route: answer.route, options: routeOptions(answer.route, ROUTES), by: answer.route ? 'light' : 'none' };
+  const route = SUGGEST_ROUTES.includes(answer.route) ? answer.route : null;
+  const out = { route, options: routeOptions(route, SUGGEST_ROUTES), by: route ? 'light' : 'none' };
   // Above level 1 the conversation model writes the reply (blueprint §7.10): the screen sends his
   // message straight on, and that reply is the one rated, so the owner is alerted once.
   return isDisclosure(answer.wellbeingLevel) ? { ...out, sendNow: true } : out;

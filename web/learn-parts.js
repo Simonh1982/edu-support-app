@@ -5,7 +5,7 @@
 import { make } from "./notebook-parts.js";
 
 export const LEARN_TEXT = Object.freeze({
-  heading: "What would you like to learn?",
+  heading: "What would you like to learn or revise?",
   recent: "Recent topics",
   choose: "Choose a subject and topic",
   subject: "Subject",
@@ -13,16 +13,31 @@ export const LEARN_TEXT = Object.freeze({
   pickSubject: "Choose a subject",
   pickTopic: "Choose a topic",
   loadingTopics: "Loading the topics…",
-  use: "Use this topic",
+  // WP-150 (A-027 §2): the two ways into a topic
+  learnTopic: "Learn this topic",
+  reviseTopic: "Revise this topic",
+  learnMode: "Learn",
+  reviseMode: "Revise",
   orType: "Or just type what you'd like to learn below.",
-  chosen: (t) => `Topic: ${t}`,
+  chosen: (t, mode) => (mode === "revise" ? `Revise: ${t}` : mode === "learn" ? `Learn: ${t}` : `Topic: ${t}`),
   change: "Change topic",
   quick: "Quick introduction",
   sources: "Find useful sources",
   carryOn: "Continue previous work",
+  test: "Test my knowledge",
+  testText: (t) => `Test my knowledge of ${t}.`,
+  // Revise this topic (A-027 §3): Review the topic, blurt first
+  review: "Review the topic",
+  carryOnRevise: "Continue previous revision",
+  blurtLabel: (t) => `Write down everything you remember about ${t}. Rough notes are fine.`,
+  blurtHint: "Recalling it first is what makes it stick. The overview will show what you missed.",
+  blurtSend: "Show me the overview",
+  blurtSkip: "Skip, just show it",
+  reviewText: (t, blurt) => (blurt ? `Help me revise ${t}. Here's what I remember:\n\n${blurt}` : `Help me revise ${t}: give me an overview.`),
+  backToChoice: "Learn or revise instead",
   quickText: (t) => `Give me a quick introduction to ${t}.`,
   sourcesText: (t) => `Find me some good sources to learn about ${t}.`,
-  learnThis: "Learn this",
+  learnThis: "Learn this topic",
   studyingNow: "(studying now)",
   // question cards
   question: (n, of, marks) => [n && of ? `Question ${n} of ${of}` : "Question", `${marks} mark${marks === 1 ? "" : "s"}`].join(" · "),
@@ -48,9 +63,10 @@ function button(doc, text, { className = "secondary", onClick, attrs = {} } = {}
 }
 
 /**
- * The start card. state: { topic: { id, title } | null, subject, topics: [..] | null, loading }.
- * recent: [{ id, title }]; subjects: [{ id, label }]; canCarryOn(topicId) → boolean.
- * on: { pickTopic(topic), pickSubject(id), clearTopic(), quick(), sources(), carryOn() }.
+ * The start card. state: { topic: { id, title } | null, mode: null | "learn" | "revise", blurt: boolean,
+ * subject, topics: [..] | null, units, loading }. recent: [{ id, title }]; subjects: [{ id, label }];
+ * canCarryOn(topicId, route) → boolean. on: { pickTopic(topic, mode?), chooseMode(mode), pickSubject(id),
+ * clearTopic(), quick(), sources(), test(), carryOn(route), review(), sendReview(text), chooseUnits() }.
  */
 export function learnStart(doc, { state, recent = [], subjects = [], canCarryOn = () => false, ready = true, nudge = null, on }) {
   const box = make(doc, "section", { className: "learn-start", attrs: { "aria-labelledby": "learn-start-h" } });
@@ -62,13 +78,29 @@ export function learnStart(doc, { state, recent = [], subjects = [], canCarryOn 
     box.append(n);
   }
   if (state.topic) {
-    box.append(make(doc, "p", { className: "learn-chosen", text: LEARN_TEXT.chosen(state.topic.title) }));
+    const t = state.topic;
+    box.append(make(doc, "p", { className: "learn-chosen", text: LEARN_TEXT.chosen(t.title, state.mode) }));
     const row = make(doc, "div", { className: "learn-options" });
-    row.append(button(doc, LEARN_TEXT.quick, { className: "primary", onClick: on.quick, attrs: { id: "learn-quick" } }));
-    row.append(button(doc, LEARN_TEXT.sources, { onClick: on.sources }));
-    if (canCarryOn(state.topic.id)) row.append(button(doc, LEARN_TEXT.carryOn, { onClick: on.carryOn }));
+    if (!state.mode) {
+      // WP-150 (A-027 §2): learn it, or revise it
+      row.append(button(doc, LEARN_TEXT.learnTopic, { className: "primary", onClick: () => on.chooseMode("learn"), attrs: { id: "learn-learn" } }));
+      row.append(button(doc, LEARN_TEXT.reviseTopic, { className: "primary", onClick: () => on.chooseMode("revise"), attrs: { id: "learn-revise" } }));
+    } else if (state.mode === "learn") {
+      row.append(button(doc, LEARN_TEXT.quick, { className: "primary", onClick: on.quick, attrs: { id: "learn-quick" } }));
+      row.append(button(doc, LEARN_TEXT.sources, { onClick: on.sources }));
+      row.append(button(doc, LEARN_TEXT.test, { onClick: on.test, attrs: { id: "learn-test" } }));
+      if (canCarryOn(t.id, "learn")) row.append(button(doc, LEARN_TEXT.carryOn, { onClick: () => on.carryOn("learn") }));
+    } else if (!state.blurt) {
+      row.append(button(doc, LEARN_TEXT.review, { className: "primary", onClick: on.review, attrs: { id: "learn-review" } }));
+      if (canCarryOn(t.id, "revise")) row.append(button(doc, LEARN_TEXT.carryOnRevise, { onClick: () => on.carryOn("revise") }));
+    }
     for (const b of row.children) b.disabled = !ready;
-    box.append(row, button(doc, LEARN_TEXT.change, { className: "link-button", onClick: on.clearTopic }));
+    if (row.children.length) box.append(row);
+    if (state.mode === "revise" && state.blurt) box.append(blurtCard(doc, t, { ready, on }));
+    const links = make(doc, "div", { className: "learn-links" });
+    if (state.mode) links.append(button(doc, LEARN_TEXT.backToChoice, { className: "link-button", onClick: () => on.chooseMode(null) }));
+    links.append(button(doc, LEARN_TEXT.change, { className: "link-button", onClick: on.clearTopic }));
+    box.append(links);
   } else {
     if (recent.length) {
       box.append(make(doc, "p", { className: "card-sub", text: LEARN_TEXT.recent }));
@@ -110,17 +142,40 @@ export function learnStart(doc, { state, recent = [], subjects = [], canCarryOn 
         } else {
           for (const t of state.topics) topic.append(make(doc, "option", { text: t.title, attrs: { value: t.id } }));
         }
-        const use = button(doc, LEARN_TEXT.use, { className: "primary" });
-        use.disabled = true;
-        topic.addEventListener("change", () => { use.disabled = !topic.value; });
-        use.addEventListener("click", () => { const t = state.topics.find((x) => x.id === topic.value); if (t) on.pickTopic(t); });
-        pick.append(topic, use);
+        // WP-150 (A-027 §2): "Use this topic" becomes Learn this topic and Revise this topic
+        const both = make(doc, "div", { className: "learn-options" });
+        const go = (mode) => { const t = state.topics.find((x) => x.id === topic.value); if (t) on.pickTopic(t, mode); };
+        const learnB = button(doc, LEARN_TEXT.learnTopic, { className: "primary", onClick: () => go("learn") });
+        const reviseB = button(doc, LEARN_TEXT.reviseTopic, { className: "primary", onClick: () => go("revise") });
+        learnB.disabled = true;
+        reviseB.disabled = true;
+        topic.addEventListener("change", () => { learnB.disabled = !topic.value; reviseB.disabled = !topic.value; });
+        both.append(learnB, reviseB);
+        pick.append(topic, both);
       }
       box.append(pick);
     }
   }
   box.append(make(doc, "p", { className: "hint", text: LEARN_TEXT.orType }));
   return box;
+}
+
+/** WP-150 (A-027 §3): blurt first. He writes what he remembers (or skips), then the overview shows the gaps. */
+function blurtCard(doc, topic, { ready, on }) {
+  const f = make(doc, "form", { className: "card-form learn-blurt", attrs: { novalidate: "" } });
+  f.append(make(doc, "label", { text: LEARN_TEXT.blurtLabel(topic.title), attrs: { for: "learn-blurt" } }));
+  f.append(make(doc, "p", { className: "hint", text: LEARN_TEXT.blurtHint, attrs: { id: "learn-blurt-hint" } }));
+  const area = make(doc, "textarea", { attrs: { id: "learn-blurt", rows: "8", maxlength: "4000", "aria-describedby": "learn-blurt-hint" } });
+  f.append(area);
+  const row = make(doc, "div", { className: "actions" });
+  const send = make(doc, "button", { className: "primary", text: LEARN_TEXT.blurtSend, attrs: { type: "submit" } });
+  const skip = button(doc, LEARN_TEXT.blurtSkip, { onClick: () => on.sendReview("") });
+  send.disabled = !ready;
+  skip.disabled = !ready;
+  row.append(send, skip);
+  f.append(row);
+  f.addEventListener("submit", (e) => { e.preventDefault?.(); on.sendReview(String(area.value ?? "").trim()); });
+  return f;
 }
 
 /**

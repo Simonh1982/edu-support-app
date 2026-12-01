@@ -21,24 +21,62 @@ class El {
 const doc = { createElement: (t) => new El(t) };
 const buttons = (el) => el.all((e) => e.tagName === 'BUTTON');
 
-test('the start card: recent topics, choose a subject then a topic, then the three options', () => {
+test('the start card (WP-150, A-027): a topic, then Learn this topic or Revise this topic, then their options', () => {
   const calls = [];
   const on = new Proxy({}, { get: (_, k) => (...a) => calls.push([k, ...a]) });
-  let card = learnStart(doc, { state: { topic: null, subject: 'geo', topics: [{ id: 'geo-1-5', title: 'Tectonic hazard profiles' }] }, recent: [{ id: 'geo-1-4', title: 'Hazards, vulnerability, resilience and disaster' }], subjects: [{ id: 'geo', label: 'Geography' }], on });
+  const t5 = { id: 'geo-1-5', title: 'Tectonic hazard profiles' };
+  let card = learnStart(doc, { state: { topic: null, subject: 'geo', topics: [t5] }, recent: [{ id: 'geo-1-4', title: 'Hazards, vulnerability, resilience and disaster' }], subjects: [{ id: 'geo', label: 'Geography' }], on });
+  assert.equal(card.all((e) => e.tagName === 'H1')[0].textContent, 'What would you like to learn or revise?');
   buttons(card).find((b) => b.textContent === 'Hazards, vulnerability, resilience and disaster').listeners.click();
   assert.deepEqual(calls.at(-1), ['pickTopic', { id: 'geo-1-4', title: 'Hazards, vulnerability, resilience and disaster' }]);
+  // the topic list's "Use this topic" is now two buttons
   const topic = card.all((e) => e.attributes.id === 'learn-topic')[0];
-  const use = buttons(card).find((b) => b.textContent === LEARN_TEXT.use);
-  assert.equal(use.disabled, true);
+  const learnB = buttons(card).find((b) => b.textContent === LEARN_TEXT.learnTopic);
+  const reviseB = buttons(card).find((b) => b.textContent === LEARN_TEXT.reviseTopic);
+  assert.ok(learnB.disabled && reviseB.disabled);
+  assert.ok(!buttons(card).some((b) => b.textContent === 'Use this topic'));
   topic.value = 'geo-1-5';
   topic.listeners.change();
-  use.listeners.click();
-  assert.deepEqual(calls.at(-1), ['pickTopic', { id: 'geo-1-5', title: 'Tectonic hazard profiles' }]);
-  card = learnStart(doc, { state: { topic: { id: 'geo-1-5', title: 'Tectonic hazard profiles' } }, canCarryOn: () => false, on });
-  assert.deepEqual(buttons(card).map((b) => b.textContent), [LEARN_TEXT.quick, LEARN_TEXT.sources, LEARN_TEXT.change], 'no Continue without an earlier Learn chat');
-  card = learnStart(doc, { state: { topic: { id: 'geo-1-5', title: 'Tectonic hazard profiles' } }, canCarryOn: () => true, on });
+  reviseB.listeners.click();
+  assert.deepEqual(calls.at(-1), ['pickTopic', t5, 'revise']);
+  learnB.listeners.click();
+  assert.deepEqual(calls.at(-1), ['pickTopic', t5, 'learn']);
+  // a recent topic: choose how
+  card = learnStart(doc, { state: { topic: t5, mode: null }, on });
+  assert.deepEqual(buttons(card).map((b) => b.textContent), [LEARN_TEXT.learnTopic, LEARN_TEXT.reviseTopic, LEARN_TEXT.change]);
+  buttons(card)[1].listeners.click();
+  assert.deepEqual(calls.at(-1), ['chooseMode', 'revise']);
+  // Learn this topic: the options, with Test my knowledge (A1)
+  card = learnStart(doc, { state: { topic: t5, mode: 'learn' }, canCarryOn: () => false, on });
+  assert.deepEqual(buttons(card).map((b) => b.textContent), [LEARN_TEXT.quick, LEARN_TEXT.sources, LEARN_TEXT.test, LEARN_TEXT.backToChoice, LEARN_TEXT.change], 'no Continue without an earlier Learn chat');
+  card = learnStart(doc, { state: { topic: t5, mode: 'learn' }, canCarryOn: (id, route) => route === 'learn', on });
   assert.ok(buttons(card).some((b) => b.textContent === LEARN_TEXT.carryOn));
   assert.equal(LEARN_TEXT.quickText('Tectonic hazard profiles'), 'Give me a quick introduction to Tectonic hazard profiles.');
+  assert.equal(LEARN_TEXT.testText('Tectonic hazard profiles'), 'Test my knowledge of Tectonic hazard profiles.');
+  // Revise this topic: Review the topic (B1: nothing that isn't built yet)
+  card = learnStart(doc, { state: { topic: t5, mode: 'revise' }, canCarryOn: (id, route) => route === 'revise', on });
+  assert.match(card.textContent, /Revise: Tectonic hazard profiles/);
+  assert.deepEqual(buttons(card).map((b) => b.textContent), [LEARN_TEXT.review, LEARN_TEXT.carryOnRevise, LEARN_TEXT.backToChoice, LEARN_TEXT.change]);
+  buttons(card)[1].listeners.click();
+  assert.deepEqual(calls.at(-1), ['carryOn', 'revise']);
+  buttons(card)[0].listeners.click();
+  assert.deepEqual(calls.at(-1), ['review']);
+});
+
+test('Review the topic (A-027 §3): blurt first, or skip; what is sent', () => {
+  const calls = [];
+  const on = new Proxy({}, { get: (_, k) => (...a) => calls.push([k, ...a]) });
+  const card = learnStart(doc, { state: { topic: { id: 'geo-1-5', title: 'Tectonic hazard profiles' }, mode: 'revise', blurt: true }, on });
+  const area = card.all((e) => e.attributes.id === 'learn-blurt')[0];
+  assert.ok(area, 'a box to write in');
+  assert.match(card.textContent, /Write down everything you remember about Tectonic hazard profiles\. Rough notes are fine\./);
+  area.value = '  Magnitude, depth, speed of onset; Pacific ring of fire  ';
+  card.all((e) => e.tagName === 'FORM')[0].listeners.submit({ preventDefault() {} });
+  assert.deepEqual(calls.at(-1), ['sendReview', 'Magnitude, depth, speed of onset; Pacific ring of fire']);
+  buttons(card).find((b) => b.textContent === LEARN_TEXT.blurtSkip).listeners.click();
+  assert.deepEqual(calls.at(-1), ['sendReview', '']);
+  assert.equal(LEARN_TEXT.reviewText('Tectonic hazard profiles', ''), 'Help me revise Tectonic hazard profiles: give me an overview.');
+  assert.equal(LEARN_TEXT.reviewText('Tectonic hazard profiles', 'Magnitude'), "Help me revise Tectonic hazard profiles. Here's what I remember:\n\nMagnitude");
 });
 
 test('the question card: his answer, one tap for how sure he is (the server\'s words), Check my answer; answered once', () => {
@@ -82,6 +120,8 @@ test('the topics route lists a subject\'s topics from the course outline; the pa
   const app = read('web/chat-app.js');
   assert.match(app, /if \(view\.kind === "new" && pendingRoute === "learn"\)/);
   assert.match(app, /const extra = \{ answerTo: q\.id, timeMs:/);
-  assert.match(app, /LEARN_TEXT\.learnThis/);
+  assert.match(app, /LEARN_TEXT\.learnTopic\], \["revise", LEARN_TEXT\.reviseTopic\]/, 'the topic page offers both');
+  assert.match(app, /sendReview: \(blurt\) => sendText\(LEARN_TEXT\.reviewText\(learn\.topic\.title, blurt\), \{ topicId: learn\.topic\.id, route: "revise" \}\)/);
+  assert.match(app, /if \(pendingRoute === "learn" && learn\.mode === "revise"\) return "revise";/);
   assert.doesNotMatch(read('web/learn-parts.js'), /innerHTML|confirm\(/);
 });

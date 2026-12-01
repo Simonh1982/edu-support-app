@@ -10,7 +10,8 @@ import { fileURLToPath } from 'node:url';
 export const SKILLS_DIR = fileURLToPath(new URL('../../skills/', import.meta.url));
 export const CORE_SKILL = 'core';
 // Phase 1 conversation routes (build spec §9, §12): research, plan, review, learn.
-export const ROUTES = Object.freeze(['research', 'plan', 'review', 'learn']);
+// WP-150 (A-027): 'revise' is Revise this topic in the Learn and Revise area.
+export const ROUTES = Object.freeze(['research', 'plan', 'review', 'learn', 'revise']);
 export const PROFILE_FILES = Object.freeze({
   learner: 'profile/learner.json',
   toneExamples: 'profile/tone-examples.md',

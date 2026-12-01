@@ -154,7 +154,7 @@
 ### Revise (A-027; build spec phase 3, brought forward)
 | WP | Repo | Title | Scope | Depends on | Status |
 |---|---|---|---|---|---|
-| 150 | public | Learn and Revise area; Review the topic | Home chip "Learn and Revise"; the topic card's **Learn this topic** and **Revise this topic**; Review the topic (blurt first, overview with what was missed, quick checks); outside revision links in the learn skill | 119b | To do (rules first) |
+| 150 | public | Learn and Revise area; Review the topic | Home chip "Learn and Revise"; the topic card's **Learn this topic** and **Revise this topic**; Review the topic (blurt first, overview with what was missed, quick checks); outside revision links in the learn skill | 119b | Done (STATE v99) |
 | 151 | public | Question banks and quizzes | 20 per topic, checked; rounds of 8 to 10; Learn's knowledge test and Revise's quiz; confidence; misconception tags; full explanations. **Mixed quizzes: agree the design with Simon first** | 150 | To do |
 | 152 | public | Exam-style questions | Shorter and longer questions; levels marking; model answer after his attempt (§23.4); his answer typed or as photos | 150 | To do |
 | 153 | public | Graphs and diagrams | Graphs from data drawn by the page (with a text description); a trial of labelled drawings | 150 | To do |

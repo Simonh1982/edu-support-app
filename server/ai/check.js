@@ -133,6 +133,9 @@ export const FALLBACK_REPLIES = Object.freeze({
   review: 'That answer got too close to rewriting your work, so I\'ve held it back. Here\'s a next step instead: '
     + 'choose the paragraph you\'re least sure about and tell me what it\'s trying to show. I\'ll tell you how well '
     + 'it does that against the question.',
+  revise: 'That answer got too close to your task, so I\'ve held it back. Here\'s a next step instead: write down '
+    + 'the three things you remember best about this topic, then check them against your notes or the specification. '
+    + 'Tell me which one you\'re least sure of and we\'ll go over it.',
   learn: 'That answer got too close to your task, so I\'ve held it back. Here\'s a next step instead: tell me in a '
     + 'sentence what you understand about this topic so far, however rough, and I\'ll build from there. Your '
     + 'saved notes and the specification are good places to start.',
@@ -146,7 +149,8 @@ export function needsCheck({ route, taskId = null, type = null } = {}) {
   if (route === 'plan' || route === 'review') return true;
   if (!taskId) return false;
   // WP-119a (A-023 §6): learn on a task's topic is checked too
-  return route === 'research' || route === 'learn' || type === 'explanation';
+  // WP-150 (A-027): revise on a task's topic likewise
+  return route === 'research' || route === 'learn' || route === 'revise' || type === 'explanation';
 }
 
 function taskLines(task) {
