@@ -10,7 +10,7 @@ import { WAKE_MESSAGES, createWaker, tutorPanel } from "./shared/wake.js";
 import { createApi } from "./shared/api.js";
 import { createAccessibility } from "./shared/accessibility.js";
 import { SETTINGS_TEXT } from "./shared/settings.js";
-import { createSettingsPage } from "./settings.js";
+import { createSettingsPage, settingsFolds } from "./settings.js";
 import {
   HELPLINES, ROUTE_LABELS, TALK_MESSAGES, checkMessage, learnerLine, routeForStage, showsCare,
   talkErrorMessage, turnFromReply, turnsFromServer, PLAN_ADD_TEXT,
@@ -116,6 +116,8 @@ export function initChat({ doc = document, win = window } = {}) {
   const accessibility = createAccessibility({ workerUrl: config.workerUrl, root: doc.documentElement, local });
   // WP-121: Settings' Accessibility, How the tutor presents things, and What the app knows about you
   const settingsPage = createSettingsPage({ api, doc, onAccessibility: (a) => accessibility.use(a), failed: (r) => (r.kind === "auth" ? (signedOut(), "") : talkErrorMessage(r).message) });
+  // Simon's request (1 Dec 2026): each Settings section folds, so the page opens as a short list
+  const folds = settingsFolds(doc, settingsPage, unitsPage.element, UNITS_TEXT.heading);
   const phone = () => win.matchMedia?.("(max-width: 719px)").matches === true;
   const cards = createChatCards({
     doc, api, workerUrl: config.workerUrl, getToken: () => token, isReady: () => ready, resizeImage,
@@ -536,7 +538,7 @@ export function initChat({ doc = document, win = window } = {}) {
           quick: () => sendText(LEARN_TEXT.quickText(learn.topic.title), { topicId: learn.topic.id }),
           sources: () => sendText(LEARN_TEXT.sourcesText(learn.topic.title), { topicId: learn.topic.id }),
           carryOn: () => { const c = lastLearnChat(learn.topic.id); if (c) openItem("chat", c.id); },
-          chooseUnits: () => show({ kind: "settings" }),
+          chooseUnits: () => { folds.units.open = true; show({ kind: "settings" }); folds.units.scrollIntoView?.({ block: "start" }); },
         },
       }));
       return [col];
@@ -626,7 +628,7 @@ export function initChat({ doc = document, win = window } = {}) {
     if (sharedComputer) col.append(make(doc, "p", { className: "hint", text: CHAT_TEXT.sharedNote }));
     // WP-121 (B1): Accessibility, How the tutor presents things, Your subjects and units (WP-120),
     // What the app knows about you
-    col.append(settingsPage.access, settingsPage.present, unitsPage.element, settingsPage.knows);
+    col.append(folds.access, folds.present, folds.units, folds.knows);
     return [col];
   }
 

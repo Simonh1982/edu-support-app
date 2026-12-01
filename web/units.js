@@ -66,13 +66,13 @@ export function createUnitsPage({ api, doc = document, onSaved = () => {}, faile
   function subjectPart(s) {
     const d = draftOf(s);
     const box = make(doc, "section", { className: "units-subject", attrs: { "aria-labelledby": `units-${s.qualId}-h` } });
-    box.append(make(doc, "h2", { text: s.label, attrs: { id: `units-${s.qualId}-h` } }));
+    box.append(make(doc, "h3", { text: s.label, attrs: { id: `units-${s.qualId}-h` } }));
     const optional = s.units.filter((u) => u.kind === "optional");
     if (optional.length) box.append(make(doc, "p", { className: s.complete ? "hint" : "units-incomplete", text: s.complete ? UNITS_TEXT.complete : UNITS_TEXT.incomplete(s.chosen, s.toChoose ?? optional.length), attrs: { role: "status" } }));
 
     const mandatory = s.units.filter((u) => u.kind === "mandatory");
     if (mandatory.length) {
-      box.append(make(doc, "h3", { text: UNITS_TEXT.compulsory }));
+      box.append(make(doc, "h4", { text: UNITS_TEXT.compulsory }));
       const ul = make(doc, "ul", { className: "units-list" });
       for (const u of mandatory) {
         const li = make(doc, "li");
@@ -83,7 +83,7 @@ export function createUnitsPage({ api, doc = document, onSaved = () => {}, faile
     }
 
     if (optional.length) {
-      box.append(make(doc, "h3", { text: UNITS_TEXT.options(s.toChoose) }));
+      box.append(make(doc, "h4", { text: UNITS_TEXT.options(s.toChoose) }));
       const grouped = new Set(s.groups.flat());
       // either/or pairs: one radio group each, with "Not decided yet"
       for (const [i, all] of s.groups.entries()) {
@@ -146,7 +146,8 @@ export function createUnitsPage({ api, doc = document, onSaved = () => {}, faile
   }
 
   function render() {
-    const parts = [make(doc, "h2", { className: "units-heading", text: UNITS_TEXT.heading, attrs: { id: "units-h" } }), make(doc, "p", { className: "hint", text: UNITS_TEXT.intro })];
+    // the heading "Your subjects and units" (id units-h) is in the Settings fold around this section
+    const parts = [make(doc, "p", { className: "hint", text: UNITS_TEXT.intro })];
     if (!subjects) parts.push(make(doc, "p", { className: "hint", text: note || UNITS_TEXT.loading, attrs: { role: "status" } }));
     else for (const s of subjects) parts.push(subjectPart(s));
     element.replaceChildren(...parts);

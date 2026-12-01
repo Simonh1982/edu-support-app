@@ -1204,7 +1204,7 @@ html:has(.chat-page) {
 
 /* WP-120 (A-005): Your subjects and units */
 .units-page {
-  margin-top: 1.5rem;
+  margin-top: 0.5rem;
 }
 .units-subject {
   margin: 1rem 0;
@@ -1212,11 +1212,11 @@ html:has(.chat-page) {
   border: var(--border-width) solid color-mix(in srgb, var(--muted) 55%, transparent);
   border-radius: 0.8rem;
 }
-.units-subject h2 {
+.units-subject h3 {
   margin: 0 0 0.4rem;
   font-size: 1.15em;
 }
-.units-subject h3 {
+.units-subject h4 {
   margin: 0.8rem 0 0.3rem;
   font-size: 1em;
 }
@@ -1272,13 +1272,54 @@ html:has(.chat-page) {
   margin: 0 0 0.3rem;
 }
 
-/* WP-121: Settings */
-.settings-section {
-  margin: 1.5rem 0;
+/* WP-121: Settings; each section folds (Simon's request, 1 Dec 2026) */
+.settings-fold {
+  margin: 0.6rem 0;
+  border: var(--border-width) solid color-mix(in srgb, var(--muted) 55%, transparent);
+  border-radius: 0.8rem;
 }
-.settings-section h2 {
-  margin: 0 0 0.4rem;
-  font-size: 1.2em;
+.settings-fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 3rem;
+  padding: 0.4rem 1rem;
+  cursor: pointer;
+  list-style: none;
+}
+.settings-fold > summary::-webkit-details-marker {
+  display: none;
+}
+/* the arrow is drawn, and turns when open: it is decoration, the open state is announced by the browser */
+.settings-fold > summary::before {
+  content: "";
+  flex: none;
+  width: 0.55em;
+  height: 0.55em;
+  border-right: 0.15em solid currentColor;
+  border-bottom: 0.15em solid currentColor;
+  transform: rotate(-45deg);
+}
+.settings-fold[open] > summary::before {
+  transform: rotate(45deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .settings-fold > summary::before {
+    transition: transform 0.15s ease;
+  }
+}
+.settings-fold > summary h2 {
+  margin: 0;
+  font-size: 1.15em;
+}
+.settings-fold > summary:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 0.8rem;
+}
+.settings-fold > :not(summary) {
+  margin: 0;
+  padding: 0 1rem 1rem;
 }
 .settings-knows h3 {
   margin: 1rem 0 0.3rem;

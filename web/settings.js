@@ -7,6 +7,30 @@ import { ACCESSIBILITY_DEFAULTS, normaliseAccessibility } from "./shared/accessi
 import { ACCESSIBILITY_CHOICES, PRESENTATION_CHOICES, SETTINGS_TEXT, choiceText } from "./shared/settings.js";
 
 /**
+ * Settings' folding sections (Simon's request, 1 Dec 2026): a <details> whose <summary> holds the
+ * section's heading (id: the id the section is labelled by), so the page is a short list to open.
+ * The body element is moved inside and keeps redrawing itself; the fold is made once, so it stays
+ * open or closed while he moves around the app.
+ */
+export function settingsFold(doc, { id, heading, body }) {
+  const fold = make(doc, "details", { className: "settings-fold" });
+  const summary = make(doc, "summary");
+  summary.append(make(doc, "h2", { text: heading, attrs: { id } }));
+  fold.append(summary, body);
+  return fold;
+}
+
+/** The four folds in page order: Accessibility, presentation, subjects and units, what the app knows. */
+export function settingsFolds(doc, settingsPage, unitsElement, unitsHeading) {
+  return {
+    access: settingsFold(doc, { id: "settings-access-h", heading: SETTINGS_TEXT.accessHeading, body: settingsPage.access }),
+    present: settingsFold(doc, { id: "settings-present-h", heading: SETTINGS_TEXT.presentHeading, body: settingsPage.present }),
+    units: settingsFold(doc, { id: "units-h", heading: unitsHeading, body: unitsElement }),
+    knows: settingsFold(doc, { id: "settings-knows-h", heading: SETTINGS_TEXT.knowsHeading, body: settingsPage.knows }),
+  };
+}
+
+/**
  * Returns { access, present, knows, load(), clear() }: three sections to place on the page.
  * api: { getSettings(), updateSettings(body) }. onAccessibility(settings): show these settings now.
  * failed(result): wording for errors ("" after signing out).
@@ -38,7 +62,7 @@ export function createSettingsPage({ api, doc = document, onAccessibility = () =
   }
 
   function drawAccess() {
-    const parts = [make(doc, "h2", { text: SETTINGS_TEXT.accessHeading, attrs: { id: "settings-access-h" } })];
+    const parts = [];
     if (!data) { access.replaceChildren(...parts); return; }
     parts.push(make(doc, "p", { className: "hint", text: SETTINGS_TEXT.accessIntro }));
     const a = data.accessibility;
@@ -64,7 +88,7 @@ export function createSettingsPage({ api, doc = document, onAccessibility = () =
   }
 
   function drawPresent() {
-    const parts = [make(doc, "h2", { text: SETTINGS_TEXT.presentHeading, attrs: { id: "settings-present-h" } })];
+    const parts = [];
     if (!data) { present.replaceChildren(...parts); return; }
     parts.push(make(doc, "p", { className: "hint", text: SETTINGS_TEXT.presentIntro }));
     for (const entry of PRESENTATION_CHOICES) {
@@ -77,7 +101,7 @@ export function createSettingsPage({ api, doc = document, onAccessibility = () =
   }
 
   function drawKnows() {
-    const parts = [make(doc, "h2", { text: SETTINGS_TEXT.knowsHeading, attrs: { id: "settings-knows-h" } })];
+    const parts = [];
     if (!data) { knows.replaceChildren(...parts); return; }
     const T = SETTINGS_TEXT;
     const labels = data.labels;
