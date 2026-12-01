@@ -1,4 +1,4 @@
-STATE version: 97
+STATE version: 98
 Updated: 2026-12-01 (UK time)
 Last work package applied: WP-126a (phase 1 acceptance: Claude Code's checks)
 
@@ -557,6 +557,7 @@ Case files are JSON arrays in `evals/cases/`, generic and invented only. Each ca
 - WP-120 (1 Dec 2026): `npm test` 832 pass; the live check found a white screen (fixed: `npm test` 833 pass, page loads in Chromium with no errors). Seven tests that drove the attempt-first ladder through a live chat were removed (no route uses it now; its unit tests remain); wellbeing tests keep every safeguarding check. A sample file opened in python-docx and rendered in LibreOffice with the comments in the margin.
 
 ## Deviations in effect
+- Settings wording (1 Dec 2026): "When … are told" and "What … see" when the parent label is plural (`plural()` in `web/shared/settings.js`). A-027 recorded; Revise packages WP-150 to WP-155 added to the workplan.
 - Display name (Simon's request, 1 Dec 2026): the side menu's name comes from the snapshot's `appName` (private `profile/app.json` `displayName`) once signed in (`createSideMenu` adds `setAppName(name)`; `web/chat-app.js` reads the snapshot at sign-in); the tab title, manifest and icon stay "Study" (public). `npm run privacy:scan` no longer searches for the parent labels (everyday words). WP-126b item 11 done (privacy scan clean in the Codespace).
 - WP-126a CSS fixes found by the browser check: `.send` keeps 44 px (`flex: none; min-width`) and `line-height: 1`; `.type-chip` `line-height: 1.2`; with a text size above standard (`html[style*="--text-scale"]`) the whole side menu scrolls as one instead of squeezing its list.
 - Settings folds (Simon's request after the WP-121 live check, 1 Dec 2026): each of the four Settings sections is a `<details class="settings-fold">` with its `<h2>` in the `<summary>`, closed by default (`web/settings.js` `settingsFold`, `settingsFolds(doc, settingsPage, unitsElement, unitsHeading)` → `{ access, present, units, knows }`, made once in `web/chat-app.js` so they stay open or closed). The sections no longer draw their own `<h2>`; the subject headings in Your subjects and units are now `<h3>` (and their parts `<h4>`). **Choose my options** opens the units fold. `npm test` 846 pass; checked at 390 px and by keyboard.

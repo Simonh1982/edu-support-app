@@ -433,6 +433,25 @@ Build spec generated from master specification **v3.7** (31 October 2026). Curre
 2. **Measured by:** zero leaks on the test set for the chosen models (§23.7), with the live check running on assignment replies, as for the leak row.
 3. **Checked by:** the evals (WP-126c).
 
+### A-027: Revise comes before the EPQ, in one "Learn and Revise" area
+**Decided:** 1 December 2026 (owner; choices A1, B1 with 20 questions per topic and outside links, C1, D1). **Changes:** build spec §47.1 (phase order), §12 and §13 (Learn something and Revise something), §19 (focus sessions), Appendix A.4; blueprint phase plan. **Workplan:** WP-150 to WP-155.
+
+**Why:** the owner's priority: revision tools are the most useful next step, and longer exam answers carry the most marks.
+
+1. **Phase order.** Revise (build spec phase 3) comes next. EPQ and deeper review (phase 2) waits until the EPQ starts; until then, phase 1's research and notebook cover it.
+2. **One area.** The home screen chip "Learn something" becomes **Learn and Revise**. The same subject and topic picker opens; "Use this topic" becomes two buttons, **Learn this topic** and **Revise this topic**.
+   - **Learn this topic:** today's options (quick introduction, find sources and the rest), plus a **knowledge test** that starts a quiz.
+   - **Revise this topic:** **Review the topic**, **Quiz**, **Flashcards**, **Exam-style questions**.
+3. **Review the topic.** A fuller overview than the quick introduction, for a topic already met. Blurt first: the learner writes what he remembers (optional), then the overview highlights what was missed, then two or three quick checks.
+4. **Quizzes (A1, B1).** A bank of about **20 questions per topic**, generated the first time and checked by a second model before use. Variants of a question with different data are fine. A round is **8 to 10** questions from the bank. The same quiz serves Learn and Revise. **Mixed quizzes** across a wider area are wanted; their design is agreed with the owner before any quiz is built (WP-151).
+5. **Wrong answers:** the full explanation straight away (§13.3), a misconception tag, and the topic comes back sooner.
+6. **Exam-style questions:** shorter (about 1 to 6 marks) and longer (for example 9, 12 and 20 marks), marked against levels using the curriculum's assessment objectives and command words (C1). A model answer only after his attempt (§23.4). Real past papers and mark schemes can be added later (owner's reminder).
+7. **Graphs and diagrams:** the tutor can describe a graph as data and the page draws it (for example climate graphs, hydrographs, population pyramids, waveforms, envelopes), with a text description. Labelled drawings are tried and judged before being promised.
+8. **Flashcards:** his own and the tutor's, per topic, editable, marked by author; **Got it** and **Not yet**, with hard cards returning sooner.
+9. **Mocks (D1):** a mock is a task of kind assessment with its date and subject; the app proposes the topics for him to confirm, and they move up the revision order.
+10. **Outside links:** the tutor suggests good online revision tools and question banks on the topic, after his books and preferred sources.
+11. **Left out for now (owner's choice):** a break prompt and the focus timer; inferences (the 20-week ones).
+
 ## Folded into the build spec
 
 | Amendment | Decision | Now in |

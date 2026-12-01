@@ -22,6 +22,8 @@ export const PRESENTATION_CHOICES = Object.freeze([
 ]);
 
 const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+// "Sam and Alex are told", "a parent is told": the verb agrees with the label
+const plural = (label) => /\band\b|\s&\s/i.test(label ?? "");
 
 export const SETTINGS_TEXT = Object.freeze({
   heading: "Settings",
@@ -55,10 +57,10 @@ export const SETTINGS_TEXT = Object.freeze({
   keptWhere: "They're kept in a private store that only the app and the person who looks after it can open.",
   tutorHeading: "What the tutor is sent",
   tutor: "Only what the chat you're in needs: the task or topic, your recent messages, the notes and sources that go with it, and how you like things presented. Never your other tasks, your history or anything in this section.",
-  alertsHeading: (labels) => `When ${labels.parent} is told`,
+  alertsHeading: (labels) => `When ${labels.parent} ${plural(labels.parent) ? "are" : "is"} told`,
   alerts: (labels) => `If something you type sounds like you're upset about something personal, or might not be safe, the app lets ${labels.parent} know. The alert gives the date and how serious it seemed, never your words, and those messages aren't saved.`,
   alertsNote: "The app can get this wrong either way, so if something's wrong, talk to someone you trust.",
-  seesHeading: (labels) => `What ${labels.parent} sees`,
+  seesHeading: (labels) => `What ${labels.parent} ${plural(labels.parent) ? "see" : "sees"}`,
   sees: (labels) => `Only those alerts. ${cap(labels.parent)} can't open your chats, work, notes or marks in the app.`,
   howLongHeading: "How long things are kept",
   howLong: (r) => [
