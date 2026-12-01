@@ -12,7 +12,7 @@ import { loadProfileSettings, PRESENTATION_WORDINGS } from '../server/ai/prompt.
 import { RETENTION_DAYS } from '../server/config.js';
 import { ACCESSIBILITY_OPTIONS, ACCESSIBILITY_DEFAULTS, createAccessibility } from '../web/shared/accessibility.js';
 import { ACCESSIBILITY_CHOICES, PRESENTATION_CHOICES, SETTINGS_TEXT } from '../web/shared/settings.js';
-import { createSettingsPage } from '../web/settings.js';
+import { createSettingsPage, settingsFolds } from '../web/settings.js';
 
 async function setup() {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'settings-'));
@@ -145,7 +145,7 @@ test('Settings page: each change shows at once and is saved; the knows section u
   await flush();
   assert.deepEqual(sent.at(-1), { accessibility: { reducedMotion: true } });
   const k = page.knows.textContent;
-  assert.match(k, /What the app knows about you/);
+  assert.match(k, /^What's kept/, 'its heading is in the fold around it');
   assert.match(k, /When Alex is told/);
   assert.match(k, /What Alex sees/);
   assert.match(k, /never your words/);
@@ -193,4 +193,24 @@ test('the page script makes the settings sections after the api and accessibilit
   const at = app.indexOf('createSettingsPage({ api');
   assert.ok(app.indexOf('const api = createApi(') < at && app.indexOf('const accessibility = createAccessibility(') < at);
   assert.ok(!app.includes('ask the person who looks after the app'), 'the old Settings text has gone');
+});
+
+test('Settings sections fold (Simon, 1 Dec): closed by default, each heading in its summary, bodies kept', () => {
+  const page = createSettingsPage({ doc, api: { getSettings: async () => ({ kind: 'error' }), updateSettings: async () => ({ kind: 'ok' }) } });
+  const units = new El('section');
+  const folds = settingsFolds(doc, page, units, 'Your subjects and units');
+  assert.deepEqual(Object.keys(folds), ['access', 'present', 'units', 'knows']);
+  for (const [key, id, heading] of [['access', 'settings-access-h', 'Accessibility'], ['present', 'settings-present-h', 'How the tutor presents things'], ['units', 'units-h', 'Your subjects and units'], ['knows', 'settings-knows-h', 'What the app knows about you']]) {
+    const f = folds[key];
+    assert.equal(f.tagName, 'DETAILS');
+    assert.ok(!f.open && !('open' in f.attributes), `${key} starts closed`);
+    const [summary, body] = f.children;
+    assert.equal(summary.tagName, 'SUMMARY');
+    assert.deepEqual([summary.children[0].tagName, summary.children[0].attributes.id, summary.children[0].textContent], ['H2', id, heading]);
+    assert.equal(body, key === 'units' ? units : page[key], 'the section itself, which keeps redrawing');
+  }
+  assert.equal(page.access.all((c) => c.tagName === 'H2').length, 0, 'no second heading inside');
+  const app = readFileSync(new URL('../web/chat-app.js', import.meta.url), 'utf8');
+  assert.match(app, /col\.append\(folds\.access, folds\.present, folds\.units, folds\.knows\)/);
+  assert.match(app, /chooseUnits: \(\) => \{ folds\.units\.open = true;/, 'Choose my options opens the units section');
 });
