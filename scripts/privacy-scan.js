@@ -16,8 +16,8 @@ import { DEFAULT_STORAGE_DIR } from '../server/storage/index.js';
 
 const run = promisify(execFile);
 const REPO = fileURLToPath(new URL('..', import.meta.url));
-// generic words that are fine to appear (a parent label such as "Mum" is not identifying)
-const GENERIC = new Set(['mum', 'dad', 'mum and dad', 'a parent', 'your parents', 'parent', 'parents', 'study']);
+// the app's own default words, which are fine to appear
+const GENERIC = new Set(['a parent', 'your parents', 'parent', 'parents', 'study']);
 
 const readJson = async (file) => { try { return JSON.parse(await readFile(file, 'utf8')); } catch { return null; } };
 
