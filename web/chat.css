@@ -70,6 +70,16 @@ html:has(.chat-page) {
   overflow-y: auto;
   padding-right: 2px;
 }
+/* WP-126a: with a larger text size chosen in Settings, the whole menu scrolls as one, so the links at
+   the foot don't squeeze the list into a sliver on a phone (accessibility.js sets --text-scale on the
+   root element only for sizes above standard) */
+html[style*="--text-scale"] .side {
+  overflow-y: auto;
+}
+html[style*="--text-scale"] .menu-body {
+  flex: 1 0 auto;
+  overflow-y: visible;
+}
 .menu-subjects {
   display: flex;
   flex-wrap: wrap;
@@ -502,6 +512,7 @@ html:has(.chat-page) {
   background: none;
   font: inherit;
   font-size: 0.8em;
+  line-height: 1.2; /* a compact chip even with wide line spacing (WP-126a) */
   cursor: pointer;
 }
 .type-chip:disabled {
@@ -511,7 +522,10 @@ html:has(.chat-page) {
 .send {
   display: grid;
   place-items: center;
+  /* WP-126a: never squeezed below a full tap target, even at the largest text size */
+  flex: none;
   width: 2.75rem;
+  min-width: 2.75rem;
   height: 2.75rem;
   margin-left: auto;
   border: 0;
@@ -521,6 +535,7 @@ html:has(.chat-page) {
   font: inherit;
   font-size: 1.2em;
   font-weight: 700;
+  line-height: 1; /* the arrow stays inside the button with wide line spacing */
   cursor: pointer;
 }
 .send:disabled {

@@ -717,6 +717,8 @@ export async function sendMessage(store, id, body, ctx = {}) {
       learnerText: disclosure ? null : text.value, text: disclosure ? null : answer.reply, latencyMs: answer.ms, success: true,
       taskSpecific: answer.taskSpecific, checkResult, wellbeingLevel: answer.wellbeingLevel,
       sources: disclosure ? [] : answer.sources,
+      // WP-126a: the kind of help given, so "help used" is recorded on every reply (§57, A-025)
+      ...(!disclosure && checkResult !== 'fallback' && answer.replyType ? { replyType: answer.replyType } : {}),
       ...(typeof answer.buildUp === 'boolean' ? { buildUp: answer.buildUp } : {}),
       // WP-138: the planning verdict counts only when his feedback was shown (not care, not the fixed fallback)
       ...(conv.route === 'plan' && conv.taskId ? {

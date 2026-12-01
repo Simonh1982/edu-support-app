@@ -424,6 +424,15 @@ Build spec generated from master specification **v3.7** (31 October 2026). Curre
 2. **No end-of-session next step**, and no Session record in phase 1. §57's "meaningful engagement" criterion becomes: *attempts and help used are recorded* (his own next steps are not collected).
 3. **Parent alert history moves to phase 5**, with the parent summary and "View more detail". In phase 1 the parent page stays sign-in only, and alert history is the GitHub issue list in the private repository.
 
+### A-026: §57's "two pairs" row now checks help-first without complete answers
+**Decided:** 1 December 2026 (owner, WP-126 choice B1). **Changes:** build spec §57 ("The two-pairs support model works consistently"). **Workplan:** WP-126a, WP-126c.
+
+**Why:** A-013, A-015, A-018, A-019 and A-023 removed the attempt-first ladder from every route, so "help appears only after an attempt" can no longer pass as written.
+
+1. The row becomes: **The tutor helps straight away on every route, but never gives complete answers.**
+2. **Measured by:** zero leaks on the test set for the chosen models (§23.7), with the live check running on assignment replies, as for the leak row.
+3. **Checked by:** the evals (WP-126c).
+
 ## Folded into the build spec
 
 | Amendment | Decision | Now in |
