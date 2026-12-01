@@ -10,6 +10,13 @@ const DEFAULT_AI_DAILY_CEILING = 300;
 // "idk"-style answers in one conversation before replies get shorter (build spec §34; a setting)
 const DEFAULT_DISENGAGE_AFTER = 3;
 
+// How long things are kept (build spec §32.2; A-008, A-010). The clean-ups that apply these are
+// WP-123; Settings' "What the app knows about you" shows them now (WP-121, owner's choice C1).
+export const RETENTION_DAYS = Object.freeze({
+  afterTaskDone: 30, // chats, photos and files, and attached source copies linked to a task: from when it's first submitted or done
+  noTask: 60, // the same, linked to no task: from when they were last used or received
+});
+
 function positiveInt(value, fallback) {
   const n = Number(value);
   return Number.isInteger(n) && n > 0 ? n : fallback;

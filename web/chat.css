@@ -1272,6 +1272,57 @@ html:has(.chat-page) {
   margin: 0 0 0.3rem;
 }
 
+/* WP-121: Settings */
+.settings-section {
+  margin: 1.5rem 0;
+}
+.settings-section h2 {
+  margin: 0 0 0.4rem;
+  font-size: 1.2em;
+}
+.settings-knows h3 {
+  margin: 1rem 0 0.3rem;
+  font-size: 1em;
+}
+.settings-field label {
+  display: block;
+  margin: 0.7rem 0 0.25rem;
+  font-weight: 600;
+}
+.settings-field select {
+  width: 100%;
+  max-width: 24rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.6rem;
+  border: var(--border-width) solid var(--muted);
+  border-radius: 0.5rem;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-size: max(16px, 1em);
+}
+.settings-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  margin-top: 0.7rem;
+}
+.settings-check input {
+  width: 1.4rem;
+  height: 1.4rem;
+  flex: none;
+}
+.settings-check label {
+  font-weight: 600;
+}
+.settings-access .secondary {
+  margin-top: 0.6rem;
+}
+.settings-section .status:empty {
+  display: none;
+}
+
 /* WP-122 (§32.2): Delete */
 .menu-row {
   display: flex;
