@@ -189,5 +189,14 @@ export function createAccessibility({ workerUrl, root, local = null, fetchImpl =
     clearAccessibility(local);
   }
 
-  return { start, refresh, stop };
+  /** WP-121: show settings he has just chosen (or just loaded from the server), and keep them on this device. */
+  function use(settings) {
+    generation += 1; // a snapshot read already on its way is older than this choice
+    const s = normaliseAccessibility(settings);
+    applyAccessibility(root, s);
+    saveAccessibility(local, s, { shared });
+    return s;
+  }
+
+  return { start, refresh, stop, use };
 }

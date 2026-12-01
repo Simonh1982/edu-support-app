@@ -20,6 +20,7 @@ import { gatherThoughts, commentOnPlan } from './domain/gather.js';
 import { buildNotes } from './domain/notes-export.js';
 import { listUnits, updateUnits, topicsByUnit } from './domain/units.js';
 import { deleteItem } from './domain/deletion.js';
+import { getSettings, updateSettings } from './domain/settings.js';
 
 const ID = '([A-Za-z0-9][A-Za-z0-9_-]{0,99})';
 const LEARNER = Object.freeze(['learner']);
@@ -71,6 +72,9 @@ export const API_ROUTES = Object.freeze([
   route('POST', '/api/delete', 'deleteItem'),
   route('GET', '/api/units', 'listUnits'),
   route('PATCH', `/api/units/${ID}`, 'updateUnits'),
+  // WP-121: his accessibility and presentation choices, and what the app keeps (learner only)
+  route('GET', '/api/settings', 'getSettings'),
+  route('PATCH', '/api/settings', 'updateSettings'),
   route('PATCH', `/api/conversations/${ID}`, 'renameChat'),
   route('GET', `/api/tasks/${ID}/plan`, 'getPlan'),
   route('PATCH', `/api/tasks/${ID}/plan`, 'updatePlan'),
@@ -224,6 +228,12 @@ const HANDLERS = {
   },
   async updateUnits({ store, params: [id], body, curriculum }) {
     return { status: 200, body: { subject: await updateUnits(store, curriculum, id, object(body)) } };
+  },
+  async getSettings({ store }) {
+    return { status: 200, body: await getSettings(store) };
+  },
+  async updateSettings({ store, body }) {
+    return { status: 200, body: await updateSettings(store, object(body)) };
   },
   async findGaps({ store, params: [id], ctx }) {
     return { status: 200, body: await findGaps(store, id, ctx) };

@@ -9,6 +9,8 @@ import {
 import { WAKE_MESSAGES, createWaker, tutorPanel } from "./shared/wake.js";
 import { createApi } from "./shared/api.js";
 import { createAccessibility } from "./shared/accessibility.js";
+import { SETTINGS_TEXT } from "./shared/settings.js";
+import { createSettingsPage } from "./settings.js";
 import {
   HELPLINES, ROUTE_LABELS, TALK_MESSAGES, checkMessage, learnerLine, routeForStage, showsCare,
   talkErrorMessage, turnFromReply, turnsFromServer, PLAN_ADD_TEXT,
@@ -46,7 +48,7 @@ export const CHAT_TEXT = Object.freeze({
   rename: "Rename this chat",
   renamed: "Chat renamed.",
   settingsHeading: "Settings",
-  settingsText: "Your text size, colours, font and motion settings are set up for you, and this page uses them. To change them, ask the person who looks after the app.",
+  settingsText: SETTINGS_TEXT.intro,
   sharedNote: "You're on a shared computer. Nothing is saved here, and you'll be signed out after 4 hours or when you close this tab.",
   takingYou: "Taking you to GitHub…",
   chatsAbout: (n) => `Chats about this task (${n})`,
@@ -112,6 +114,8 @@ export function initChat({ doc = document, win = window } = {}) {
   doc.addEventListener("app:delete", (e) => deleter?.ask(e.detail));
   const unitsPage = createUnitsPage({ api, doc, onSaved: () => { loadMenu(); learn.incomplete = undefined; }, failed: (r) => (r.kind === "auth" ? (signedOut(), "") : talkErrorMessage(r).message) });
   const accessibility = createAccessibility({ workerUrl: config.workerUrl, root: doc.documentElement, local });
+  // WP-121: Settings' Accessibility, How the tutor presents things, and What the app knows about you
+  const settingsPage = createSettingsPage({ api, doc, onAccessibility: (a) => accessibility.use(a), failed: (r) => (r.kind === "auth" ? (signedOut(), "") : talkErrorMessage(r).message) });
   const phone = () => win.matchMedia?.("(max-width: 719px)").matches === true;
   const cards = createChatCards({
     doc, api, workerUrl: config.workerUrl, getToken: () => token, isReady: () => ready, resizeImage,
@@ -254,7 +258,7 @@ export function initChat({ doc = document, win = window } = {}) {
     if (next.kind === "task") panelFor(next.id);
     if (next.kind === "topic") topicNotes.load(next.id);
     if (next.kind === "notebook") notebook?.show();
-    if (next.kind === "settings") unitsPage.load();
+    if (next.kind === "settings") { settingsPage.load(); unitsPage.load(); }
     renaming = false;
     setText(els.note, "");
     side.setCurrent(next.kind === "chat" || next.kind === "task" || next.kind === "topic" ? next : null);
@@ -620,8 +624,9 @@ export function initChat({ doc = document, win = window } = {}) {
     const col = make(doc, "div", { className: "column page" });
     col.append(make(doc, "h1", { text: CHAT_TEXT.settingsHeading, attrs: { tabindex: "-1" } }), make(doc, "p", { text: CHAT_TEXT.settingsText }));
     if (sharedComputer) col.append(make(doc, "p", { className: "hint", text: CHAT_TEXT.sharedNote }));
-    // WP-120 (A-005): Your subjects and units (learner only)
-    col.append(unitsPage.element);
+    // WP-121 (B1): Accessibility, How the tutor presents things, Your subjects and units (WP-120),
+    // What the app knows about you
+    col.append(settingsPage.access, settingsPage.present, unitsPage.element, settingsPage.knows);
     return [col];
   }
 

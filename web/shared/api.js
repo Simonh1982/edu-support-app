@@ -141,6 +141,8 @@ export function createApi({
     deleteItem: (body) => call("api/delete", { method: "POST", body }),
     listUnits: () => call("api/units"),
     updateUnits: (qualId, body) => call(`api/units/${encodeURIComponent(qualId)}`, { method: "PATCH", body }),
+    getSettings: () => call("api/settings"),
+    updateSettings: (body) => call("api/settings", { method: "PATCH", body }),
     listTopics: (qualId) => call(`api/curriculum/topics?qualId=${encodeURIComponent(qualId)}`),
     listDrafts: (taskId) => call(`api/tasks/${encodeURIComponent(taskId)}/drafts`),
     addDraft: (taskId, body) => call(`api/tasks/${encodeURIComponent(taskId)}/drafts`, { method: "POST", body }),
