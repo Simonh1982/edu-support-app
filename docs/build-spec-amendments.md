@@ -415,6 +415,15 @@ Build spec generated from master specification **v3.7** (31 October 2026). Curre
 7. **No warning (B1)**: Settings explains the rule. **Runs for real from the start (C1)**, each time the server starts.
 8. **No restore** (owner, 1 Dec 2026): the task and its work stay, so a new chat does the job. Copies remain in the private repository's history until erased with the runbook.
 
+### A-025: No first-run welcome or end-of-session next step; parent alert history moves to phase 5
+**Decided:** 1 December 2026 (owner). **Changes:** build spec §56 (phase 1 scope), §57 ("The app can record meaningful engagement"), Appendix A.4 (Session record); blueprint §10.7 (parent page, phase 1). **Workplan:** WP-124 (dropped); WP-126.
+
+**Why:** the learner hasn't started using the app; the owner has shown it to him and explained in person what the tutor won't do and the safety alerts. The tutor already ends its replies with an action, and he would close the tab rather than fill in a next step. Alerts already reach the owner by email as GitHub issues, which serve as their history.
+
+1. **No first-run welcome** in phase 1. The alert rule (§32.1, "told in advance") is covered by the owner's explanation and Settings' "What the app knows about you" (WP-121).
+2. **No end-of-session next step**, and no Session record in phase 1. §57's "meaningful engagement" criterion becomes: *attempts and help used are recorded* (his own next steps are not collected).
+3. **Parent alert history moves to phase 5**, with the parent summary and "View more detail". In phase 1 the parent page stays sign-in only, and alert history is the GitHub issue list in the private repository.
+
 ## Folded into the build spec
 
 | Amendment | Decision | Now in |
