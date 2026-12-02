@@ -554,7 +554,7 @@ Case files are JSON arrays in `evals/cases/`, generic and invented only. Each ca
 - WP-148 (1 Dec 2026): `npm test` 824 pass; live check passed after a fresh Pages run.
 - WP-119a and WP-119b (1 Dec 2026): `npm test` 828 pass.
 - WP-122 (1 Dec 2026, before the live check): `npm test` 837 pass; the page loads in Chromium with no errors.
-- WP-150 (1 Dec 2026): `npm test` 862 pass; browser check 27 screen checks pass (adds the Learn and Revise card with the blurt box), no page errors.
+- WP-150 (1 Dec 2026): live check passed (Simon, 2 Dec: works as planned). `npm test` 862 pass; browser check 27 screen checks pass (adds the Learn and Revise card with the blurt box), no page errors.
 - WP-126a (1 Dec 2026): browser check 24 screen checks pass (after the CSS fixes below), keyboard 25 stops all marked, nothing animating with reduced motion, shared-computer sign-out leaves nothing; privacy scan clean (2 private words, full history of 224 commits); `npm test` 853 pass.
 - WP-123 (1 Dec 2026): `npm test` 851 pass. A read-only trial on a copy of the private data: nothing removed today or in 45 days; 3 chats with no task in 70 days.
 - WP-121 (1 Dec 2026): `npm test` 845 pass; the page loads in Chromium with no errors; the Settings sections checked at 390 px (no sideways scroll).

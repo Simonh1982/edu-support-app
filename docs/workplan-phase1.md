@@ -154,7 +154,7 @@
 ### Revise (A-027; build spec phase 3, brought forward)
 | WP | Repo | Title | Scope | Depends on | Status |
 |---|---|---|---|---|---|
-| 150 | public | Learn and Revise area; Review the topic | Home chip "Learn and Revise"; the topic card's **Learn this topic** and **Revise this topic**; Review the topic (blurt first, overview with what was missed, quick checks); outside revision links in the learn skill | 119b | Done (STATE v99) |
+| 150 | public | Learn and Revise area; Review the topic | Home chip "Learn and Revise"; the topic card's **Learn this topic** and **Revise this topic**; Review the topic (blurt first, overview with what was missed, quick checks); outside revision links in the learn skill | 119b | Done (STATE v99); live check passed (2 Dec) |
 | 151 | public | Question banks and quizzes | 20 per topic, checked; rounds of 8 to 10; Learn's knowledge test and Revise's quiz; confidence; misconception tags; full explanations. **Mixed quizzes: agree the design with Simon first** | 150 | To do |
 | 152 | public | Exam-style questions | Shorter and longer questions; levels marking; model answer after his attempt (§23.4); his answer typed or as photos | 150 | To do |
 | 153 | public | Graphs and diagrams | Graphs from data drawn by the page (with a text description); a trial of labelled drawings | 150 | To do |
@@ -201,6 +201,7 @@
 | ~~Rename the subject filters in the side menu~~ | **Done (1 Dec):** private `profile/subjects.json` |
 | ~~Side menu shows a single chat or task~~ | **Done:** WP-148 |
 | ~~Delete chats and tasks~~ | **Done:** WP-122 |
+| **Task page fixes** (owner, 2 Dec 2026) | Raise once the Revise packages (WP-150 to WP-155) are done: the task's question always shows near the top of the task page and the task side panel; the due date can be changed |
 | **Past papers and mark schemes** (A-027 §6) | Raise once WP-152 (exam-style questions) is done: collect real past papers and mark schemes per subject, privately, to improve marking |
 | **Phase 5: parent alert history** (A-025) | Raise with Simon when phase 5 planning starts: a history of alerts (date and level only) on the parent page, alongside the summary and "View more detail". Dropped from phase 1 because the GitHub issues already give it |
 
