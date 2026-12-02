@@ -644,6 +644,7 @@ html[style*="--text-scale"] .menu-body {
   width: 2.75rem;
   height: 2.75rem;
   font-size: 1.5em;
+  line-height: 1; /* WP-150: the + stays inside the button with wide line spacing */
 }
 .plus-menu {
   position: absolute;

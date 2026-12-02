@@ -187,7 +187,7 @@ test('AI turns keep source cards, except at wellbeing levels 2–3', () => {
 
 test('research and learn: web tools offered (allowed list only); other routes never; the tutor decides', async () => {
   const { call, task, start, store, m } = await setup();
-  assert.deepEqual(WEB_ROUTES, ['research', 'learn']);
+  assert.deepEqual(WEB_ROUTES, ['research', 'learn', 'revise']);
   const c = await start({ route: 'research', taskId: task.id });
   const r = await call('POST', `/api/conversations/${c.id}/messages`, { text: 'invented first go' });
   assert.equal(r.status, 201);

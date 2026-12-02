@@ -20,6 +20,8 @@ export const MENU_TEXT = Object.freeze({
   done: (n) => `Done (${n})`,
   showAll: (n) => `Show all ${n}`,
   noTask: "no task",
+  // WP-150 (C1): Learn and Revise chats say which they are, instead of "no task"
+  routeWord: Object.freeze({ learn: "Learn", revise: "Revise" }),
   noChats: "No chats yet",
   noTopics: "No topics yet",
   notLinked: "Not linked to a task",
@@ -38,7 +40,7 @@ export const MENU_TEXT = Object.freeze({
   closeMenu: "Close the menu",
   greeting: "What do you need help with today?",
   chipTask: "Start a new task",
-  chipLearn: "Learn something",
+  chipLearn: "Learn and Revise",
   chipDue: "What's due?",
   menuEmpty: "Your chats, tasks and topics appear here.",
   // WP-122: the side menu's delete buttons ("Delete <name>")

@@ -55,7 +55,7 @@ export function createSideMenu({ doc = document, root, onOpen = () => {}, onNewC
     row.append(b, del);
     return row;
   }
-  const chatItem = (c) => item("chat", c.id, c.name, `${whenLabel(c.updatedAt, now())}${c.taskId ? "" : ` · ${MENU_TEXT.noTask}`}`);
+  const chatItem = (c) => item("chat", c.id, c.name, `${whenLabel(c.updatedAt, now())}${c.taskId ? "" : ` · ${MENU_TEXT.routeWord[c.route] ?? MENU_TEXT.noTask}`}`);
   const taskItem = (t) => { const due = dueLabel(t.deadline, now()); return item("task", t.id, t.title, `${t.subject ? `${t.subject} · ` : ""}${due.text}`, { soon: due.soon && !["submitted", "done"].includes(t.stage) }); };
   const subjectLabel = (qualId) => menu.subjects.find((s) => s.id === qualId)?.label ?? "";
   const topicItem = (t) => item("topic", t.id, t.title, [subjectLabel(t.qualId), whenLabel(t.lastWorked, now())].filter(Boolean).join(" · "));

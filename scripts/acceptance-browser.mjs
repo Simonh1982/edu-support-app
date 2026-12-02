@@ -181,6 +181,17 @@ async function openScreen(page, screen, ids) {
     if (!(await item.isVisible().catch(() => false))) await page.click(`[data-section="${section}"]`).catch(() => {});
     await item.click();
   }
+  if (screen === 'learn-revise') {
+    // WP-150: the Learn and Revise card, a topic, Revise this topic, Review the topic (the blurt card)
+    await page.click('button.chip:has-text("Learn and Revise")');
+    await page.click('.learn-choose summary');
+    await page.selectOption('#learn-subject', 'geo');
+    await page.waitForSelector('#learn-topic');
+    await page.selectOption('#learn-topic', { index: 1 });
+    await page.click('button:has-text("Revise this topic")');
+    await page.click('#learn-review');
+    await page.waitForSelector('#learn-blurt');
+  }
   if (screen === 'notebook' || screen === 'files') await foot(screen);
   if (screen === 'settings') { await foot('settings'); await page.evaluate(() => document.querySelectorAll('details.settings-fold').forEach((d) => { d.open = true; })); }
   await page.waitForTimeout(700);
@@ -191,7 +202,7 @@ const SETTINGS = {
   largest: { textSize: 'largest', lineSpacing: 'wider', paragraphSpacing: 'wider', font: 'dyslexia-friendly' },
   'dark-high': { theme: 'dark', contrast: 'high' },
 };
-const SCREENS = ['home', 'menu', 'all-tasks', 'chat', 'task', 'notebook', 'files', 'settings'];
+const SCREENS = ['home', 'menu', 'all-tasks', 'chat', 'task', 'learn-revise', 'notebook', 'files', 'settings'];
 
 async function main() {
   const report = { phone: [], errors: [], keyboard: null, motion: null, shared: null };

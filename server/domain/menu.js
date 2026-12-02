@@ -13,7 +13,7 @@ import { topicDescription } from '../curriculum.js';
 
 export const SUBJECTS_FILE = 'profile/subjects.json';
 export const MENU_LIMITS = Object.freeze({ chats: 300, tasks: 200, topics: 200, label: 24, name: 60, snapshot: 100 });
-export const ROUTE_WORDS = Object.freeze({ research: 'research', plan: 'plan', review: 'review', learn: 'learn' });
+export const ROUTE_WORDS = Object.freeze({ research: 'research', plan: 'plan', review: 'review', learn: 'learn', revise: 'revise' });
 export const NAME_FEATURE = 'chat-name';
 export const NAME_TIMEOUT_MS = 15_000;
 export const MENU_MESSAGES = Object.freeze({
