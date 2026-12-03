@@ -11,6 +11,7 @@ import { createApi } from "./shared/api.js";
 import { createAccessibility } from "./shared/accessibility.js";
 import { SETTINGS_TEXT } from "./shared/settings.js";
 import { createSettingsPage, settingsFolds } from "./settings.js";
+import { createQuizPage } from "./quiz.js";
 import {
   HELPLINES, ROUTE_LABELS, TALK_MESSAGES, checkMessage, learnerLine, routeForStage, showsCare,
   talkErrorMessage, turnFromReply, turnsFromServer, PLAN_ADD_TEXT,
@@ -113,6 +114,15 @@ export function initChat({ doc = document, win = window } = {}) {
   // WP-122 (§32.2): one confirmation for every Delete; parts of the page ask for it with an "app:delete" event
   const deleter = createDeleter({ api, doc, onDeleted: (d) => afterDelete(d), failed: (r) => (r.kind === "auth" ? (signedOut(), "") : talkErrorMessage(r).message) });
   doc.addEventListener("app:delete", (e) => deleter?.ask(e.detail));
+  // WP-151 (A-027 §4): the quiz screen; quizInfo says which topics and subjects have bank questions
+  let quizInfo; // undefined until asked, null while asking
+  const quizPage = createQuizPage({
+    api, doc, failed: (r) => (r.kind === "auth" ? (signedOut(), "") : talkErrorMessage(r).message),
+    // after a quiz, weak spots may have changed, so the options are asked for again
+    onRevise: (t) => { quizInfo = undefined; newChat(); pendingRoute = "learn"; learn = { ...learn, topic: { id: t.id, title: t.title }, mode: "revise", blurt: false }; render(); focusLearn(); },
+    onAgain: (scope, id) => beginQuiz(scope, id),
+    onExit: () => { quizInfo = undefined; newChat(); pendingRoute = "learn"; render(); },
+  });
   const unitsPage = createUnitsPage({ api, doc, onSaved: () => { loadMenu(); learn.incomplete = undefined; }, failed: (r) => (r.kind === "auth" ? (signedOut(), "") : talkErrorMessage(r).message) });
   const accessibility = createAccessibility({ workerUrl: config.workerUrl, root: doc.documentElement, local });
   // WP-121: Settings' Accessibility, How the tutor presents things, and What the app knows about you
@@ -262,6 +272,7 @@ export function initChat({ doc = document, win = window } = {}) {
     if (next.kind === "topic") topicNotes.load(next.id);
     if (next.kind === "notebook") notebook?.show();
     if (next.kind === "settings") { settingsPage.load(); unitsPage.load(); }
+    if (next.kind === "quiz") quizPage.load(next.id);
     renaming = false;
     setText(els.note, "");
     side.setCurrent(next.kind === "chat" || next.kind === "task" || next.kind === "topic" ? next : null);
@@ -359,7 +370,7 @@ export function initChat({ doc = document, win = window } = {}) {
         els.taskChip.setAttribute("aria-label", `The task: ${task.title}`);
       }
     } else {
-      const titles = { new: MENU_TEXT.newChat, task: MENU_TEXT.task, topic: "Topic", notebook: MENU_TEXT.notebook, files: MENU_TEXT.files, settings: MENU_TEXT.settings };
+      const titles = { new: MENU_TEXT.newChat, task: MENU_TEXT.task, topic: "Topic", notebook: MENU_TEXT.notebook, files: MENU_TEXT.files, settings: MENU_TEXT.settings, quiz: "Quiz" };
       els.title.replaceChildren(make(doc, "span", { text: titles[view.kind] ?? "" }));
     }
   }
@@ -528,10 +539,13 @@ export function initChat({ doc = document, win = window } = {}) {
       const col = make(doc, "div", { className: "column" });
       const recent = [...menuData.topics].sort((a, b) => String(b.lastWorked ?? "").localeCompare(String(a.lastWorked ?? ""))).slice(0, 3);
       if (learn.incomplete === undefined && ready) loadIncomplete();
+      if (quizInfo === undefined && ready) loadQuizInfo();
+      const hasBank = (id) => Boolean(quizInfo?.topics?.includes(id));
       col.append(learnStart(doc, {
         state: learn, recent, subjects: menuData.subjects, ready,
         nudge: learn.incomplete?.length ? { text: UNITS_TEXT.nudge(learn.incomplete), button: UNITS_TEXT.nudgeButton } : null,
         canCarryOn: (topicId, route) => Boolean(lastLearnChat(topicId, route)),
+        quiz: quizInfo ? { has: hasBank, subjects: quizInfo.subjects } : null,
         on: {
           // WP-150 (A-027 §2): a topic, then Learn this topic or Revise this topic
           pickTopic: (t, mode = null) => { learn = { ...learn, topic: { id: t.id, title: t.title }, mode, blurt: false }; render(); focusLearn(); },
@@ -540,7 +554,11 @@ export function initChat({ doc = document, win = window } = {}) {
           clearTopic: () => { learn = { ...learn, topic: null, mode: null, blurt: false }; render(); },
           quick: () => sendText(LEARN_TEXT.quickText(learn.topic.title), { topicId: learn.topic.id, route: "learn" }),
           sources: () => sendText(LEARN_TEXT.sourcesText(learn.topic.title), { topicId: learn.topic.id, route: "learn" }),
-          test: () => sendText(LEARN_TEXT.testText(learn.topic.title), { topicId: learn.topic.id, route: "learn" }),
+          // WP-151: Test my knowledge is the bank quiz when the topic has one, else the tutor's check in a chat
+          test: () => (hasBank(learn.topic.id) ? beginQuiz("topic", learn.topic.id) : sendText(LEARN_TEXT.testText(learn.topic.title), { topicId: learn.topic.id, route: "learn" })),
+          quiz: () => beginQuiz("topic", learn.topic.id),
+          mixed: (m) => { learn = { ...learn, mixed: m }; render(); },
+          startMixed: (scope, id) => beginQuiz(scope, id),
           carryOn: (route = "learn") => { const c = lastLearnChat(learn.topic.id, route); if (c) openItem("chat", c.id); },
           review: () => { learn = { ...learn, blurt: true }; render(); doc.getElementById("learn-blurt")?.focus(); },
           sendReview: (blurt) => sendText(LEARN_TEXT.reviewText(learn.topic.title, blurt), { topicId: learn.topic.id, route: "revise" }),
@@ -629,6 +647,7 @@ export function initChat({ doc = document, win = window } = {}) {
     }
     // WP-134a: the pages from the menu's foot. Notebook and Photos & files keep their own element
     // (and state) and move into the view while open.
+    if (view.kind === "quiz") return [quizPage.element];
     if (view.kind === "notebook") return [els.notebookPage];
     if (view.kind === "files") return [els.filesPage];
     const col = make(doc, "div", { className: "column page" });
@@ -784,6 +803,28 @@ export function initChat({ doc = document, win = window } = {}) {
     loadMenu();
     if (panelTask && type !== "task") panel?.refreshAll?.();
     if (view.kind === "notebook") notebook?.show();
+  }
+
+  // WP-151: which topics and subjects have quiz questions (asked once a visit)
+  async function loadQuizInfo() {
+    quizInfo = null;
+    const r = await api.quizOptions();
+    quizInfo = r.kind === "ok" && Array.isArray(r.body?.topics) ? r.body : { topics: [], subjects: [] };
+    if (pendingRoute === "learn" && view.kind === "new") render();
+  }
+
+  // WP-151: start a quiz and open it (scope: topic, unit, subject or weak)
+  async function beginQuiz(scope, id) {
+    if (!ready) { setText(els.note, CHAT_TEXT.waiting); return; }
+    setText(els.note, "");
+    const r = await api.startQuiz({ scope, id });
+    if (r.kind === "ok" && r.body?.quiz?.id) {
+      quizPage.show(r.body);
+      show({ kind: "quiz", id: r.body.quiz.id });
+      return;
+    }
+    if (r.kind === "auth") { signedOut(); return; }
+    setText(els.note, typeof r.body?.error === "string" ? r.body.error : talkErrorMessage(r).message);
   }
 
   // WP-120: which subjects' options aren't all chosen yet, for the Learn start card (asked once a visit)

@@ -35,6 +35,18 @@ export const LEARN_TEXT = Object.freeze({
   blurtSkip: "Skip, just show it",
   reviewText: (t, blurt) => (blurt ? `Help me revise ${t}. Here's what I remember:\n\n${blurt}` : `Help me revise ${t}: give me an overview.`),
   backToChoice: "Learn or revise instead",
+  // WP-151 (A-027 §4): quizzes from the question banks
+  quiz: "Quiz",
+  mixed: "Mixed quiz",
+  mixedIntro: "Questions from across a unit or a whole subject, leaning towards the topics you find hardest.",
+  mixedSubject: "Subject",
+  mixedWhat: "Questions from",
+  mixedUnit: "One unit",
+  mixedWhole: "The whole subject",
+  mixedWeak: "My weak spots",
+  mixedWeakNone: "My weak spots (after a few quizzes)",
+  mixedPickUnit: "Unit",
+  mixedStart: "Start the quiz",
   quickText: (t) => `Give me a quick introduction to ${t}.`,
   sourcesText: (t) => `Find me some good sources to learn about ${t}.`,
   learnThis: "Learn this topic",
@@ -68,7 +80,7 @@ function button(doc, text, { className = "secondary", onClick, attrs = {} } = {}
  * canCarryOn(topicId, route) → boolean. on: { pickTopic(topic, mode?), chooseMode(mode), pickSubject(id),
  * clearTopic(), quick(), sources(), test(), carryOn(route), review(), sendReview(text), chooseUnits() }.
  */
-export function learnStart(doc, { state, recent = [], subjects = [], canCarryOn = () => false, ready = true, nudge = null, on }) {
+export function learnStart(doc, { state, recent = [], subjects = [], canCarryOn = () => false, ready = true, nudge = null, quiz = null, on }) {
   const box = make(doc, "section", { className: "learn-start", attrs: { "aria-labelledby": "learn-start-h" } });
   box.append(make(doc, "h1", { text: LEARN_TEXT.heading, attrs: { id: "learn-start-h", tabindex: "-1" } }));
   // WP-120 (owner's choice B1): while his options aren't all chosen, a short prompt to choose them
@@ -92,6 +104,8 @@ export function learnStart(doc, { state, recent = [], subjects = [], canCarryOn 
       if (canCarryOn(t.id, "learn")) row.append(button(doc, LEARN_TEXT.carryOn, { onClick: () => on.carryOn("learn") }));
     } else if (!state.blurt) {
       row.append(button(doc, LEARN_TEXT.review, { className: "primary", onClick: on.review, attrs: { id: "learn-review" } }));
+      // WP-151 (B1: only what works): a quiz when the topic has bank questions
+      if (quiz?.has?.(t.id)) row.append(button(doc, LEARN_TEXT.quiz, { onClick: on.quiz, attrs: { id: "learn-quiz" } }));
       if (canCarryOn(t.id, "revise")) row.append(button(doc, LEARN_TEXT.carryOnRevise, { onClick: () => on.carryOn("revise") }));
     }
     for (const b of row.children) b.disabled = !ready;
@@ -155,9 +169,69 @@ export function learnStart(doc, { state, recent = [], subjects = [], canCarryOn 
       }
       box.append(pick);
     }
+    const mixed = mixedQuiz(doc, { state, subjects, quiz, ready, on });
+    if (mixed) box.append(mixed);
   }
   box.append(make(doc, "p", { className: "hint", text: LEARN_TEXT.orType }));
   return box;
+}
+
+/**
+ * WP-151 (A-027 §4, owner's choice D1): a mixed quiz. A subject with bank questions, then one unit, the
+ * whole subject, or his weak spots. state.mixed: { qualId, what, unitId } kept by the caller in memory.
+ */
+function mixedQuiz(doc, { state, subjects, quiz, ready, on }) {
+  const available = (quiz?.subjects ?? []).map((s) => ({ ...s, label: subjects.find((x) => x.id === s.qualId)?.label ?? s.qualId }));
+  if (!available.length) return null;
+  const m = state.mixed ?? {};
+  const pick = make(doc, "details", { className: "more learn-choose learn-mixed" });
+  if (m.qualId) { pick.setAttribute("open", ""); pick.open = true; }
+  pick.append(make(doc, "summary", { text: LEARN_TEXT.mixed }), make(doc, "p", { className: "hint", text: LEARN_TEXT.mixedIntro }));
+  pick.append(make(doc, "label", { text: LEARN_TEXT.mixedSubject, attrs: { for: "mixed-subject" } }));
+  const subject = make(doc, "select", { attrs: { id: "mixed-subject" } });
+  for (const s of [{ qualId: "", label: LEARN_TEXT.pickSubject }, ...available]) {
+    const o = make(doc, "option", { text: s.label, attrs: { value: s.qualId } });
+    if ((m.qualId ?? "") === s.qualId) o.setAttribute("selected", "");
+    subject.append(o);
+  }
+  subject.value = m.qualId ?? "";
+  subject.addEventListener("change", () => on.mixed({ qualId: subject.value || null, what: null, unitId: null }));
+  pick.append(subject);
+  const chosen = available.find((s) => s.qualId === m.qualId);
+  if (chosen) {
+    const fs = make(doc, "fieldset", { className: "learn-mixed-what" });
+    fs.append(make(doc, "legend", { text: LEARN_TEXT.mixedWhat }));
+    for (const [value, label] of [["unit", LEARN_TEXT.mixedUnit], ["subject", LEARN_TEXT.mixedWhole], ["weak", chosen.weak ? LEARN_TEXT.mixedWeak : LEARN_TEXT.mixedWeakNone]]) {
+      const id = `mixed-${value}`;
+      const row = make(doc, "div", { className: "unit-choice" });
+      const radio = make(doc, "input", { attrs: { type: "radio", name: "mixed-what", id, value } });
+      radio.checked = m.what === value;
+      if (radio.checked) radio.setAttribute("checked", "");
+      radio.disabled = value === "weak" && !chosen.weak;
+      radio.addEventListener("change", () => on.mixed({ ...m, what: value }));
+      row.append(radio, make(doc, "label", { text: label, attrs: { for: id } }));
+      fs.append(row);
+    }
+    pick.append(fs);
+    if (m.what === "unit") {
+      pick.append(make(doc, "label", { text: LEARN_TEXT.mixedPickUnit, attrs: { for: "mixed-unit" } }));
+      const unit = make(doc, "select", { attrs: { id: "mixed-unit" } });
+      for (const u of [{ unitId: "", title: LEARN_TEXT.mixedPickUnit }, ...chosen.units]) {
+        const o = make(doc, "option", { text: u.code && u.code !== u.title ? `${u.code}: ${u.title}` : u.title, attrs: { value: u.unitId } });
+        if ((m.unitId ?? "") === u.unitId) o.setAttribute("selected", "");
+        unit.append(o);
+      }
+      unit.value = m.unitId ?? "";
+      unit.addEventListener("change", () => on.mixed({ ...m, unitId: unit.value || null }));
+      pick.append(unit);
+    }
+    const start = button(doc, LEARN_TEXT.mixedStart, { className: "primary", attrs: { id: "mixed-start" } });
+    const scope = m.what === "unit" ? (m.unitId ? ["unit", m.unitId] : null) : m.what === "subject" ? ["subject", chosen.qualId] : m.what === "weak" ? ["weak", chosen.qualId] : null;
+    start.disabled = !ready || !scope;
+    start.addEventListener("click", () => { if (scope) on.startMixed(scope[0], scope[1]); });
+    pick.append(start);
+  }
+  return pick;
 }
 
 /** WP-150 (A-027 §3): blurt first. He writes what he remembers (or skips), then the overview shows the gaps. */

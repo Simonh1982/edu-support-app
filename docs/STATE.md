@@ -1,6 +1,6 @@
-STATE version: 99
-Updated: 2026-12-01 (UK time)
-Last work package applied: WP-150 (Learn and Revise area; Review the topic)
+STATE version: 100
+Updated: 2026-12-03 (UK time)
+Last work package applied: WP-151 (quizzes from the question banks, A-028)
 
 ## File tree
 ```
@@ -73,6 +73,7 @@ server/derived/upcoming.js
 server/docx.js
 server/documents.js
 server/domain/attachments.js
+server/domain/banks.js
 server/domain/books.js
 server/domain/conversations.js
 server/domain/fields.js
@@ -88,6 +89,7 @@ server/domain/spelling.js
 server/domain/plan.js
 server/domain/sources.js
 server/domain/tasks.js
+server/domain/quiz.js
 server/domain/settings.js
 server/domain/units.js
 server/domain/uploads.js
@@ -166,6 +168,7 @@ test/read-tools.test.js
 test/reader-documents.test.js
 test/reader.test.js
 test/reading.test.js
+test/quiz.test.js
 test/retention.test.js
 test/revise.test.js
 test/server.test.js
@@ -240,6 +243,7 @@ web/task-details.js
 web/task-drafts.js
 web/task-plan.js
 web/units.js
+web/quiz.js
 web/settings.js
 web/task-panel.js
 ```
@@ -296,6 +300,7 @@ web/task-panel.js
 - `server/domain/knowledge.js` (WP-119a, A-023): `QUESTION_TYPES` (recall, calculation, exam), `CONFIDENCE` (guess, unsure, fairly-sure, knew-it), `KNOWLEDGE_LIMITS`, `questionPath(id)` (`questions/<YYYY-MM>/q_*.json`), `answerPath(id)` (`answers/<YYYY-MM>/ans_*.json`), `LEARN_INSTRUCTION` (the `question` reply field: prompt, type, marks, markingPoints, ao, number, of; one at a time), `MODEL_ANSWER_OK`, `MODEL_ANSWER_NO`, `LEARN_OPEN_TASK_INSTRUCTION`, `markingInstruction(question, { modelAnswer })` (the question, its marking points, ask for `mark: { correct, marks }`), `parseQuestion(raw)`, `parseMark(raw, maxMarks)`, `saveQuestion(store, q, { conversationId, turnId, topicId, qualId, taskId, model, now })` (Question item: prompt and marking points author ai; `generatedBy`; `bankVersion` null; event `question.asked`), `saveAnswer(store, question, { response, mark, confidence, timeMs, conversationId, now })` (Answer: response author learner, `correct`, `marksAwarded`, `confidence`, `timeMs`, `misconception` null; event `answer.recorded` with flags only), `questionView(q)` (no marking points), `openTaskForTopic(store, topicId)` (an open task on that topic, soonest due).
 - `server/domain/books.js` (owner's request, 1 Dec): `BOOKS_FILE` (`profile/books.json`, private), `BOOK_ROUTES` (research, learn, plan), `BOOK_LIMITS`, `loadBooks({ storageDir })` (checked; [] without the file), `bookSectionsFor(books, curriculum, topicIds)` (sections naming the topic or its enquiry question, else its unit; same qualification only; up to 8), `booksInstruction(sections)` (recommend these first, by chapter or section and page, then web sources; the book's web page when it has one). `tutorCall` adds it on research, learn and plan chats for the chat's topics.
 - `server/domain/deletion.js` (WP-122, §32.2; owner's choices A1, B1, C2, D1): `DELETE_TYPES` (chat, task, note, source, draft, upload), `DELETED_MESSAGE` (§32.2 word for word, `{parent}` from the private labels), `deleteItem(store, { type, id, taskId? })` → `{ deleted, message }`. Chat: the conversation, its AI turns and their attempts (questions and answers stay, B1). Task: the task, plan, drafts, feedback, every chat and AI turn on it, its attempts, the uploads it and its drafts were read from; his notes and sources stay with `taskId: null` (A1). Note: the entry. Source: the source, its AI summaries and attached copies (quotes stay). Draft: the draft, its feedback and its files. Upload: the record and file; the task's `sourceUploads` and sources' `uploadIds` lose it. Event `item.deleted` (type, id, file and unlink counts). No undo (D1).
+- WP-151 (A-028; owner's choices A1, B2, C1, D1): `server/domain/banks.js`: `BANK_DIR` (`question-bank`), `BANK_TYPES` (mcq, true-false, short, calculation, recall, apply), `checkQuestion(raw, topicId)` → `{ question }` or `{ problem }`, `loadBanks({ storageDir, curriculum })` → `{ byTopic, byId, problems }` (reads `curriculum/<qual>/question-bank/*.json` in the storage clone; unknown topics and faulty questions are left out), `getBanks(store, curriculum)` (cached for a minute; problems logged by ID), `clearBankCache()`. `server/domain/quiz.js`: `QUIZ_SIZE` 10, `QUIZ_SCOPES` (topic, unit, subject, weak), `QUIZ_PER_TOPIC` 2, `quizHistory(store)` (from Answer records with `bankQuestionId`), `pickFromTopic`, `topicWeight`, `pickMixed`, `startQuiz` (subject scope uses his active units and his menu label), `quizView` (no answers, explanations or marking points before he answers; `askConfidence` on first attempts; mcq options in the shuffled order kept on the quiz record), `getQuiz`, `shortCorrect` (case, accents, hyphens, plurals, one or two slips), `numberIn`, `MARK_SYSTEM` and the light-model marking of recall and apply answers (tag-wrapped answer; no wellbeing rating, B2; AI turn `quiz-mark` with no text; unmarked when the model is unavailable), `answerQuiz` (Answer record in `answers/` with `bankQuestionId`, `quizId`, `correct`, `marksAwarded`, `marks`, confidence on first attempts, `misconception` when wrong; the result on the quiz record; example answers only when he has no open task on the topic, C1), `quizOptions`. Records: `quizzes/<YYYY-MM>/quiz_*.json`. Events `quiz.started` and `answer.recorded` (IDs, flags and counts). Page: `web/quiz.js` `createQuizPage({ api, doc, failed, onRevise, onAgain, onExit })` → `{ element, show, load, clear }`, `QUIZ_TEXT`, `quizSummary`, `verdict` (one card at a time; A–D, True/False or a box; confidence chips; Check; the result in words as well as colour; working, marking points with the ones he made, example answer; Next; marks by topic with Revise this topic below 70%; Another quiz like this). `web/learn-parts.js`: Revise shows **Quiz** when the topic has a bank; a **Mixed quiz** section (subject, then one unit, the whole subject or my weak spots). `web/chat-app.js`: view `quiz`; `loadQuizInfo`, `beginQuiz(scope, id)`; Learn's Test my knowledge uses the bank when there is one. `web/shared/api.js`: `quizOptions`, `startQuiz`, `getQuiz`, `answerQuiz`.
 - WP-150 (A-027 §2, §3, §10; owner's choices A1, B1, C1, D1): a fifth tutor route, **revise** (`ROUTES`; `skills/revise/SKILL.md`: Review the topic with what he remembers first, gaps marked "**Missed:**", an exam-focused overview by specification point, full explanations when wrong, then a two-or-three-question check; revision resources after his books and preferred sites). `server/domain/conversations.js` `LEARN_ROUTES` (`learn`, `revise`) share the knowledge-check instruction, the open-task rule and saved Question and Answer items; revise is never suggested from a message (`SUGGEST_ROUTES`). `needsCheck` covers revise on a task's topic; `FALLBACK_REPLIES.revise`; `WEB_ROUTES`, `BOOK_ROUTES` and `ROUTE_WORDS` include revise; `server/ai/sources.js` `REVISE_WEB_INSTRUCTION` (tiers: Revise, Test yourself, Exam practice). Page: the home chip **Learn and Revise**; `learnStart` state adds `mode` (null, learn, revise) and `blurt`; the topic list's two buttons **Learn this topic** / **Revise this topic** (recent topics and the topic page offer the same pair); Learn adds **Test my knowledge** (today's knowledge check until WP-151); Revise has **Review the topic** (blurt card: write what you remember, **Show me the overview** or **Skip, just show it**) and **Continue previous revision**; `sendText` takes a `route`; typing on the card while revising starts a revise chat; the chip shows Learn or Revise; menu chats with no task say "Learn" or "Revise" (`MENU_TEXT.routeWord`). CSS: `.plus` `line-height: 1`. No eval cases for revise yet (WP-125).
 - WP-126a: `server/domain/work.js` adds `REPLY_TYPES`; conversation AI turns save `replyType` (the kind of help; not on care replies or the fixed fallback), so "help used" is recorded on every reply (§57, A-025). `scripts/acceptance-browser.mjs` (Claude Code's environment only; Playwright from the environment, not a dependency): the real page against a fake Worker and tutor (handleApi in-process, mock AI, invented data: 15 tasks across 4 subjects), 8 screens × 3 settings at 390 px (sideways scroll, 44 px tap targets, page errors), keyboard focus marks on the laptop, reduced motion, shared-computer sign-out; prints JSON. `scripts/privacy-scan.js` (`npm run privacy:scan`): `privateTerms(storageDir)` (from the storage repository's `profile/privacy-terms.json` and `app.json` display name; generic words skipped), `scan(terms)` (files now, every diff in the history, commit messages; whole words, any case); prints counts by word number only; exit 1 if found, 2 if no words. `docs/acceptance-phase1.md`: results by §57 row and the owner's checklist (WP-126b).
 - `server/retention.js` (WP-123, A-024): `taskClock(task, convs)` (null while active; else the later of `completedAt` (or `updatedAt` for older finished tasks) and the last use of a chat on it), `runRetention(store, { now?, days?, log? })` → `{ chats, turns, uploads, unlinked }`. Run by `server/storage/index.js` after `system.start`, before the inbox poller. Removes: a task's chats (with AI turns and attempts, via `removeChat`), its other AI turns, and its photos and files and attached source copies once its clock is 60 days old; chats with no task (or whose task was deleted) 60 days after last use; uploads with no task 60 days after arrival. Keeps uploads drafts were read from. Clears the task's `sourceUploads` and sources' `uploadIds` links. Event `retention.run` (counts only, only when something went). Unreadable dates keep the item. `server/domain/deletion.js` now exports `scan`, `removeUpload`, `removeChat`. `server/domain/tasks.js`: `completedAt` is set each time the stage moves to submitted or done and cleared when it moves back to an active stage.
@@ -389,6 +394,7 @@ web/task-panel.js
 - `node scripts/worker-check.js [worker address]` (asks for the address if not given): set-up check after WP-011 — Worker settings, matching pass secrets, `/status`, backend address and `/wake` on an awake Codespace.
 
 ## Routes
+- **Quiz routes (WP-151; pass required; learner only, parent 403):** `GET /api/quiz/options` → `{ subjects: [{ qualId, units, weak }], topics }`; `POST /api/quizzes` (`{ scope, id }`) → 201 `{ quiz, items }` (404 no bank, 409 no weak spots yet); `GET /api/quizzes/:id`; `POST /api/quizzes/:id/answers` (`{ questionId, answer, confidence?, timeMs? }`) → `{ result }` (409 when already answered).
 - `GET /api/health` (no pass). Times are UK time (`+00:00`/`+01:00`), including `port.updatedAt`.
 - `GET /api/item?type=&id=&task=` (pass): learner opens all types; parent opens only notes, plans and drafts with `sharedWithParent` set; unshared and missing both return 404.
 - **Work routes (WP-105; pass required; learner only, parent gets 403):** `GET /api/tasks` (`?open=1` for open tasks only), `POST /api/tasks`, `GET /api/tasks/:id`, `PATCH /api/tasks/:id`, `POST /api/tasks/:id/anchors`, `PATCH /api/tasks/:id/anchors/:anchorId`, `DELETE /api/tasks/:id/anchors/:anchorId`, `POST /api/attempts`. Order: match → pass (401/503) → rate limit → body (256 KB, 413) → role (403) → storage ready (503) → handler. Unknown `/api/...` paths return 404 without a pass; a known path with the wrong method returns 405 with `Allow`. Validation errors (400) name fields only.
@@ -554,6 +560,7 @@ Case files are JSON arrays in `evals/cases/`, generic and invented only. Each ca
 - WP-148 (1 Dec 2026): `npm test` 824 pass; live check passed after a fresh Pages run.
 - WP-119a and WP-119b (1 Dec 2026): `npm test` 828 pass.
 - WP-122 (1 Dec 2026, before the live check): `npm test` 837 pass; the page loads in Chromium with no errors.
+- WP-151 (3 Dec 2026): `npm test` 870 pass; browser check 33 screen checks pass (adds a quiz question and a checked answer at 390 px). A trial on a copy of the private data loaded all 585 bank questions (none left out) and built topic and subject quizzes.
 - WP-150 (1 Dec 2026): `npm test` 862 pass; browser check 27 screen checks pass (adds the Learn and Revise card with the blurt box), no page errors.
 - WP-126a (1 Dec 2026): browser check 24 screen checks pass (after the CSS fixes below), keyboard 25 stops all marked, nothing animating with reduced motion, shared-computer sign-out leaves nothing; privacy scan clean (2 private words, full history of 224 commits); `npm test` 853 pass.
 - WP-123 (1 Dec 2026): `npm test` 851 pass. A read-only trial on a copy of the private data: nothing removed today or in 45 days; 3 chats with no task in 70 days.

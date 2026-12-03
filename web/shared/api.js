@@ -141,6 +141,11 @@ export function createApi({
     deleteItem: (body) => call("api/delete", { method: "POST", body }),
     listUnits: () => call("api/units"),
     updateUnits: (qualId, body) => call(`api/units/${encodeURIComponent(qualId)}`, { method: "PATCH", body }),
+    // WP-151 (A-027 §4): quizzes; marking a written answer asks the tutor, so it waits longer
+    quizOptions: () => call("api/quiz/options"),
+    startQuiz: (body) => call("api/quizzes", { method: "POST", body }),
+    getQuiz: (id) => call(`api/quizzes/${encodeURIComponent(id)}`),
+    answerQuiz: (id, body) => talk(`api/quizzes/${encodeURIComponent(id)}/answers`, body),
     getSettings: () => call("api/settings"),
     updateSettings: (body) => call("api/settings", { method: "PATCH", body }),
     listTopics: (qualId) => call(`api/curriculum/topics?qualId=${encodeURIComponent(qualId)}`),

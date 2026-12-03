@@ -21,6 +21,7 @@ import { buildNotes } from './domain/notes-export.js';
 import { listUnits, updateUnits, topicsByUnit } from './domain/units.js';
 import { deleteItem } from './domain/deletion.js';
 import { getSettings, updateSettings } from './domain/settings.js';
+import { startQuiz, getQuiz, answerQuiz, quizOptions } from './domain/quiz.js';
 
 const ID = '([A-Za-z0-9][A-Za-z0-9_-]{0,99})';
 const LEARNER = Object.freeze(['learner']);
@@ -75,6 +76,11 @@ export const API_ROUTES = Object.freeze([
   // WP-121: his accessibility and presentation choices, and what the app keeps (learner only)
   route('GET', '/api/settings', 'getSettings'),
   route('PATCH', '/api/settings', 'updateSettings'),
+  // WP-151 (A-027 §4): quizzes from the question banks (learner only)
+  route('GET', '/api/quiz/options', 'quizOptions'),
+  route('POST', '/api/quizzes', 'startQuiz'),
+  route('GET', `/api/quizzes/${ID}`, 'getQuiz'),
+  route('POST', `/api/quizzes/${ID}/answers`, 'answerQuiz'),
   route('PATCH', `/api/conversations/${ID}`, 'renameChat'),
   route('GET', `/api/tasks/${ID}/plan`, 'getPlan'),
   route('PATCH', `/api/tasks/${ID}/plan`, 'updatePlan'),
@@ -228,6 +234,18 @@ const HANDLERS = {
   },
   async updateUnits({ store, params: [id], body, curriculum }) {
     return { status: 200, body: { subject: await updateUnits(store, curriculum, id, object(body)) } };
+  },
+  async quizOptions({ store, ctx }) {
+    return { status: 200, body: await quizOptions(store, ctx) };
+  },
+  async startQuiz({ store, body, ctx }) {
+    return { status: 201, body: await startQuiz(store, object(body), ctx) };
+  },
+  async getQuiz({ store, params: [id], ctx }) {
+    return { status: 200, body: await getQuiz(store, id, ctx) };
+  },
+  async answerQuiz({ store, params: [id], body, ctx }) {
+    return { status: 200, body: await answerQuiz(store, id, object(body), ctx) };
   },
   async getSettings({ store }) {
     return { status: 200, body: await getSettings(store) };

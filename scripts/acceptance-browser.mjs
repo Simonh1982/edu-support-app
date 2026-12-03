@@ -64,6 +64,14 @@ async function makeStore() {
     await writeFile(path.join(q, 'qualification.json'), JSON.stringify(rec({ id, title: label, structure: { mandatoryUnits: units.map((u) => u[0]), optionalUnits: [] }, selectedUnits: units.map((u) => u[0]), currentUnits: [], optionalChoiceComplete: true })));
     await writeFile(path.join(q, 'units.json'), JSON.stringify(units.map(([uid, code, title]) => rec({ id: uid, qualificationId: id, code, title }))));
     await writeFile(path.join(q, 'topics.json'), JSON.stringify(units.map(([uid, , title]) => rec({ id: `${uid}-1`, qualificationId: id, unitId: uid, title: `${title}: key ideas`, kind: 'key idea' }))));
+    // WP-151: a small invented question bank for the first unit
+    const [firstUnit] = units[0];
+    await mkdir(path.join(q, 'question-bank'), { recursive: true });
+    await writeFile(path.join(q, 'question-bank', `${firstUnit}.json`), JSON.stringify({ schemaVersion: 1, qualificationId: id, unitId: firstUnit, topics: [{ topicId: `${firstUnit}-1`, questions: [
+      { id: `${firstUnit}-1-q01`, type: 'mcq', prompt: 'Which type of plate boundary is found where the Nazca Plate meets the South American Plate?', options: ['Divergent', 'Conservative', 'Convergent oceanic–continental', 'Convergent continental–continental'], answer: 2, marks: 1, explanation: 'The oceanic Nazca Plate is subducted beneath the continental South American Plate.' },
+      { id: `${firstUnit}-1-q02`, type: 'true-false', prompt: 'S waves can travel through the liquid outer core.', answer: false, marks: 1, explanation: 'S waves cannot travel through liquids.' },
+      { id: `${firstUnit}-1-q03`, type: 'recall', prompt: 'Explain why the 2010 Haiti earthquake caused a high death toll.', markingPoints: ['Poorly built buildings collapsed', 'Poverty limited the emergency response'], exampleAnswer: 'Many buildings in Port-au-Prince were poorly built and collapsed, and poverty meant rescue and medical care were limited.', marks: 2, explanation: 'Vulnerability, not just magnitude.' },
+    ] }] }));
   }
   await mkdir(path.join(dir, 'profile'), { recursive: true });
   await writeFile(path.join(dir, 'profile', 'subjects.json'), JSON.stringify({ subjects: SUBJECTS.map(([id, label]) => ({ qualificationId: id, label })) }));
@@ -181,6 +189,25 @@ async function openScreen(page, screen, ids) {
     if (!(await item.isVisible().catch(() => false))) await page.click(`[data-section="${section}"]`).catch(() => {});
     await item.click();
   }
+  if (screen === 'quiz' || screen === 'quiz-result') {
+    // WP-151: a topic quiz from Revise this topic; then a written answer checked
+    await page.click('button.chip:has-text("Learn and Revise")');
+    await page.click('.learn-choose summary');
+    await page.selectOption('#learn-subject', 'geo');
+    await page.waitForSelector('#learn-topic');
+    await page.selectOption('#learn-topic', { index: 1 });
+    await page.click('button:has-text("Revise this topic")');
+    await page.waitForSelector('#learn-quiz');
+    await page.click('#learn-quiz');
+    await page.waitForSelector('#quiz-check');
+    if (screen === 'quiz-result') {
+      // answer whatever comes first, then Check
+      if (await page.locator('.quiz-choice').count()) await page.locator('.quiz-choice').first().click();
+      else await page.fill('.quiz-answer textarea, .quiz-answer input', 'Buildings collapsed.');
+      await page.click('#quiz-check');
+      await page.waitForSelector('.quiz-result');
+    }
+  }
   if (screen === 'learn-revise') {
     // WP-150: the Learn and Revise card, a topic, Revise this topic, Review the topic (the blurt card)
     await page.click('button.chip:has-text("Learn and Revise")');
@@ -202,7 +229,7 @@ const SETTINGS = {
   largest: { textSize: 'largest', lineSpacing: 'wider', paragraphSpacing: 'wider', font: 'dyslexia-friendly' },
   'dark-high': { theme: 'dark', contrast: 'high' },
 };
-const SCREENS = ['home', 'menu', 'all-tasks', 'chat', 'task', 'learn-revise', 'notebook', 'files', 'settings'];
+const SCREENS = ['home', 'menu', 'all-tasks', 'chat', 'task', 'learn-revise', 'quiz', 'quiz-result', 'notebook', 'files', 'settings'];
 
 async function main() {
   const report = { phone: [], errors: [], keyboard: null, motion: null, shared: null };
