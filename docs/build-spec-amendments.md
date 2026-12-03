@@ -452,6 +452,17 @@ Build spec generated from master specification **v3.7** (31 October 2026). Curre
 10. **Outside links:** the tutor suggests good online revision tools and question banks on the topic, after his books and preferred sources.
 11. **Left out for now (owner's choice):** a break prompt and the focus timer; inferences (the 20-week ones).
 
+### A-028: Quizzes from the question banks
+**Decided:** 3 December 2026 (owner, WP-151 choices A1, B2, C1, D1, with shuffled options). **Changes:** build spec §13.2–§13.5, §23.4 and §32.1; A-027 §4. **Workplan:** WP-151.
+
+1. **Banks:** questions come from reviewed bank files in the private repository (one per unit). Each question is checked when loaded; a faulty one is left out and named in the server log.
+2. **Rounds:** up to 10 questions. A topic quiz favours questions he hasn't seen or got wrong; a **mixed quiz** covers a unit, his whole subject, or his **weak spots** (topics where he has been wrong or unsure), at most 2 questions a topic, leaning towards weaker and less recently revised topics. Never two variants of one question in a round. Mixed quizzes on a mock's topics wait for WP-155.
+3. **Marking:** multiple choice, true/false, short answers (forgiving case, plurals and small slips) and calculations are marked by the app. Written and "apply it" answers are marked by the light model against the bank's marking points (A1).
+4. **Wellbeing (B2):** quiz answers are not rated for wellbeing, like drafts and notes (§32.1). Answers to questions the tutor asks inside a chat still are.
+5. **After an answer:** whether he was right, the bank's explanation, and for written answers the marking points and the bank's example answer, except on a topic with an open task, where only the marking points are shown (C1; §23.4).
+6. **Options are shuffled** each time a question is shown, so he learns the answer, not its position.
+7. **Confidence** is asked on his first attempt at each question (§13.4). Each answer is saved with the misconception the bank names when he is wrong.
+
 ## Folded into the build spec
 
 | Amendment | Decision | Now in |
