@@ -224,14 +224,47 @@ const plain = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').to
 
 /** A short answer against the accepted answers: case, accents, hyphens and small slips forgiven. */
 export function shortCorrect(given, accepted) {
-  const g = plain(given);
-  if (!g) return false;
-  return accepted.some((a) => {
+  return shortMark(given, accepted).correct;
+}
+
+// owner's live check (3 Dec 2026): a right term with a word or two around it is right ("linked sediment
+// cells" for "sediment cell"); a right term given with a wrong one ("spit or spur") is not, as in exam
+// mark schemes, and he is told why. All in code, no AI call.
+const LEAD_IN = /^(?:(?:it is|it s|its|this is|that is|they are|these are|it would be|it can be|called|known as|a|an|the)\s+)+/;
+const FILLER = new Set(['a', 'an', 'the', 'of', 'is', 'are', 'it', 'its', 'called', 'known', 'as', 'this', 'that']);
+const NEGATION = new Set(['not', 'no', 'never', 'isn', 'isnt', 'aren', 'arent']);
+export const SHORT_MESSAGES = Object.freeze({
+  hedged: 'You gave more than one answer. In an exam, a wrong answer given alongside the right one usually loses the mark, so choose one.',
+});
+const sameWord = (a, b) => a === b || a === `${b}s` || `${a}s` === b || a === `${b}es` || (b.length >= 6 && editDistance(a, b) <= 1);
+
+/** { correct, hedged }: hedged when the right term came with another answer (for example "spit or spur"). */
+export function shortMark(given, accepted) {
+  const whole = plain(given);
+  if (!whole) return { correct: false, hedged: false };
+  const g = whole.replace(LEAD_IN, '').trim();
+  for (const a of accepted) {
     const t = plain(a);
-    if (g === t || g === `${t}s` || `${g}s` === t) return true;
+    if (!t) continue;
+    if (g === t || g === `${t}s` || `${g}s` === t) return { correct: true, hedged: false };
     const slips = t.length >= 10 ? 2 : t.length >= 5 ? 1 : 0;
-    return slips > 0 && editDistance(g, t) <= slips;
-  });
+    if (slips > 0 && editDistance(g, t) <= slips) return { correct: true, hedged: false };
+  }
+  // the right term inside a slightly longer answer
+  const words = g.split(' ').filter(Boolean);
+  if (words.some((w) => NEGATION.has(w))) return { correct: false, hedged: false };
+  for (const a of accepted) {
+    const term = plain(a).split(' ').filter(Boolean);
+    if (!term.length) continue;
+    for (let i = 0; i + term.length <= words.length; i += 1) {
+      if (!term.every((w, j) => sameWord(words[i + j], w))) continue;
+      const rest = [...words.slice(0, i), ...words.slice(i + term.length)].filter((w) => !FILLER.has(w));
+      const alternatives = rest.includes('or') || /[\/,;]|\band\/or\b/.test(String(given));
+      if (alternatives && rest.some((w) => w !== 'or')) return { correct: false, hedged: true };
+      if (rest.length <= 3) return { correct: true, hedged: false };
+    }
+  }
+  return { correct: false, hedged: false };
 }
 
 /** The first number in his answer ("12,000", "1.5 years", "-0.7"), or null. */
@@ -323,8 +356,10 @@ export async function answerQuiz(store, quizId, body, ctx = {}) {
     if (a.length > QUIZ_LIMITS.answer) throw bad(`answer is longer than ${QUIZ_LIMITS.answer} characters`);
     response = a.trim();
     if (q.type === 'short') {
-      correct = shortCorrect(response, q.answer);
+      const marked = shortMark(response, q.answer);
+      correct = marked.correct;
       result.rightAnswer = q.answer[0];
+      if (marked.hedged) result.feedback = SHORT_MESSAGES.hedged;
     } else if (q.type === 'calculation') {
       const n = numberIn(response);
       correct = n !== null && Math.abs(n - q.answer.value) <= q.answer.tolerance + 1e-9;
