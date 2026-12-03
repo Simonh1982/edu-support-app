@@ -154,7 +154,9 @@ export function createSideMenu({ doc = document, root, onOpen = () => {}, onNewC
     const active = doc.activeElement;
     const hadSearch = active?.classList?.contains?.("menu-search");
     const head = [];
-    const brand = make(doc, "p", { className: "menu-brand" });
+    // owner's request (3 Dec 2026): the app's name goes back to a new chat, as a site's name usually does
+    const brand = make(doc, "button", { className: "menu-brand", attrs: { type: "button", "aria-label": `${brandName}: ${MENU_TEXT.newChat}` } });
+    brand.addEventListener("click", () => onNewChat());
     brand.append(make(doc, "span", { className: "menu-brand-mark", attrs: { "aria-hidden": "true" } }), make(doc, "span", { text: brandName }));
     const newChat = make(doc, "button", { className: "menu-new", attrs: { type: "button" } });
     newChat.append(icon(doc, "newc"), make(doc, "span", { text: MENU_TEXT.newChat }));

@@ -46,6 +46,8 @@ export const CHAT_TEXT = Object.freeze({
   placeholderReply: "Reply…",
   placeholderTask: "Start a chat about this task…",
   waiting: "The tutor is still waking up. Your words are still here: send again in a moment.",
+  // owner's request (3 Dec 2026): the light says when the tutor has gone to sleep, and tapping it wakes it
+  resting: "The tutor is resting. Tap the status at the top to wake it. Nothing you've done is lost.",
   notReadyChat: "This chat opens once the tutor is ready.",
   rename: "Rename this chat",
   renamed: "Chat renamed.",
@@ -77,7 +79,7 @@ export function initChat({ doc = document, win = window } = {}) {
   const byId = (id) => doc.getElementById(id);
   const els = {
     shell: byId("shell"), side: byId("side"), scrim: byId("scrim"), menuOpen: byId("menu-open"), title: byId("top-title"),
-    taskChip: byId("task-chip"), dot: byId("tutor-dot"), view: byId("view"), composer: byId("composer"), message: byId("message"),
+    taskChip: byId("task-chip"), dot: byId("tutor-dot"), tutorCheck: byId("tutor-check"), view: byId("view"), composer: byId("composer"), message: byId("message"),
     send: byId("send"), typeChip: byId("type-chip"), note: byId("composer-note"), signIn: byId("sign-in-screen"), signInForm: byId("sign-in-form"), signInShared: byId("shared-computer"),
     signInStatus: byId("sign-in-status"), signInHeading: byId("sign-in-heading"), wakeRetry: byId("wake-retry"),
     notebookPage: byId("notebook-page"), filesPage: byId("files-page"),
@@ -112,21 +114,21 @@ export function initChat({ doc = document, win = window } = {}) {
   const api = createApi({ getBackendUrl: () => backendUrl, getToken: () => token });
   // WP-120: Settings' Your subjects and units (keeps its own element and state); made after the api it uses
   // WP-122 (§32.2): one confirmation for every Delete; parts of the page ask for it with an "app:delete" event
-  const deleter = createDeleter({ api, doc, onDeleted: (d) => afterDelete(d), failed: (r) => (r.kind === "auth" ? (signedOut(), "") : talkErrorMessage(r).message) });
+  const deleter = createDeleter({ api, doc, onDeleted: (d) => afterDelete(d), failed: pageFailed });
   doc.addEventListener("app:delete", (e) => deleter?.ask(e.detail));
   // WP-151 (A-027 §4): the quiz screen; quizInfo says which topics and subjects have bank questions
   let quizInfo; // undefined until asked, null while asking
   const quizPage = createQuizPage({
-    api, doc, failed: (r) => (r.kind === "auth" ? (signedOut(), "") : talkErrorMessage(r).message),
+    api, doc, failed: pageFailed,
     // after a quiz, weak spots may have changed, so the options are asked for again
     onRevise: (t) => { quizInfo = undefined; newChat(); pendingRoute = "learn"; learn = { ...learn, topic: { id: t.id, title: t.title }, mode: "revise", blurt: false }; render(); focusLearn(); },
     onAgain: (scope, id) => beginQuiz(scope, id),
     onExit: () => { quizInfo = undefined; newChat(); pendingRoute = "learn"; render(); },
   });
-  const unitsPage = createUnitsPage({ api, doc, onSaved: () => { loadMenu(); learn.incomplete = undefined; }, failed: (r) => (r.kind === "auth" ? (signedOut(), "") : talkErrorMessage(r).message) });
+  const unitsPage = createUnitsPage({ api, doc, onSaved: () => { loadMenu(); learn.incomplete = undefined; }, failed: pageFailed });
   const accessibility = createAccessibility({ workerUrl: config.workerUrl, root: doc.documentElement, local });
   // WP-121: Settings' Accessibility, How the tutor presents things, and What the app knows about you
-  const settingsPage = createSettingsPage({ api, doc, onAccessibility: (a) => accessibility.use(a), failed: (r) => (r.kind === "auth" ? (signedOut(), "") : talkErrorMessage(r).message) });
+  const settingsPage = createSettingsPage({ api, doc, onAccessibility: (a) => accessibility.use(a), failed: pageFailed });
   // Simon's request (1 Dec 2026): each Settings section folds, so the page opens as a short list
   const folds = settingsFolds(doc, settingsPage, unitsPage.element, UNITS_TEXT.heading);
   const phone = () => win.matchMedia?.("(max-width: 719px)").matches === true;
@@ -245,6 +247,7 @@ export function initChat({ doc = document, win = window } = {}) {
     const s = statusOf(panel);
     setText(els.dot.querySelector(".dot-word"), s.word);
     els.dot.setAttribute("aria-label", `Tutor: ${s.word}`);
+    els.tutorCheck?.setAttribute("aria-label", `Tutor: ${s.word}. Tap to check the tutor`);
   }
 
   // ---------- the menu's data ----------
@@ -685,6 +688,8 @@ export function initChat({ doc = document, win = window } = {}) {
     // a finished card takes its focused button with it, so bring the message box back
     if (!inCard(doc.activeElement)) els.view.parentElement.classList.remove("editing-card");
     renderComposer();
+    // live check (3 Dec 2026): a short page can't be scrolled, so the bar must never stay hidden on one
+    if (els.view.scrollHeight - els.view.clientHeight <= 240 || els.view.scrollTop < 24) setTopAway(false);
   }
 
   // ---------- sending ----------
@@ -698,6 +703,14 @@ export function initChat({ doc = document, win = window } = {}) {
     }
     const r = await api.suggestRoute({ message: text });
     return typeof r.body?.route === "string" ? r.body.route : "research";
+  }
+
+  /** The wording for a failed request from any part of the page; wakes the tutor when it can't be reached. */
+  function pageFailed(r) {
+    if (r.kind === "auth") { signedOut(); return ""; }
+    const { message, unreachable } = talkErrorMessage(r);
+    if (unreachable) wakeAgain();
+    return message;
   }
 
   function failed(r) {
@@ -1026,6 +1039,8 @@ export function initChat({ doc = document, win = window } = {}) {
   // ---------- signing out ----------
   // ---------- signing in and out (WP-134a: moved from the classic page) ----------
   function endSession() {
+    if (sleepTimer) { win.clearInterval?.(sleepTimer); sleepTimer = null; }
+    wakingNow = false;
     waker?.stop?.();
     waker = null;
     ready = false;
@@ -1089,6 +1104,7 @@ export function initChat({ doc = document, win = window } = {}) {
   function startWaking() {
     waker?.stop?.();
     ready = false;
+    wakingNow = true;
     els.wakeRetry.hidden = true;
     setStatus("waking");
     setTutorParts("waking");
@@ -1096,6 +1112,8 @@ export function initChat({ doc = document, win = window } = {}) {
     waker = current;
     current.run().then((result) => {
       if (waker !== current) return;
+      wakingNow = false;
+      lastCheck = Date.now();
       if (result.state === "signedOut") return signedOut(result.reason);
       setStatus(tutorPanel(result.state));
       if (RETRY_STATES.has(result.state)) {
@@ -1115,14 +1133,51 @@ export function initChat({ doc = document, win = window } = {}) {
       }
       return undefined;
     }).catch(() => {
+      if (waker === current) wakingNow = false;
       setStatus("offline");
       els.wakeRetry.hidden = false;
       setText(els.note, WAKE_MESSAGES.wakeFailed);
     });
   }
   function wakeAgain() {
-    if (ready) startWaking();
+    if (token && !wakingNow) startWaking();
   }
+
+  // ---------- noticing the tutor has gone to sleep (owner's request, 3 Dec 2026) ----------
+  // Every 5 minutes while the page is showing, and when he comes back to the tab, the Worker is asked
+  // whether the Codespace is still running. The Worker answers from GitHub, so this never wakes the
+  // Codespace or keeps it awake. If it has stopped, the light says Resting; tapping it wakes the tutor.
+  const SLEEP_CHECK_MS = 5 * 60_000;
+  let wakingNow = false;
+  let lastCheck = 0;
+  let sleepTimer = null;
+  async function checkAsleep({ force = false } = {}) {
+    if (!token || !ready || wakingNow || doc.hidden) return;
+    if (!force && Date.now() - lastCheck < 60_000) return;
+    lastCheck = Date.now();
+    const r = await workerRequest({ workerUrl: config.workerUrl, path: "status", token });
+    if (!ready || wakingNow) return;
+    if (r.kind === "auth") { signedOut(); return; }
+    if (r.kind === "ok" && typeof r.body?.state === "string" && r.body.state !== "Available") tutorResting();
+  }
+  function tutorResting() {
+    waker?.stop?.();
+    ready = false;
+    setStatus("offline");
+    setTutorParts("waiting");
+    setText(els.note, CHAT_TEXT.resting);
+    render();
+  }
+  els.tutorCheck?.addEventListener("click", () => {
+    if (!token || wakingNow) return;
+    setText(els.note, "");
+    startWaking();
+  });
+  doc.addEventListener("visibilitychange", () => {
+    if (doc.hidden) return;
+    setTopAway(false);
+    checkAsleep({ force: true });
+  });
   els.wakeRetry.addEventListener("click", () => {
     if (!token) return;
     setText(els.note, "");
@@ -1145,6 +1200,8 @@ export function initChat({ doc = document, win = window } = {}) {
     capture?.start(token);
     notebook?.start(token);
     startWaking();
+    if (sleepTimer) win.clearInterval?.(sleepTimer);
+    sleepTimer = win.setInterval?.(() => checkAsleep(), SLEEP_CHECK_MS) ?? null;
   }
 
   // coming back from sign-in: take the pass (or error) out of the address bar straight away

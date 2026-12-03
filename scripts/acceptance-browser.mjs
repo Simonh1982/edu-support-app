@@ -128,13 +128,13 @@ function staticServer() {
 const b64url = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const pass = (shared) => `${b64url({ role: 'learner', exp: Math.floor(Date.now() / 1000) + 3600, shared })}.${Buffer.from('invented-signature').toString('base64url')}`;
 
-async function wire(page, { call, dir, curriculum }) {
+async function wire(page, { call, dir, curriculum, codespace = () => 'Available' }) {
   const json = (route, status, body) => route.fulfill({ status, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*' }, body: JSON.stringify(body) });
   await page.route(`${config.workerUrl}/**`, async (route) => {
     const req = route.request();
     if (req.method() === 'OPTIONS') return json(route, 204, {});
     const p = new URL(req.url()).pathname;
-    if (p === '/status') return json(route, 200, { state: 'Available', backendUrl: BACKEND });
+    if (p === '/status') return json(route, 200, { state: codespace(), backendUrl: BACKEND });
     if (p === '/snapshot') { const s = await buildSnapshot({ dir, curriculum }); return json(route, 200, { generatedAt: s.generatedAt, ...s.learner }); }
     if (p === '/inbox' || p.startsWith('/inbox')) return json(route, 200, { items: [] });
     return json(route, 404, { error: 'not found' });
@@ -316,6 +316,28 @@ async function main() {
       }));
       report.shared = { during, after, signedOut: await spage.evaluate(() => !document.getElementById('sign-in-screen').hidden) };
       await sctx.close();
+
+      // the tutor falls asleep in the middle of a quiz (owner's live check, 3 Dec 2026)
+      let state = 'Available';
+      const zctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      const zpage = await zctx.newPage();
+      await wire(zpage, { call, ...data, codespace: () => state });
+      await zpage.goto(`${origin}/index.html#pass=${pass(false)}`);
+      await zpage.waitForSelector('#shell:not([hidden])', { timeout: 15000 });
+      await zpage.waitForFunction(() => document.getElementById('tutor-dot').dataset.tutor === 'ready', null, { timeout: 15000 });
+      await openScreen(zpage, 'quiz');
+      const before = await zpage.textContent('.quiz-card .card-sub');
+      state = 'Shutdown';
+      await zpage.evaluate(() => { Object.defineProperty(document, 'hidden', { value: false, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+      await zpage.waitForFunction(() => document.getElementById('tutor-dot').dataset.tutor === 'offline', null, { timeout: 5000 }).catch(() => {});
+      const resting = await zpage.evaluate(() => ({ light: document.getElementById('tutor-dot').dataset.tutor, note: document.getElementById('composer-note')?.textContent ?? '' }));
+      state = 'Available';
+      await zpage.click('#tutor-check');
+      await zpage.waitForFunction(() => document.getElementById('tutor-dot').dataset.tutor === 'ready', null, { timeout: 15000 }).catch(() => {});
+      const after2 = await zpage.evaluate(() => ({ light: document.getElementById('tutor-dot').dataset.tutor, card: document.querySelector('.quiz-card .card-sub')?.textContent ?? null }));
+      const tap = await zpage.evaluate(() => { const r = document.getElementById('tutor-check').getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; });
+      report.sleep = { before, resting, after: after2, samePlace: after2.card === before, tap };
+      await zctx.close();
       await rm(data.dir, { recursive: true, force: true });
     }
   } finally {
