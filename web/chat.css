@@ -29,8 +29,17 @@ html:has(.chat-page) {
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  min-height: 2.75rem;
   margin: 0.25rem 0.5rem 0.6rem;
+  padding: 0 0.25rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: none;
+  color: inherit;
+  font: inherit;
   font-weight: 700;
+  text-align: left;
+  cursor: pointer;
 }
 .menu-brand-mark {
   width: 1.6rem;
@@ -307,14 +316,26 @@ html[style*="--text-scale"] .menu-body {
 .tutor-dot {
   display: flex;
   flex: none;
+  margin: 0;
+}
+/* the status is a button too (owner's request, 3 Dec 2026): tapping it checks or wakes the tutor */
+.tutor-check {
+  display: flex;
   align-items: center;
+  justify-content: center;
   gap: 0.4rem;
-  min-height: 2.25rem;
+  min-height: 2.75rem;
+  min-width: 2.75rem;
   margin: 0;
   padding: 0 0.75rem;
   border: var(--border-width) solid color-mix(in srgb, var(--muted) 45%, transparent);
   border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
   font-size: 0.8em;
+  line-height: 1;
+  cursor: pointer;
 }
 .dot {
   width: 0.65rem;
@@ -619,7 +640,7 @@ html[style*="--text-scale"] .menu-body {
     overflow: hidden;
     clip: rect(0 0 0 0);
   }
-  .tutor-dot {
+  .tutor-check {
     padding: 0 0.7rem;
   }
   .view {

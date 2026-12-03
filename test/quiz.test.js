@@ -281,3 +281,33 @@ test('Learn and Revise: Quiz on Revise when the topic has a bank; Mixed quiz cho
   assert.ok(app.indexOf('const api = createApi(') < app.indexOf('createQuizPage({'), 'made after the api it uses');
   assert.doesNotMatch(read('web/quiz.js'), /innerHTML|confirm\(/);
 });
+
+test('live check fixes (3 Dec): at most 2 written questions a round; the marker marks only what the question asks', async () => {
+  const { QUIZ_MAX_WRITTEN } = await import('../server/domain/quiz.js');
+  assert.equal(QUIZ_MAX_WRITTEN, 2);
+  const written = (id) => ({ id, topicId: 't1', type: 'recall', prompt: 'p', explanation: 'e', marks: 3, markingPoints: ['a', 'b', 'c'] });
+  const qs = [...['w1', 'w2', 'w3', 'w4', 'w5'].map(written), ...['m1', 'm2', 'm3'].map((id) => ({ ...mcq(id), topicId: 't1' }))];
+  const none = { byQuestion: new Map(), byTopic: new Map() };
+  const picked = pickFromTopic(qs, none, 10, { random: () => 0.5 });
+  assert.equal(picked.filter((q) => q.type === 'recall').length, 2);
+  assert.equal(picked.length, 5, 'the other written ones are skipped, not swapped for duplicates');
+  const banks = { byTopic: new Map([['t1', qs], ['t2', ['x1', 'x2', 'x3'].map((id) => ({ ...written(id), topicId: 't2' }))]]) };
+  assert.ok(pickMixed(['t1', 't2'], banks, none, { size: 10, random: () => 0.3 }).filter((q) => q.type === 'recall').length <= 2);
+  assert.match(MARK_SYSTEM, /Mark only what the question asks/);
+  assert.match(MARK_SYSTEM, /never tell the student they should have done something the question\ndid not ask for/);
+});
+
+test('live check fixes (3 Dec): sleep is noticed and every part of the page wakes the tutor; the light can be tapped; the bar comes back; the name goes home', () => {
+  const app = read('web/chat-app.js');
+  assert.equal((app.match(/failed: pageFailed/g) ?? []).length >= 4, true, 'quiz, settings, units and delete all use the one handler');
+  assert.match(app, /function pageFailed\(r\) \{[\s\S]*?if \(unreachable\) wakeAgain\(\);/);
+  assert.match(app, /function wakeAgain\(\) \{\n    if \(token && !wakingNow\) startWaking\(\);/, 'wakes even after the light already says Resting');
+  assert.match(app, /path: "status", token \}\);[\s\S]*?r\.body\.state !== "Available"\) tutorResting\(\);/, 'asks the Worker, which never wakes the Codespace');
+  assert.match(app, /sleepTimer = win\.setInterval\?\.\(\(\) => checkAsleep\(\), SLEEP_CHECK_MS\)/);
+  assert.match(app, /doc\.addEventListener\("visibilitychange"/);
+  assert.match(app, /els\.tutorCheck\?\.addEventListener\("click"/);
+  assert.match(app, /if \(els\.view\.scrollHeight - els\.view\.clientHeight <= 240 \|\| els\.view\.scrollTop < 24\) setTopAway\(false\);/);
+  assert.ok(app.indexOf('let wakingNow') < app.indexOf('startSession(pass);'), 'declared before the session starts (no white screen)');
+  assert.match(read('web/index.html'), /<button type="button" class="tutor-check" id="tutor-check"/);
+  assert.match(read('web/side-menu.js'), /make\(doc, "button", \{ className: "menu-brand"[\s\S]*?brand\.addEventListener\("click", \(\) => onNewChat\(\)\)/);
+});

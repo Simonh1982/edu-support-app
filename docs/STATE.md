@@ -1,6 +1,6 @@
-STATE version: 100
+STATE version: 101
 Updated: 2026-12-03 (UK time)
-Last work package applied: WP-151 (quizzes from the question banks, A-028)
+Last work package applied: WP-151 live-check fixes (quiz marking, sleep and wake, top bar, app name)
 
 ## File tree
 ```
@@ -568,6 +568,7 @@ Case files are JSON arrays in `evals/cases/`, generic and invented only. Each ca
 - WP-120 (1 Dec 2026): `npm test` 832 pass; the live check found a white screen (fixed: `npm test` 833 pass, page loads in Chromium with no errors). Seven tests that drove the attempt-first ladder through a live chat were removed (no route uses it now; its unit tests remain); wellbeing tests keep every safeguarding check. A sample file opened in python-docx and rendered in LibreOffice with the comments in the margin.
 
 ## Deviations in effect
+- WP-151 live-check fixes (Simon, 3 Dec 2026): `server/domain/quiz.js` `QUIZ_MAX_WRITTEN` 2 (at most two recall or apply questions a round, topic and mixed); `MARK_SYSTEM` marks only what the question asks (a point beyond the question counts as met when the question's own ask is covered; a two-idea point is met on its main idea; never "you should have" for something not asked). Sleep and wake: `web/chat-app.js` `pageFailed(r)` (one handler for the quiz, settings, units and delete: signs out on auth, wakes the tutor when unreachable); `wakeAgain()` wakes unless already waking (`wakingNow`); `checkAsleep()` asks the Worker's `/status` every 5 minutes while the page shows and when he returns to the tab (never wakes or keeps the Codespace awake) and, if it isn't `Available`, `tutorResting()` sets the light to Resting with `CHAT_TEXT.resting`; the status is now a button (`#tutor-check`, 44 px) that checks or wakes the tutor; a quiz keeps its place throughout. Top bar: `render()` brings it back whenever the page is too short to scroll, and on returning to the tab. The app's name in the menu is a button to a new chat. `scripts/acceptance-browser.mjs` simulates the tutor sleeping mid-quiz. `npm test` 873 pass; browser check 33 screens pass, sleep simulation passes.
 - Settings wording (1 Dec 2026): "When … are told" and "What … see" when the parent label is plural (`plural()` in `web/shared/settings.js`). A-027 recorded; Revise packages WP-150 to WP-155 added to the workplan.
 - Display name (Simon's request, 1 Dec 2026): the side menu's name comes from the snapshot's `appName` (private `profile/app.json` `displayName`) once signed in (`createSideMenu` adds `setAppName(name)`; `web/chat-app.js` reads the snapshot at sign-in); the tab title, manifest and icon stay "Study" (public). `npm run privacy:scan` no longer searches for the parent labels (everyday words). WP-126b item 11 done (privacy scan clean in the Codespace).
 - WP-126a CSS fixes found by the browser check: `.send` keeps 44 px (`flex: none; min-width`) and `line-height: 1`; `.type-chip` `line-height: 1.2`; with a text size above standard (`html[style*="--text-scale"]`) the whole side menu scrolls as one instead of squeezing its list.

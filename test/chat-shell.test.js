@@ -205,3 +205,15 @@ test("the menu shows the display name from private settings once the snapshot gi
   const app = readFileSync(new URL("../web/chat-app.js", import.meta.url), "utf8");
   assert.match(app, /side\?\.setAppName\?\.\(r\.body\?\.appName\)/);
 });
+
+test("the app's name in the menu goes back to a new chat (owner's request, 3 Dec)", () => {
+  const doc = { createElement: (t) => new FakeElement(t), activeElement: null, querySelector: () => null };
+  const root = new FakeElement("nav");
+  let home = 0;
+  const side = createSideMenu({ doc, root, onNewChat: () => { home += 1; } });
+  side.setMenu(MENU_SHOW ? { subjects: [], chats: [], tasks: [], topics: [] } : {});
+  const brand = root.all((e) => e.className === "menu-brand")[0];
+  assert.equal(brand.tagName, "BUTTON");
+  brand.listeners.click();
+  assert.equal(home, 1);
+});
