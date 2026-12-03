@@ -311,3 +311,23 @@ test('live check fixes (3 Dec): sleep is noticed and every part of the page wake
   assert.match(read('web/index.html'), /<button type="button" class="tutor-check" id="tutor-check"/);
   assert.match(read('web/side-menu.js'), /make\(doc, "button", \{ className: "menu-brand"[\s\S]*?brand\.addEventListener\("click", \(\) => onNewChat\(\)\)/);
 });
+
+test('short answers (live check, 3 Dec): the right term with a word or two around it is right; a right term given with a wrong one is not, and he is told why', async () => {
+  const { shortMark, SHORT_MESSAGES } = await import('../server/domain/quiz.js');
+  assert.deepEqual(shortMark('linked sediment cells', ['sediment cell', 'littoral cell']), { correct: true, hedged: false });
+  assert.deepEqual(shortMark('It is called a spit', ['spit']), { correct: true, hedged: false });
+  assert.deepEqual(shortMark('subduction zone', ['subduction']), { correct: true, hedged: false });
+  assert.deepEqual(shortMark('Jokulhlaup flood', ['jökulhlaup']), { correct: true, hedged: false });
+  assert.deepEqual(shortMark('spit or spur', ['spit']), { correct: false, hedged: true });
+  assert.deepEqual(shortMark('spit/bar', ['spit']), { correct: false, hedged: true });
+  assert.deepEqual(shortMark('not a spit', ['spit']), { correct: false, hedged: false });
+  assert.deepEqual(shortMark('a long thin spit of sand and shingle at the river mouth', ['spit']), { correct: false, hedged: false }, 'a whole sentence is not a short answer');
+  assert.deepEqual(shortMark('tombolo', ['spit']), { correct: false, hedged: false });
+  const s = await setup();
+  try {
+    const { quiz, items } = (await s.call('POST', '/api/quizzes', { scope: 'topic', id: 'geo-2b-5' })).body;
+    const it = items.find((i) => i.type === 'short');
+    const res = (await s.call('POST', `/api/quizzes/${quiz.id}/answers`, { questionId: it.questionId, answer: 'spit or bar' })).body.result;
+    assert.deepEqual([res.correct, res.feedback], [false, SHORT_MESSAGES.hedged]);
+  } finally { await s.done(); }
+});
