@@ -342,3 +342,65 @@ test('WP-156: the screen labels a real past-paper question in words, on the list
   assert.equal(page.element.all((e) => e.className === 'exam-past').length, 1);
   assert.equal(EXAM_TEXT.aoHeading('AO3'), 'Skills: data and calculations (AO3)');
 });
+
+test('WP-157: a past-paper figure can carry a picture; the learner fetches it as base64; bad names and missing files fall back to text', async () => {
+  const s = await setup();
+  try {
+    const q = path.join(s.dir, 'curriculum', 'geo');
+    await mkdir(path.join(q, 'exam-bank', 'past-papers'), { recursive: true });
+    await mkdir(path.join(q, 'exam-bank', 'img'), { recursive: true });
+    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 0xff, 0xd9]);
+    await writeFile(path.join(q, 'exam-bank', 'img', 'pp-2023-p1-fig2.jpg'), jpeg);
+    const fig = (image) => ({ title: 'Figure 2', text: 'A photograph of Durdle Door, a limestone arch on the Dorset coast.', image });
+    await writeFile(path.join(q, 'exam-bank', 'past-papers', '2023-p1.json'), JSON.stringify({ schemaVersion: 1, qualificationId: 'geo', paper: '2023-p1', topics: [{ topicId: 'geo-2b-6', questions: [
+      { ...q8, id: 'pp-2023-p1-2a', figure: fig('pp-2023-p1-fig2.jpg'), pastPaper: { series: 'June 2023', paper: 1, question: '2(a)' } },
+      { ...q8, id: 'pp-2023-p1-2b', figure: fig('missing.jpg'), pastPaper: { series: 'June 2023', paper: 1, question: '2(b)' } },
+      { ...q8, id: 'pp-2023-p1-2c', figure: fig('../profile/x.jpg'), pastPaper: { series: 'June 2023', paper: 1, question: '2(c)' } },
+    ] }] }));
+    clearExamBankCache();
+    const banks = await loadExamBanks({ storageDir: s.dir, curriculum: s.curriculum });
+    assert.ok(banks.problems.some((p) => /pp-2023-p1-2c: bad figure image name/.test(p)));
+    assert.ok(banks.problems.some((p) => /pp-2023-p1-2b: image missing\.jpg not found/.test(p)));
+    const started = (await s.call('POST', '/api/exams', { questionId: 'pp-2023-p1-2a' })).body.exam;
+    assert.deepEqual(started.figure, { title: 'Figure 2', text: fig().text, image: true });
+    assert.doesNotMatch(JSON.stringify(started), /img|\.jpg/);
+    const r = await s.call('GET', `/api/exams/${started.id}/figure`);
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.body, { type: 'image/jpeg', data: jpeg.toString('base64') });
+    assert.equal((await s.call('GET', `/api/exams/${started.id}/figure`, undefined, 'parent')).status, 403);
+    const plain = (await s.call('POST', '/api/exams', { questionId: 'pp-2023-p1-2b' })).body.exam;
+    assert.equal(plain.figure.image, false);
+    assert.equal((await s.call('GET', `/api/exams/${plain.id}/figure`)).status, 404);
+    const none = (await s.call('POST', '/api/exams', { questionId: 'geo-2b-5-x01' })).body.exam;
+    assert.equal((await s.call('GET', `/api/exams/${none.id}/figure`)).status, 404);
+  } finally { await s.done(); }
+});
+
+test('WP-157: the screen shows the picture with its description tucked away and an Enlarge button; a failed picture shows the text', async () => {
+  const figure = { title: 'Figure 3a', text: 'A photograph of the Old Man of Hoy, a sea stack in Orkney.', image: true };
+  const start = { exam: { id: 'exam_1', marks: 4, minutes: 5, prompt: 'Explain…', figure, pastPaper: null }, result: null };
+  let fail = false;
+  const api = {
+    examQuestions: async () => ({ kind: 'ok', body: { topic: { id: 't', title: 'Coasts' }, questions: [{ questionId: 'q', marks: 4, minutes: 5, prompt: 'Explain…', tries: 0, lastMarks: null }] } }),
+    startExam: async () => ({ kind: 'ok', body: start }),
+    examFigure: async () => (fail ? { kind: 'error', status: 404 } : { kind: 'ok', body: { type: 'image/jpeg', data: 'AAAA' } }),
+  };
+  const page = createExamPage({ api, doc });
+  page.show(start);
+  assert.match(page.element.textContent, new RegExp(EXAM_TEXT.pictureLoading));
+  await flush();
+  const img = page.element.all((e) => e.tagName === 'IMG')[0];
+  assert.equal(img.attributes.src, 'data:image/jpeg;base64,AAAA');
+  assert.equal(img.attributes.alt, 'Figure 3a');
+  const details = page.element.all((e) => e.tagName === 'DETAILS')[0];
+  assert.match(details.textContent, /Description of the figure.*Old Man of Hoy/);
+  buttons(page.element).find((b) => b.textContent === EXAM_TEXT.enlarge).listeners.click();
+  const dlg = page.element.all((e) => e.tagName === 'DIALOG')[0];
+  assert.ok(dlg && dlg.all((e) => e.tagName === 'IMG').length === 1);
+  fail = true;
+  page.show({ ...start, exam: { ...start.exam, id: 'exam_2' } });
+  await flush();
+  assert.equal(page.element.all((e) => e.tagName === 'IMG').length, 0);
+  assert.match(page.element.textContent, new RegExp(EXAM_TEXT.pictureFailed));
+  assert.match(page.element.textContent, /Old Man of Hoy/);
+});

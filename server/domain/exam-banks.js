@@ -8,11 +8,15 @@
 // WP-156 (A-030): real past-paper questions, one file per paper, in curriculum/<qual>/exam-bank/past-papers/,
 // are checked the same way and carry a pastPaper label (series, paper, question number); they join the
 // same topic lists. Each tariff may carry examinerAdvice (from the examiners' reports) for the marker.
+// Past-paper figures (A-030 images): a figure may name an image file (a photo, map or chart cropped from the
+// paper) in curriculum/<qual>/exam-bank/img/. A missing file is named in the log and the figure keeps its text.
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 
 export const EXAM_DIR = 'exam-bank';
 export const PAST_DIR = 'past-papers';
+export const IMG_DIR = 'img';
+export const IMAGE_NAME = /^[a-z0-9][a-z0-9-]{0,78}\.(jpg|png)$/;
 export const MARK_SCHEME_FILE = 'mark-schemes.json';
 export const EXAM_LIMITS = Object.freeze({ id: 80, prompt: 1500, figureTitle: 300, figureText: 3000, point: 400, points: 10, note: 1500, model: 9000, notes: 8, tip: 600, marks: 40 });
 const CACHE_MS = 60_000;
@@ -75,7 +79,8 @@ export function checkExamQuestion(raw, topicId, tariffs) {
     const title = str(raw.figure.title, EXAM_LIMITS.figureTitle);
     const text = str(raw.figure.text, EXAM_LIMITS.figureText);
     if (!title || !text) return { problem: `${id}: bad figure` };
-    figure = { title, text };
+    if (raw.figure.image !== undefined && raw.figure.image !== null && !IMAGE_NAME.test(String(raw.figure.image))) return { problem: `${id}: bad figure image name` };
+    figure = { title, text, ...(raw.figure.image ? { image: raw.figure.image } : {}) };
   }
   const ic = raw.indicativeContent;
   const aos = ic && typeof ic === 'object' ? Object.keys(ic) : [];
@@ -134,6 +139,9 @@ export async function loadExamBanks({ storageDir, curriculum = null, read = read
     }
     if (!tariffs.size) { out.problems.push(`${q.name}: no usable mark schemes, so its exam banks are left out`); continue; }
     out.schemes.set(q.name, { general: strList(raw.general, EXAM_LIMITS.point, 10) ?? [], tariffs });
+    const imgDir = path.join(storageDir, 'curriculum', q.name, EXAM_DIR, IMG_DIR);
+    let images = new Set();
+    try { images = new Set(await list(imgDir)); } catch { /* no images yet */ }
     for (const name of files) {
       const bank = await readJson(read, path.join(storageDir, 'curriculum', q.name, name));
       if (bank === undefined) { out.problems.push(`${q.name}/${name}: not readable JSON`); continue; }
@@ -146,6 +154,14 @@ export async function loadExamBanks({ storageDir, curriculum = null, read = read
           if (problem) { out.problems.push(`${q.name}/${name}: ${problem}`); continue; }
           if (out.byId.has(question.id)) { out.problems.push(`${q.name}/${name}: ${question.id}: duplicate id`); continue; }
           const full = { ...question, qualId: topic?.qualId ?? q.name, unitId: topic?.unitId ?? null };
+          if (full.figure?.image) {
+            if (images.has(full.figure.image)) full.figure = { ...full.figure, imagePath: path.join(imgDir, full.figure.image) };
+            else {
+              out.problems.push(`${q.name}/${name}: ${full.id}: image ${full.figure.image} not found, so the figure shows as text`);
+              const { image, ...rest } = full.figure;
+              full.figure = rest;
+            }
+          }
           out.byId.set(full.id, full);
           if (!out.byTopic.has(topicId)) out.byTopic.set(topicId, []);
           out.byTopic.get(topicId).push(full);

@@ -161,6 +161,7 @@
 | 154 | public | Flashcards | His own and the tutor's, per topic; Got it / Not yet; hard cards return sooner; a card from a notebook note | 150 | To do |
 | 155 | public | Revision order | Mocks as assessment tasks (topics proposed, he confirms); Surprise me; mastery labels; mixed practice | 151 | To do |
 | 156 | both | Real past papers and mark schemes (**A-030**) | Private: Pearson papers, mark schemes and examiners' reports (2018–2025); mark schemes checked, skills tariffs, examiners' advice; Cowork kit for past-paper banks (one paper a run). Public: past-paper questions in each topic's Exam question list, labelled; examiners' advice in the marker | 152 | Done (STATE v104); banks to come |
+| 157 | both | Figure pictures in exam questions (**A-030 §7**) | Private: photos and charts cropped from each past paper, named in `figure.image`. Public: the loader checks the names and files; `GET /api/exams/:id/figure`; the exam screen shows the picture, its description folded underneath, and Enlarge | 156 | Done (STATE v106) |
 
 ### WP-114f live check (17 Nov 2026, laptop; Simon short of time)
 | Step | Result |

@@ -1605,6 +1605,35 @@ button.danger {
 .exam-figure p {
   margin: 0.3rem 0 0;
 }
+/* WP-157: a past-paper figure's picture; Enlarge opens it full size in a dialog */
+.exam-picture {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 4px;
+}
+.exam-desc {
+  margin-top: 0.4rem;
+}
+.exam-desc summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.exam-zoom {
+  width: min(96vw, 1400px);
+  max-height: 92vh;
+  padding: 0.6rem;
+}
+.exam-zoom-scroll {
+  overflow: auto;
+  max-height: calc(92vh - 5rem);
+}
+.exam-zoom-scroll img {
+  display: block;
+  max-width: none;
+}
 .exam-table {
   max-width: 100%;
   overflow-x: auto;

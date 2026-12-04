@@ -22,7 +22,7 @@ import { listUnits, updateUnits, topicsByUnit } from './domain/units.js';
 import { deleteItem } from './domain/deletion.js';
 import { getSettings, updateSettings } from './domain/settings.js';
 import { startQuiz, getQuiz, answerQuiz, quizOptions } from './domain/quiz.js';
-import { examQuestions, startExam, getExam, answerExam } from './domain/exam.js';
+import { examQuestions, startExam, getExam, answerExam, examFigure } from './domain/exam.js';
 
 const ID = '([A-Za-z0-9][A-Za-z0-9_-]{0,99})';
 const LEARNER = Object.freeze(['learner']);
@@ -87,6 +87,8 @@ export const API_ROUTES = Object.freeze([
   route('POST', '/api/exams', 'startExam'),
   route('GET', `/api/exams/${ID}`, 'getExam'),
   route('POST', `/api/exams/${ID}/answer`, 'answerExam'),
+  // WP-157: a past-paper figure's picture, as base64 JSON (learner only)
+  route('GET', `/api/exams/${ID}/figure`, 'examFigure'),
   route('PATCH', `/api/conversations/${ID}`, 'renameChat'),
   route('GET', `/api/tasks/${ID}/plan`, 'getPlan'),
   route('PATCH', `/api/tasks/${ID}/plan`, 'updatePlan'),
@@ -261,6 +263,9 @@ const HANDLERS = {
   },
   async getExam({ store, params: [id], ctx }) {
     return { status: 200, body: await getExam(store, id, ctx) };
+  },
+  async examFigure({ store, params: [id], ctx }) {
+    return { status: 200, body: await examFigure(store, id, ctx) };
   },
   async answerExam({ store, params: [id], body, ctx }) {
     return { status: 200, body: await answerExam(store, id, object(body), ctx) };

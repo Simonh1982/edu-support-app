@@ -40,6 +40,12 @@ export const EXAM_TEXT = Object.freeze({
   modelHeading: "A model answer",
   notesHeading: "Why it earns its marks",
   modelHidden: "There's no model answer here because you have a piece of work on this topic in progress. Use the mark scheme instead.",
+  // WP-157: a past-paper figure's picture (photo, map or chart from the paper), with its description
+  pictureLoading: "Loading the picture…",
+  pictureFailed: "The picture couldn't be loaded, so here is its description.",
+  description: "Description of the figure",
+  enlarge: "Enlarge the picture",
+  close: "Close",
   another: "Another question on this topic",
   back: "Back to Learn and Revise",
 });
@@ -68,6 +74,30 @@ export function createExamPage({ api, doc = document, failed = () => "", onExit 
   let note = "";
   let busy = false;
   let shownAt = now();
+  const pictures = new Map(); // exam id -> data URL, or "" when it couldn't be loaded
+
+  async function loadPicture(id) {
+    if (pictures.has(id)) return;
+    pictures.set(id, null);
+    const r = await api.examFigure(id).catch(() => null);
+    const ok = r?.kind === "ok" && /^image\/(jpeg|png)$/.test(r.body?.type ?? "") && typeof r.body?.data === "string";
+    pictures.set(id, ok ? `data:${r.body.type};base64,${r.body.data}` : "");
+    if (exam?.exam?.id === id) draw();
+  }
+
+  function enlarge(src, title) {
+    const dlg = make(doc, "dialog", { className: "exam-zoom", attrs: { "aria-label": title } });
+    const close = make(doc, "button", { className: "secondary", text: EXAM_TEXT.close, attrs: { type: "button" } });
+    const scroll = make(doc, "div", { className: "exam-zoom-scroll", attrs: { tabindex: "0", role: "region", "aria-label": title } });
+    scroll.append(make(doc, "img", { attrs: { src, alt: title } }));
+    const row = make(doc, "div", { className: "dialog-actions" });
+    row.append(close);
+    dlg.append(scroll, row);
+    close.addEventListener("click", () => dlg.close());
+    dlg.addEventListener("close", () => { dlg.remove(); focus("exam-enlarge"); });
+    element.append(dlg);
+    if (typeof dlg.showModal === "function") { dlg.showModal(); close.focus(); }
+  }
 
   const focus = (id) => doc.getElementById?.(id)?.focus?.();
   const heading = () => make(doc, "h1", { text: EXAM_TEXT.heading(topic?.title), attrs: { id: "exam-h", tabindex: "-1" } });
@@ -95,6 +125,25 @@ export function createExamPage({ api, doc = document, failed = () => "", onExit 
   function figure(f) {
     const box = make(doc, "figure", { className: "exam-figure" });
     box.append(make(doc, "figcaption", { text: f.title }));
+    let target = box;
+    if (f.image) {
+      const id = exam.exam.id;
+      const src = pictures.get(id);
+      if (src === undefined) loadPicture(id);
+      if (src) {
+        box.append(make(doc, "img", { className: "exam-picture", attrs: { src, alt: f.title, "aria-describedby": "exam-figure-desc" } }));
+        const b = make(doc, "button", { className: "link-button", text: EXAM_TEXT.enlarge, attrs: { type: "button", id: "exam-enlarge" } });
+        b.addEventListener("click", () => enlarge(src, f.title));
+        box.append(b);
+        target = make(doc, "details", { className: "exam-desc" });
+        target.append(make(doc, "summary", { text: EXAM_TEXT.description }));
+        box.append(target);
+      } else {
+        box.append(make(doc, "p", { className: "hint", text: src === "" ? EXAM_TEXT.pictureFailed : EXAM_TEXT.pictureLoading, attrs: { role: "status" } }));
+      }
+    }
+    const desc = make(doc, "div", { attrs: { id: "exam-figure-desc" } });
+    target.append(desc);
     const { rows, notes } = figureParts(f.text);
     if (rows.length) {
       const scroll = make(doc, "div", { className: "exam-table", attrs: { tabindex: "0", role: "region", "aria-label": f.title } });
@@ -105,9 +154,9 @@ export function createExamPage({ api, doc = document, failed = () => "", onExit 
         table.append(tr);
       });
       scroll.append(table);
-      box.append(scroll);
+      desc.append(scroll);
     }
-    for (const n of notes) box.append(make(doc, "p", { text: n }));
+    for (const n of notes) desc.append(make(doc, "p", { text: n }));
     return box;
   }
 
