@@ -1,6 +1,8 @@
 // WP-135 (A-015 §1): the task panel's "Task details" part: what it's for, the kind of work, marks,
 // word count and mark scheme. All optional; he can change or clear any of them. Built with
 // textContent only. Optional part of the task panel: returns null if the page doesn't have it.
+// Simon's task page fixes (4 Dec 2026): the due date is changed here too (blank clears it), and the
+// panel's "Change the due date" link opens this part at that field.
 import {
   CHECK_MESSAGES, KIND_LABELS, OFFERED_KINDS, TASK_LIMITS, WORK_TYPES, WORK_TYPE_LABELS,
 } from "./shared/task-check.js";
@@ -8,6 +10,9 @@ import { make } from "./notebook-parts.js";
 
 export const DETAILS_TEXT = Object.freeze({
   heading: "Task details",
+  deadline: "Due date",
+  deadlineHint: "Leave it blank if there's no due date.",
+  badDeadline: "Choose a real date, or leave it blank.",
   none: "Task details: none added yet (all optional)",
   kind: "What is it for?",
   workType: "What kind of work is it?",
@@ -30,6 +35,7 @@ const textOf = (v) => (typeof v === "string" ? v : typeof v?.value === "string" 
 export function detailValues(task) {
   const t = task ?? {};
   return {
+    deadline: typeof t.deadline === "string" ? t.deadline : "",
     kind: typeof t.kind === "string" ? t.kind : "",
     workType: typeof t.workType === "string" ? t.workType : "",
     marks: Number.isInteger(t.marks) ? String(t.marks) : "",
@@ -63,6 +69,9 @@ const whole = (text) => {
 export function detailsChanges(values, task) {
   const before = detailValues(task);
   const body = {};
+  const deadline = String(values.deadline ?? "").trim();
+  if (deadline && !/^\d{4}-\d{2}-\d{2}$/.test(deadline)) return { error: DETAILS_TEXT.badDeadline };
+  if (deadline !== before.deadline) body.deadline = deadline || null;
   for (const key of ["kind", "workType"]) {
     if ((values[key] ?? "") !== before[key]) body[key] = values[key] || null;
   }
@@ -85,6 +94,11 @@ export function createTaskDetails({ api, doc = document, failed = () => "", onSa
   const byId = (id) => doc.getElementById(id);
   const els = { box: byId("task-panel-details"), label: byId("task-panel-details-label"), body: byId("task-panel-details-body"), status: byId("task-panel-details-status") };
   if (Object.values(els).some((el) => !el)) return null;
+  const dueChange = byId("task-panel-due-change");
+  dueChange?.addEventListener("click", () => {
+    els.box.open = true;
+    byId("task-details-deadline")?.focus?.();
+  });
   let current = null; // { taskId, task, values }
   let ready = false;
   let busy = false;
@@ -105,6 +119,7 @@ export function createTaskDetails({ api, doc = document, failed = () => "", onSa
     if (hint) parts.push(make(doc, "p", { className: "hint", text: hint, attrs: { id: `${id}-hint` } }));
     const attrs = area
       ? { id, rows: "4", maxlength: String(TASK_LIMITS.markScheme), ...(hint ? { "aria-describedby": `${id}-hint` } : {}) }
+      : key === "deadline" ? { id, type: "date", ...(hint ? { "aria-describedby": `${id}-hint` } : {}) }
       : { id, type: "number", inputmode: "numeric", min: "0" };
     const el = make(doc, area ? "textarea" : "input", { attrs });
     el.value = current.values[key];
@@ -124,6 +139,7 @@ export function createTaskDetails({ api, doc = document, failed = () => "", onSa
     const row = make(doc, "div", { className: "actions" });
     row.append(save);
     els.body.replaceChildren(
+      ...input("deadline", { hint: DETAILS_TEXT.deadlineHint }),
       ...select("kind", kinds, KIND_LABELS), ...select("workType", WORK_TYPES, WORK_TYPE_LABELS),
       ...input("marks"), ...input("wordCount"), ...input("markScheme", { area: true, hint: DETAILS_TEXT.markSchemeHint }), row,
     );
@@ -158,16 +174,17 @@ export function createTaskDetails({ api, doc = document, failed = () => "", onSa
   return {
     /** The loaded Task record (or null while it loads; the part stays hidden until then). */
     show(taskId, task) {
-      if (!task) { els.box.hidden = true; current = null; return; }
+      if (!task) { els.box.hidden = true; if (dueChange) dueChange.hidden = true; current = null; return; }
       if (current?.taskId === taskId && current.task === task) return;
       const sameTask = current?.taskId === taskId;
       current = { taskId, task, values: sameTask && !busy ? current.values : detailValues(task) };
       if (!sameTask) { els.box.open = false; setText(els.status, ""); }
       els.box.hidden = false;
+      if (dueChange) dueChange.hidden = false;
       render();
     },
     setTutor(isReady) { ready = isReady === true; render(); },
-    clear() { current = null; busy = false; els.box.hidden = true; els.body.replaceChildren(); setText(els.status, ""); },
+    clear() { current = null; busy = false; els.box.hidden = true; if (dueChange) dueChange.hidden = true; els.body.replaceChildren(); setText(els.status, ""); },
   };
 }
 

@@ -628,6 +628,17 @@ dialog h2 {
 
 .task-panel-due {
   font-weight: 600;
+  margin-bottom: 0.25rem;
+}
+
+/* the question always shows; a long one scrolls inside its own box */
+.task-question {
+  margin: 0.5rem 0 0.75rem;
+}
+.task-question .read-text {
+  max-height: 14em;
+  overflow-y: auto;
+  white-space: pre-wrap;
 }
 
 .task-panel label,

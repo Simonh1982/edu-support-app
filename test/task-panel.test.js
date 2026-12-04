@@ -355,10 +355,11 @@ test("the page has the panel beside the chat, collapsed, with every control labe
   const side = html.slice(html.indexOf('<aside class="task-side"'), html.indexOf("</aside>"));
   const panel = side.slice(side.indexOf('<section id="task-panel"'), side.indexOf("</section>", side.indexOf('<section id="task-panel"')));
   assert.match(side, /<section id="task-panel" class="task-panel" aria-labelledby="task-panel-title" hidden>/);
-  for (const id of ["task-panel-question", "task-panel-sources", "own-source"]) {
+  for (const id of ["task-panel-sources", "own-source"]) {
     assert.match(panel, new RegExp(`<details id="${id}" class="more">`), `${id} starts closed`);
   }
-  assert.match(panel, /<summary>Show the question<\/summary>/);
+  // task page fixes (Simon, 4 Dec 2026): the question is always shown, not collapsed
+  assert.match(panel, /<h3 id="task-panel-question-label">The question<\/h3>/);
   assert.match(panel, /<summary id="task-panel-sources-label">Your sources for this task<\/summary>/);
   for (const id of ["own-source-title", "own-source-author", "own-source-url"]) {
     assert.match(panel, new RegExp(`<label for="${id}">`), id);

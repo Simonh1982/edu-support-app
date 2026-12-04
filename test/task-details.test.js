@@ -150,3 +150,19 @@ test('Check the details and the task panel show the details, all optional, every
   assert.match(panel, /make\(doc, "label", \{ text: DETAILS_TEXT\[key\], attrs: \{ for: id \} \}\)/);
   assert.doesNotMatch(panel + cards, /innerHTML|localStorage|confirm\(/);
 });
+
+test("task page fixes (4 Dec 2026): the due date can be changed or cleared; the question always shows", () => {
+  const task = { deadline: '2027-01-15', kind: 'homework' };
+  const v = detailValues(task);
+  assert.equal(v.deadline, '2027-01-15');
+  assert.deepEqual(detailsChanges(v, task), { unchanged: true });
+  assert.deepEqual(detailsChanges({ ...v, deadline: '2027-02-01' }, task), { body: { deadline: '2027-02-01' } });
+  assert.deepEqual(detailsChanges({ ...v, deadline: '' }, task), { body: { deadline: null } });
+  assert.deepEqual(detailsChanges({ ...v, deadline: 'next week' }, task).error, 'Choose a real date, or leave it blank.');
+  const html = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
+  assert.match(html, /<div id="task-panel-question" class="task-question">\s*<h3 id="task-panel-question-label">The question<\/h3>/);
+  assert.doesNotMatch(html, /Show the question/);
+  assert.ok(html.indexOf('task-panel-question') < html.indexOf('task-panel-stage'), 'the question comes before the other parts');
+  assert.match(html, /id="task-panel-due-change" hidden>Change the due date</);
+  assert.match(readFileSync(new URL('../web/task-details.js', import.meta.url), 'utf8'), /type: "date"/);
+});

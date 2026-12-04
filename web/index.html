@@ -120,6 +120,12 @@
           <h2 id="task-panel-title" tabindex="-1"></h2>
           <p id="task-panel-meta" class="hint"></p>
           <p id="task-panel-due" class="task-panel-due"></p>
+          <!-- Simon's task page fixes (4 Dec 2026): the question always shows; the due date can be changed -->
+          <button type="button" class="link-button" id="task-panel-due-change" hidden>Change the due date</button>
+          <div id="task-panel-question" class="task-question">
+            <h3 id="task-panel-question-label">The question</h3>
+            <p id="task-panel-question-text" class="read-text" tabindex="0" aria-labelledby="task-panel-question-label"></p>
+          </div>
           <details id="task-panel-stage" class="more">
             <summary>Change the stage</summary>
             <label for="task-panel-stage-select">Stage</label>
@@ -142,10 +148,6 @@
             <summary id="task-panel-details-label">Task details</summary>
             <div id="task-panel-details-body"></div>
             <p id="task-panel-details-status" class="status" role="status" aria-live="polite"></p>
-          </details>
-          <details id="task-panel-question" class="more">
-            <summary>Show the question</summary>
-            <p id="task-panel-question-text" class="read-text"></p>
           </details>
           <details id="task-panel-sources" class="more">
             <summary id="task-panel-sources-label">Your sources for this task</summary>
