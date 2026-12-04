@@ -9,6 +9,8 @@
 //     notes are not shown (A-029 §1); the mark scheme still is.
 //   - His answer is not rated for wellbeing (A-029 §6) and no text is kept on the AI turn.
 //   - Typed answers only for now (A-029 §5); photos of handwritten answers come later.
+// WP-156 (A-030): real past-paper questions join each topic's list, carrying their pastPaper label
+// (series, paper, question number); the marker also gets the tariff's advice from the examiners' reports.
 // Records: exams/<YYYY-MM>/exam_*.json (the question and, once marked, the result) and an Answer record
 // in answers/ with examId. Events hold IDs and marks only.
 import { DomainError, bad, notFound, plainObject, onlyKeys, recordId, idDate } from './fields.js';
@@ -73,7 +75,7 @@ export async function examQuestions(store, topicIdValue, ctx = {}) {
     topic: { id: topicIdValue, title: curriculum.topics.get(topicIdValue).title },
     questions: list.map((q) => {
       const h = history.get(q.id);
-      return { questionId: q.id, marks: q.marks, commandWord: q.commandWord, prompt: q.prompt, minutes: minutesFor(q.marks), tries: h?.tries ?? 0, lastMarks: h?.lastMarks ?? null };
+      return { questionId: q.id, marks: q.marks, commandWord: q.commandWord, prompt: q.prompt, minutes: minutesFor(q.marks), pastPaper: q.pastPaper ?? null, tries: h?.tries ?? 0, lastMarks: h?.lastMarks ?? null };
     }),
   };
 }
@@ -83,6 +85,7 @@ function examView(record, q, curriculum) {
   const exam = {
     id: record.id, topicId: q.topicId, topicTitle: curriculum?.topics?.get?.(q.topicId)?.title ?? null,
     questionId: q.id, marks: q.marks, commandWord: q.commandWord, prompt: q.prompt, figure: q.figure, minutes: minutesFor(q.marks),
+    pastPaper: q.pastPaper ?? null,
   };
   return { exam, result: record.result ?? null };
 }
@@ -123,7 +126,8 @@ export async function getExam(store, id, ctx = {}) {
 export const EXAM_MARK_SYSTEM = [
   'You are an experienced A level examiner. You mark one sixth-form student\'s answer to an exam-style question, using the mark',
   'scheme given: the general marking rules, the tariff (a points rule, or level descriptors with a mark band for each level),',
-  'the indicative content and any marking note or level guide.',
+  'the indicative content, any marking note or level guide, and the examiners\' advice on where answers to this kind of',
+  'question gain or lose marks.',
   'Mark as a fair, experienced examiner would: reward what the answer does well, credit relevant, accurate points that are not',
   'in the indicative content, and do not reward material that does not answer the question asked. Ignore spelling and grammar.',
   'For a levels-marked question, decide the level that fits best overall, then the mark within that level\'s band. Apply any',
@@ -156,6 +160,7 @@ export function markPrompt(q, tariff, general, answer) {
     `<indicative_content>\n${numberedPoints(q).map((p) => `${p.n}. (${p.ao}) ${tagSafe(p.text)}`).join('\n')}\n</indicative_content>`,
     q.markingNote ? `<marking_note>${tagSafe(q.markingNote)}</marking_note>` : '',
     q.levelGuide ? `<level_guide>${tagSafe(q.levelGuide)}</level_guide>` : '',
+    tariff.examinerAdvice?.length ? `<examiner_advice>\n${tariff.examinerAdvice.map((a) => `- ${tagSafe(a)}`).join('\n')}\n</examiner_advice>` : '',
     `<student_answer>${tagSafe(answer)}</student_answer>`,
   ].filter(Boolean).join('\n');
 }

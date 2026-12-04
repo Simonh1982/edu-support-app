@@ -473,6 +473,16 @@ Build spec generated from master specification **v3.7** (31 October 2026). Curre
 5. **Typed answers first (E1):** photos of handwritten answers come in a later package.
 6. **Wellbeing (F1):** exam answers are not rated for wellbeing, like quiz answers (A-028 §4). Chat about them still is.
 
+### A-030: Real past papers and mark schemes
+**Decided:** 4 December 2026 (owner, WP-156 choices A1, B1, C1 within the same exam screen, D2, E2). **Changes:** A-027 §6; A-029 §2–§3. **Workplan:** WP-156.
+
+1. **Source:** Pearson's public Geography past papers, mark schemes and examiners' reports (Papers 1 to 3 and the NEA reports, 2018 to 2025) are kept in the private repository only (Pearson copyright).
+2. **Our mark schemes (A1):** kept in our own words and checked against the real ones; they gain the skills (AO3) tariffs for calculations.
+3. **Examiners' advice (B1):** each tariff carries short advice, in our own words, from the examiners' reports. The marker uses it.
+4. **Real past-paper questions (C1):** made one paper at a time with Cowork and reviewed, like the other banks. The question and figure are as printed and the real mark scheme's meaning is kept. They appear in the same Exam question list as the practice questions, clearly labelled with series, paper and question number, so he never has to choose them separately. Only questions on his units that can be answered in typed text are used; Paper 3 is left out for now.
+5. **Model answers (D2):** each real question has a model answer written for it and reviewed, shown after his attempt; still hidden on a topic with an open task (A-029 §1).
+6. **Coverage (E2):** Papers 1 and 2 from 2018 to 2025, one paper per run.
+
 ## Folded into the build spec
 
 | Amendment | Decision | Now in |
