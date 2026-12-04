@@ -72,6 +72,24 @@ async function makeStore() {
       { id: `${firstUnit}-1-q02`, type: 'true-false', prompt: 'S waves can travel through the liquid outer core.', answer: false, marks: 1, explanation: 'S waves cannot travel through liquids.' },
       { id: `${firstUnit}-1-q03`, type: 'recall', prompt: 'Explain why the 2010 Haiti earthquake caused a high death toll.', markingPoints: ['Poorly built buildings collapsed', 'Poverty limited the emergency response'], exampleAnswer: 'Many buildings in Port-au-Prince were poorly built and collapsed, and poverty meant rescue and medical care were limited.', marks: 2, explanation: 'Vulnerability, not just magnitude.' },
     ] }] }));
+    // WP-152: an invented exam bank (with a figure table) and a mark scheme for the first unit
+    await mkdir(path.join(q, 'exam-bank'), { recursive: true });
+    await writeFile(path.join(q, 'mark-schemes.json'), JSON.stringify({ general: ['Mark positively.'], tariffs: [
+      { id: 't4', marks: 4, marking: 'points', ao: { AO1: 2, AO2: 2 }, commandWords: ['explain'], rule: 'One mark for each valid point and one for its development.' },
+      { id: 't8', marks: 8, marking: 'levels', ao: { AO1: 3, AO2: 5 }, commandWords: ['assess'], levels: [
+        { level: 1, marks: [1, 3], descriptor: ['Isolated knowledge with little judgement'] },
+        { level: 2, marks: [4, 6], descriptor: ['Some linked knowledge and a partial judgement'] },
+        { level: 3, marks: [7, 8], descriptor: ['Accurate, linked knowledge and a supported judgement'] },
+      ], ao1OnlyCap: 'Knowledge without assessment stays in Level 1.' },
+    ] }));
+    await writeFile(path.join(q, 'exam-bank', `${firstUnit}.json`), JSON.stringify({ schemaVersion: 1, qualificationId: id, unitId: firstUnit, topics: [{ topicId: `${firstUnit}-1`, questions: [
+      { id: `${firstUnit}-1-x01`, type: 'exam', tariff: 't8', marks: 8, commandWord: 'Assess', ao: { AO1: 3, AO2: 5 }, prompt: 'Study Figure 1. Assess the extent to which the level of development explains the different death tolls of the two earthquakes.',
+        figure: { title: 'Figure 1: Two earthquakes in 2010', text: 'Earthquake | Magnitude | Deaths (approx.) | GDP per head (US$)\nHaiti, January 2010 | 7.0 | 160,000 | 1,200\nChile, February 2010 | 8.8 | 525 | 12,800\nFigures rounded.' },
+        indicativeContent: { AO1: ['Building codes are enforced in Chile', 'Haiti had weak governance'], AO2: ['Chile was stronger yet far fewer died', 'Depth and distance from cities also mattered'] },
+        levelGuide: 'Weigh development against other factors.', modelAnswer: 'Development explains much of the difference.\n\nBut the Haiti epicentre was close to Port-au-Prince.', modelNotes: ['Uses the figure.'], examinerTip: 'Use the figure’s numbers.', difficulty: 2 },
+      { id: `${firstUnit}-1-x02`, type: 'exam', tariff: 't4', marks: 4, commandWord: 'Explain', ao: { AO1: 2, AO2: 2 }, prompt: 'Explain why the 2011 Tōhoku tsunami caused so much damage.', figure: null,
+        indicativeContent: { AO1: ['Large sea-floor displacement'], AO2: ['Waves overtopped sea walls'] }, markingNote: 'Two developed points.', modelAnswer: 'The sea floor rose sharply, so a very large wave formed.', modelNotes: [], examinerTip: null, difficulty: 1 },
+    ] }] }));
   }
   await mkdir(path.join(dir, 'profile'), { recursive: true });
   await writeFile(path.join(dir, 'profile', 'subjects.json'), JSON.stringify({ subjects: SUBJECTS.map(([id, label]) => ({ qualificationId: id, label })) }));
@@ -208,6 +226,24 @@ async function openScreen(page, screen, ids) {
       await page.waitForSelector('.quiz-result');
     }
   }
+  if (screen === 'exam' || screen === 'exam-result') {
+    // WP-152: an exam question from Revise this topic (the one with a figure table); then marked
+    await page.click('button.chip:has-text("Learn and Revise")');
+    await page.click('.learn-choose summary');
+    await page.selectOption('#learn-subject', 'geo');
+    await page.waitForSelector('#learn-topic');
+    await page.selectOption('#learn-topic', { index: 1 });
+    await page.click('button:has-text("Revise this topic")');
+    await page.waitForSelector('#learn-exam');
+    await page.click('#learn-exam');
+    await page.locator('.exam-list button').last().click();
+    await page.waitForSelector('#exam-mark');
+    if (screen === 'exam-result') {
+      await page.fill('#exam-answer', 'Haiti was far less developed, so buildings collapsed, but the epicentre was also near the capital.');
+      await page.click('#exam-mark');
+      await page.waitForSelector('#exam-verdict');
+    }
+  }
   if (screen === 'learn-revise') {
     // WP-150: the Learn and Revise card, a topic, Revise this topic, Review the topic (the blurt card)
     await page.click('button.chip:has-text("Learn and Revise")');
@@ -229,7 +265,7 @@ const SETTINGS = {
   largest: { textSize: 'largest', lineSpacing: 'wider', paragraphSpacing: 'wider', font: 'dyslexia-friendly' },
   'dark-high': { theme: 'dark', contrast: 'high' },
 };
-const SCREENS = ['home', 'menu', 'all-tasks', 'chat', 'task', 'learn-revise', 'quiz', 'quiz-result', 'notebook', 'files', 'settings'];
+const SCREENS = ['home', 'menu', 'all-tasks', 'chat', 'task', 'learn-revise', 'quiz', 'quiz-result', 'exam', 'exam-result', 'notebook', 'files', 'settings'];
 
 async function main() {
   const report = { phone: [], errors: [], keyboard: null, motion: null, shared: null };

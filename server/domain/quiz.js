@@ -17,6 +17,7 @@ import { ITEM_ID_PATTERN } from '../storage/items.js';
 import { idDate } from './fields.js';
 import { CONFIDENCE, answerPath, openTaskForTopic } from './knowledge.js';
 import { getBanks } from './banks.js';
+import { examTopics } from './exam.js';
 import { scan } from './deletion.js';
 import { saveAiTurn } from './work.js';
 import { unitStatus } from '../curriculum.js';
@@ -58,7 +59,8 @@ export async function quizHistory(store) {
   const byQuestion = new Map();
   const byTopic = new Map();
   for (const { record: a } of await scan(store, 'answers')) {
-    if (!a?.bankQuestionId) continue;
+    // WP-152: exam answers have their own history (exam.js); quizzes count quiz answers only
+    if (!a?.bankQuestionId || a.examId) continue;
     const at = Date.parse(a.createdAt) || 0;
     const q = byQuestion.get(a.bankQuestionId) ?? { seen: 0, lastAt: 0, lastCorrect: null };
     q.seen += 1;
@@ -404,7 +406,10 @@ export async function answerQuiz(store, quizId, body, ctx = {}) {
 
 // ---------- what can be quizzed ----------
 
-/** Subjects, units and topics that have bank questions: { subjects: [{ qualId, units: [...] }], topics: [ids] }. */
+/**
+ * Subjects, units and topics that have bank questions: { subjects: [{ qualId, units: [...] }], topics: [ids],
+ * examTopics: [ids] } (WP-152: topics with exam questions, for Revise's Exam question).
+ */
 export async function quizOptions(store, ctx = {}) {
   const curriculum = ctx.curriculum;
   if (!curriculum?.topics) throw new DomainError(503, QUIZ_MESSAGES.notReady);
@@ -421,5 +426,5 @@ export async function quizOptions(store, ctx = {}) {
     const weak = topics.some((id) => { const t = history.byTopic.get(id); return curriculum.topics.get(id).qualId === qual.id && t && (t.wrong || t.unsure); });
     subjects.push({ qualId: qual.id, units, weak });
   }
-  return { subjects, topics };
+  return { subjects, topics, examTopics: await examTopics(store, ctx) };
 }

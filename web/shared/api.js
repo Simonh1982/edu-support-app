@@ -146,6 +146,11 @@ export function createApi({
     startQuiz: (body) => call("api/quizzes", { method: "POST", body }),
     getQuiz: (id) => call(`api/quizzes/${encodeURIComponent(id)}`),
     answerQuiz: (id, body) => talk(`api/quizzes/${encodeURIComponent(id)}/answers`, body),
+    // WP-152 (A-029): exam questions; a long answer is marked by the conversation model, so it waits longer
+    examQuestions: (topicId) => call(`api/exam/topics/${encodeURIComponent(topicId)}`),
+    startExam: (body) => call("api/exams", { method: "POST", body }),
+    getExam: (id) => call(`api/exams/${encodeURIComponent(id)}`),
+    answerExam: (id, body) => call(`api/exams/${encodeURIComponent(id)}/answer`, { method: "POST", body, timeout: summaryTimeoutMs }),
     getSettings: () => call("api/settings"),
     updateSettings: (body) => call("api/settings", { method: "PATCH", body }),
     listTopics: (qualId) => call(`api/curriculum/topics?qualId=${encodeURIComponent(qualId)}`),
