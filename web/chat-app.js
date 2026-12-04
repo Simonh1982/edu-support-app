@@ -12,6 +12,7 @@ import { createAccessibility } from "./shared/accessibility.js";
 import { SETTINGS_TEXT } from "./shared/settings.js";
 import { createSettingsPage, settingsFolds } from "./settings.js";
 import { createQuizPage } from "./quiz.js";
+import { createExamPage } from "./exam.js";
 import {
   HELPLINES, ROUTE_LABELS, TALK_MESSAGES, checkMessage, learnerLine, routeForStage, showsCare,
   talkErrorMessage, turnFromReply, turnsFromServer, PLAN_ADD_TEXT,
@@ -123,6 +124,11 @@ export function initChat({ doc = document, win = window } = {}) {
     // after a quiz, weak spots may have changed, so the options are asked for again
     onRevise: (t) => { quizInfo = undefined; newChat(); pendingRoute = "learn"; learn = { ...learn, topic: { id: t.id, title: t.title }, mode: "revise", blurt: false }; render(); focusLearn(); },
     onAgain: (scope, id) => beginQuiz(scope, id),
+    onExit: () => { quizInfo = undefined; newChat(); pendingRoute = "learn"; render(); },
+  });
+  // WP-152 (A-029): the exam-question screen, for one topic's questions
+  const examPage = createExamPage({
+    api, doc, failed: pageFailed,
     onExit: () => { quizInfo = undefined; newChat(); pendingRoute = "learn"; render(); },
   });
   const unitsPage = createUnitsPage({ api, doc, onSaved: () => { loadMenu(); learn.incomplete = undefined; }, failed: pageFailed });
@@ -373,7 +379,7 @@ export function initChat({ doc = document, win = window } = {}) {
         els.taskChip.setAttribute("aria-label", `The task: ${task.title}`);
       }
     } else {
-      const titles = { new: MENU_TEXT.newChat, task: MENU_TEXT.task, topic: "Topic", notebook: MENU_TEXT.notebook, files: MENU_TEXT.files, settings: MENU_TEXT.settings, quiz: "Quiz" };
+      const titles = { new: MENU_TEXT.newChat, task: MENU_TEXT.task, topic: "Topic", notebook: MENU_TEXT.notebook, files: MENU_TEXT.files, settings: MENU_TEXT.settings, quiz: "Quiz", exam: "Exam question" };
       els.title.replaceChildren(make(doc, "span", { text: titles[view.kind] ?? "" }));
     }
   }
@@ -548,7 +554,7 @@ export function initChat({ doc = document, win = window } = {}) {
         state: learn, recent, subjects: menuData.subjects, ready,
         nudge: learn.incomplete?.length ? { text: UNITS_TEXT.nudge(learn.incomplete), button: UNITS_TEXT.nudgeButton } : null,
         canCarryOn: (topicId, route) => Boolean(lastLearnChat(topicId, route)),
-        quiz: quizInfo ? { has: hasBank, subjects: quizInfo.subjects } : null,
+        quiz: quizInfo ? { has: hasBank, hasExam: (id) => Boolean(quizInfo?.examTopics?.includes(id)), subjects: quizInfo.subjects } : null,
         on: {
           // WP-150 (A-027 §2): a topic, then Learn this topic or Revise this topic
           pickTopic: (t, mode = null) => { learn = { ...learn, topic: { id: t.id, title: t.title }, mode, blurt: false }; render(); focusLearn(); },
@@ -560,6 +566,7 @@ export function initChat({ doc = document, win = window } = {}) {
           // WP-151: Test my knowledge is the bank quiz when the topic has one, else the tutor's check in a chat
           test: () => (hasBank(learn.topic.id) ? beginQuiz("topic", learn.topic.id) : sendText(LEARN_TEXT.testText(learn.topic.title), { topicId: learn.topic.id, route: "learn" })),
           quiz: () => beginQuiz("topic", learn.topic.id),
+          exam: () => beginExam(learn.topic),
           mixed: (m) => { learn = { ...learn, mixed: m }; render(); },
           startMixed: (scope, id) => beginQuiz(scope, id),
           carryOn: (route = "learn") => { const c = lastLearnChat(learn.topic.id, route); if (c) openItem("chat", c.id); },
@@ -651,6 +658,7 @@ export function initChat({ doc = document, win = window } = {}) {
     // WP-134a: the pages from the menu's foot. Notebook and Photos & files keep their own element
     // (and state) and move into the view while open.
     if (view.kind === "quiz") return [quizPage.element];
+    if (view.kind === "exam") return [examPage.element];
     if (view.kind === "notebook") return [els.notebookPage];
     if (view.kind === "files") return [els.filesPage];
     const col = make(doc, "div", { className: "column page" });
@@ -838,6 +846,14 @@ export function initChat({ doc = document, win = window } = {}) {
     }
     if (r.kind === "auth") { signedOut(); return; }
     setText(els.note, typeof r.body?.error === "string" ? r.body.error : talkErrorMessage(r).message);
+  }
+
+  // WP-152: open the exam-question screen for a topic (its questions load there)
+  function beginExam(topic) {
+    if (!ready) { setText(els.note, CHAT_TEXT.waiting); return; }
+    setText(els.note, "");
+    examPage.choose(topic);
+    show({ kind: "exam", id: topic.id });
   }
 
   // WP-120: which subjects' options aren't all chosen yet, for the Learn start card (asked once a visit)

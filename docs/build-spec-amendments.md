@@ -463,6 +463,16 @@ Build spec generated from master specification **v3.7** (31 October 2026). Curre
 6. **Options are shuffled** each time a question is shown, so he learns the answer, not its position.
 7. **Confidence** is asked on his first attempt at each question (§13.4). Each answer is saved with the misconception the bank names when he is wrong.
 
+### A-029: Exam-style questions
+**Decided:** 4 December 2026 (owner, WP-152 choices A1, B1 with Cowork, C1, D, E1, F1). **Changes:** build spec §13, §14 and §23.4; A-027 §5–§6; A-028 §5. **Workplan:** WP-152.
+
+1. **Model answers on topics with an open task (A1):** on a topic where he has an open task, he sees the mark scheme but no model answer or example answer. This applies to quizzes and exam questions, and replaces the overlap checker in §23.4.
+2. **Exam questions come from reviewed banks (B1):** about 4 per topic, each with its marks, command word, assessment-objective split and mark scheme, made with Cowork and checked before they are added, like the quiz banks (one private file per unit). Each question is checked against its mark tariff when loaded; a faulty one is left out and named in the server log.
+3. **Mark schemes (C1):** level descriptors (or a points rule) for each mark tariff, written privately in our own words, until real mark schemes are added (A-027 §6).
+4. **Marking (D):** answers worth up to 6 marks are marked by the light model; longer answers (8 marks and over) by the conversation model. The review model is not used for marking. He sees the mark scheme, the points he made and the model answer only after his attempt.
+5. **Typed answers first (E1):** photos of handwritten answers come in a later package.
+6. **Wellbeing (F1):** exam answers are not rated for wellbeing, like quiz answers (A-028 §4). Chat about them still is.
+
 ## Folded into the build spec
 
 | Amendment | Decision | Now in |
