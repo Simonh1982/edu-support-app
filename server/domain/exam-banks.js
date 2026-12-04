@@ -5,10 +5,14 @@
 // in curriculum/<qualificationId>/mark-schemes.json. Every question is checked against its tariff here: one
 // that fails is left out (and named in the log), so a bad question never reaches the screen. The banks
 // are read again at most once a minute, so a newly added bank is used without a restart.
+// WP-156 (A-030): real past-paper questions, one file per paper, in curriculum/<qual>/exam-bank/past-papers/,
+// are checked the same way and carry a pastPaper label (series, paper, question number); they join the
+// same topic lists. Each tariff may carry examinerAdvice (from the examiners' reports) for the marker.
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 
 export const EXAM_DIR = 'exam-bank';
+export const PAST_DIR = 'past-papers';
 export const MARK_SCHEME_FILE = 'mark-schemes.json';
 export const EXAM_LIMITS = Object.freeze({ id: 80, prompt: 1500, figureTitle: 300, figureText: 3000, point: 400, points: 10, note: 1500, model: 9000, notes: 8, tip: 600, marks: 40 });
 const CACHE_MS = 60_000;
@@ -32,7 +36,7 @@ export function checkTariff(raw) {
   if (!ao || Object.values(ao).reduce((n, v) => n + v, 0) !== marks) return null;
   const commandWords = strList(raw.commandWords, 30, 10)?.map((w) => w.toLowerCase());
   if (!commandWords) return null;
-  const t = { id, marks, marking: raw.marking, ao, commandWords };
+  const t = { id, marks, marking: raw.marking, ao, commandWords, examinerAdvice: strList(raw.examinerAdvice, EXAM_LIMITS.point, 8) ?? [] };
   if (raw.marking === 'points') {
     const rule = str(raw.rule, EXAM_LIMITS.note);
     return rule ? { ...t, rule } : null;
@@ -80,6 +84,14 @@ export function checkExamQuestion(raw, topicId, tariffs) {
   const markingNote = str(raw.markingNote, EXAM_LIMITS.note);
   const levelGuide = str(raw.levelGuide, EXAM_LIMITS.note);
   if (tariff.marking === 'points' && !markingNote) return { problem: `${id}: needs a marking note` };
+  let pastPaper = null;
+  if (raw.pastPaper) {
+    const pp = raw.pastPaper;
+    const series = str(pp.series, 40);
+    const number = str(pp.question, 20);
+    if (!series || !Number.isInteger(pp.paper) || pp.paper < 1 || pp.paper > 4 || !number) return { problem: `${id}: bad pastPaper` };
+    pastPaper = { series, paper: pp.paper, question: number };
+  }
   return {
     question: {
       id, topicId, type: 'exam', tariff: tariff.id, marks: tariff.marks, commandWord, ao: { ...tariff.ao }, prompt, figure,
@@ -87,6 +99,7 @@ export function checkExamQuestion(raw, topicId, tariffs) {
       modelAnswer, modelNotes: strList(raw.modelNotes, EXAM_LIMITS.point, EXAM_LIMITS.notes) ?? [],
       examinerTip: str(raw.examinerTip, EXAM_LIMITS.tip),
       difficulty: [1, 2, 3].includes(raw.difficulty) ? raw.difficulty : 2,
+      pastPaper,
     },
   };
 }
@@ -107,9 +120,10 @@ export async function loadExamBanks({ storageDir, curriculum = null, read = read
   try { quals = await list(path.join(storageDir, 'curriculum'), { withFileTypes: true }); } catch { return out; }
   for (const q of quals) {
     if (!q.isDirectory()) continue;
-    let files = [];
-    try { files = await list(path.join(storageDir, 'curriculum', q.name, EXAM_DIR)); } catch { continue; }
-    files = files.filter((f) => /^[A-Za-z0-9_-]+\.json$/.test(f)).sort();
+    const jsonFiles = async (rel) => {
+      try { return (await list(path.join(storageDir, 'curriculum', q.name, rel))).filter((f) => /^[A-Za-z0-9_-]+\.json$/.test(f)).sort().map((f) => `${rel}/${f}`); } catch { return []; }
+    };
+    const files = [...await jsonFiles(EXAM_DIR), ...await jsonFiles(`${EXAM_DIR}/${PAST_DIR}`)];
     if (!files.length) continue;
     const raw = await readJson(read, path.join(storageDir, 'curriculum', q.name, MARK_SCHEME_FILE));
     const tariffs = new Map();
@@ -121,7 +135,7 @@ export async function loadExamBanks({ storageDir, curriculum = null, read = read
     if (!tariffs.size) { out.problems.push(`${q.name}: no usable mark schemes, so its exam banks are left out`); continue; }
     out.schemes.set(q.name, { general: strList(raw.general, EXAM_LIMITS.point, 10) ?? [], tariffs });
     for (const name of files) {
-      const bank = await readJson(read, path.join(storageDir, 'curriculum', q.name, EXAM_DIR, name));
+      const bank = await readJson(read, path.join(storageDir, 'curriculum', q.name, name));
       if (bank === undefined) { out.problems.push(`${q.name}/${name}: not readable JSON`); continue; }
       for (const t of Array.isArray(bank?.topics) ? bank.topics : []) {
         const topicId = str(t?.topicId, 80);

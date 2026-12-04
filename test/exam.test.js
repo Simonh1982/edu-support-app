@@ -297,3 +297,48 @@ test('Revise shows Exam question only when the topic has exam questions; the app
   assert.ok(app.indexOf('const api = createApi(') < app.indexOf('createExamPage({'));
   assert.match(read('web/shared/api.js'), /answerExam: .*timeout: summaryTimeoutMs/);
 });
+
+test('WP-156 (A-030): real past-paper questions join the topic list with their label; the marker gets the examiners\' advice', async () => {
+  const s = await setup();
+  try {
+    const q = path.join(s.dir, 'curriculum', 'geo');
+    const schemes = JSON.parse(await readFile(path.join(q, 'mark-schemes.json'), 'utf8'));
+    schemes.tariffs.push({ id: 's2', marks: 2, marking: 'points', ao: { AO3: 2 }, commandWords: ['calculate'], rule: '1 for working, 1 for the answer.', examinerAdvice: ['Show your working.'] });
+    schemes.tariffs[1].examinerAdvice = ['Weigh the factors; end with a judgement.'];
+    await writeFile(path.join(q, 'mark-schemes.json'), JSON.stringify(schemes));
+    await mkdir(path.join(q, 'exam-bank', 'past-papers'), { recursive: true });
+    await writeFile(path.join(q, 'exam-bank', 'past-papers', '2023-p1.json'), JSON.stringify({ schemaVersion: 1, qualificationId: 'geo', paper: '2023-p1', topics: [{ topicId: 'geo-2b-5', questions: [
+      { ...q8, id: 'pp-2023-p1-3d', pastPaper: { series: 'June 2023', paper: 1, question: '3(d)' } },
+      { id: 'pp-2023-p1-3a', type: 'exam', tariff: 's2', marks: 2, commandWord: 'Calculate', ao: { AO3: 2 }, prompt: 'Calculate the mean rate of cliff retreat at Mappleton over the four years shown.', figure: { title: 'Figure 3', text: 'Year | Retreat (m)\n1 | 1.2\n2 | 2.0\n3 | 1.6\n4 | 2.4' }, indicativeContent: { AO3: ['7.2 ÷ 4 (1)', '1.8 m per year (1)'] }, markingNote: 'Working 1, answer 1.', modelAnswer: '7.2 ÷ 4 = 1.8 m per year', pastPaper: { series: 'June 2023', paper: 1, question: '3(a)' } },
+      { ...q8, id: 'pp-2023-p1-bad', pastPaper: { series: 'June 2023', paper: 9, question: '1' } },
+    ] }] }));
+    clearExamBankCache();
+    const list = (await s.call('GET', '/api/exam/topics/geo-2b-5')).body.questions;
+    assert.deepEqual(list.map((x) => [x.questionId, x.pastPaper?.question ?? null]), [['pp-2023-p1-3a', '3(a)'], ['geo-2b-5-x01', null], ['geo-2b-5-x02', null], ['pp-2023-p1-3d', '3(d)']]);
+    const banks = await loadExamBanks({ storageDir: s.dir, curriculum: s.curriculum });
+    assert.ok(banks.problems.some((p) => /pp-2023-p1-bad: bad pastPaper/.test(p)));
+    const started = (await s.call('POST', '/api/exams', { questionId: 'pp-2023-p1-3d' })).body.exam;
+    assert.deepEqual(started.pastPaper, { series: 'June 2023', paper: 1, question: '3(d)' });
+    await s.call('POST', `/api/exams/${started.id}/answer`, { answer: 'Longshore drift built Spurn Head.' });
+    assert.match(s.asked.at(-1).prompt, /<examiner_advice>\n- Weigh the factors; end with a judgement\.\n<\/examiner_advice>/);
+    const calc = (await s.call('POST', '/api/exams', { questionId: 'pp-2023-p1-3a' })).body.exam;
+    const r = (await s.call('POST', `/api/exams/${calc.id}/answer`, { answer: '1.8' })).body.result;
+    assert.equal(s.asked.at(-1).role, 'light');
+    assert.deepEqual(r.points.map((p) => p.ao), ['AO3', 'AO3']);
+  } finally { await s.done(); }
+});
+
+test('WP-156: the screen labels a real past-paper question in words, on the list and on the question', async () => {
+  const pp = { series: 'June 2023', paper: 1, question: '3(d)' };
+  const api = {
+    examQuestions: async () => ({ kind: 'ok', body: { topic: { id: 't', title: 'Coasts' }, questions: [{ questionId: 'pp', marks: 8, minutes: 10, prompt: 'Assess…', tries: 0, lastMarks: null, pastPaper: pp }] } }),
+    startExam: async () => ({ kind: 'ok', body: { exam: { id: 'exam_1', marks: 8, minutes: 10, prompt: 'Assess…', figure: null, pastPaper: pp }, result: null } }),
+  };
+  const page = createExamPage({ api, doc });
+  await page.choose({ id: 't', title: 'Coasts' });
+  assert.match(page.element.textContent, /Real past paper: June 2023, Paper 1, question 3\(d\)/);
+  await buttons(page.element).find((b) => b.textContent === EXAM_TEXT.start).listeners.click();
+  await flush();
+  assert.equal(page.element.all((e) => e.className === 'exam-past').length, 1);
+  assert.equal(EXAM_TEXT.aoHeading('AO3'), 'Skills: data and calculations (AO3)');
+});

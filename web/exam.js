@@ -13,6 +13,8 @@ export const EXAM_TEXT = Object.freeze({
   choose: "Choose a question. Shorter ones first; the longer ones need a planned, balanced answer.",
   meta: (marks, minutes) => `${marks} marks · about ${minutes} minutes`,
   notTried: "Not tried yet",
+  // WP-156 (A-030): a real past-paper question says so, on the list and on the question
+  pastPaper: (p) => `Real past paper: ${p.series}, Paper ${p.paper}, question ${p.question}`,
   tried: (q) => (q.lastMarks === null ? "Tried before" : `Last time: ${q.lastMarks} out of ${q.marks}`),
   start: "Answer this question",
   timeHint: (minutes) => `In the exam you'd have about ${minutes} minutes for this. Take the time you need here.`,
@@ -31,7 +33,7 @@ export const EXAM_TEXT = Object.freeze({
   capHeading: "Knowledge without assessment",
   pointsHeading: "Points the marker looks for",
   pointsNote: "A guide, not a checklist: other relevant, accurate points also earn credit.",
-  aoHeading: (ao) => (ao === "AO1" ? "Knowledge and understanding (AO1)" : ao === "AO2" ? "Applying it: links, interpretation and judgement (AO2)" : ao),
+  aoHeading: (ao) => (ao === "AO1" ? "Knowledge and understanding (AO1)" : ao === "AO2" ? "Applying it: links, interpretation and judgement (AO2)" : ao === "AO3" ? "Skills: data and calculations (AO3)" : ao),
   made: "(you made this point)",
   levelGuide: "What lifts an answer to the top level",
   tip: "Examiner's tip",
@@ -75,6 +77,7 @@ export function createExamPage({ api, doc = document, failed = () => "", onExit 
     const ul = make(doc, "ul", { className: "exam-list" });
     for (const q of list) {
       const li = make(doc, "li", { className: "quiz-card" });
+      if (q.pastPaper) li.append(make(doc, "p", { className: "exam-past", text: EXAM_TEXT.pastPaper(q.pastPaper) }));
       li.append(make(doc, "p", { className: "card-sub", text: `${EXAM_TEXT.meta(q.marks, q.minutes)} · ${q.tries ? EXAM_TEXT.tried(q) : EXAM_TEXT.notTried}` }));
       li.append(make(doc, "p", { className: "exam-list-prompt", text: q.prompt }));
       const b = make(doc, "button", { className: q.tries ? "secondary" : "primary", text: EXAM_TEXT.start, attrs: { type: "button" } });
@@ -111,6 +114,7 @@ export function createExamPage({ api, doc = document, failed = () => "", onExit 
   function question() {
     const e = exam.exam;
     const card = make(doc, "section", { className: "quiz-card", attrs: { "aria-labelledby": "exam-prompt" } });
+    if (e.pastPaper) card.append(make(doc, "p", { className: "exam-past", text: EXAM_TEXT.pastPaper(e.pastPaper) }));
     card.append(make(doc, "p", { className: "card-sub", text: EXAM_TEXT.meta(e.marks, e.minutes) }));
     if (e.figure) card.append(figure(e.figure));
     card.append(make(doc, "h2", { className: "quiz-prompt", text: e.prompt, attrs: { id: "exam-prompt", tabindex: "-1" } }));

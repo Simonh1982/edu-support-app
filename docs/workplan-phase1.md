@@ -160,6 +160,7 @@
 | 153 | public | Graphs and diagrams | Graphs from data drawn by the page (with a text description); a trial of labelled drawings | 150 | To do |
 | 154 | public | Flashcards | His own and the tutor's, per topic; Got it / Not yet; hard cards return sooner; a card from a notebook note | 150 | To do |
 | 155 | public | Revision order | Mocks as assessment tasks (topics proposed, he confirms); Surprise me; mastery labels; mixed practice | 151 | To do |
+| 156 | both | Real past papers and mark schemes (**A-030**) | Private: Pearson papers, mark schemes and examiners' reports (2018–2025); mark schemes checked, skills tariffs, examiners' advice; Cowork kit for past-paper banks (one paper a run). Public: past-paper questions in each topic's Exam question list, labelled; examiners' advice in the marker | 152 | Done (STATE v104); banks to come |
 
 ### WP-114f live check (17 Nov 2026, laptop; Simon short of time)
 | Step | Result |
@@ -202,7 +203,6 @@
 | ~~Side menu shows a single chat or task~~ | **Done:** WP-148 |
 | ~~Delete chats and tasks~~ | **Done:** WP-122 |
 | **Task page fixes** (owner, 2 Dec 2026) | Raise once the Revise packages (WP-150 to WP-155) are done: the task's question always shows near the top of the task page and the task side panel; the due date can be changed |
-| **Past papers and mark schemes** (A-027 §6) | Raise once WP-152 (exam-style questions) is done: collect real past papers and mark schemes per subject, privately, to improve marking |
 | **Phase 5: parent alert history** (A-025) | Raise with Simon when phase 5 planning starts: a history of alerts (date and level only) on the parent page, alongside the summary and "View more detail". Dropped from phase 1 because the GitHub issues already give it |
 
 ### Private packages

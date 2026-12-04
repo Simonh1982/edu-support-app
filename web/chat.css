@@ -1632,6 +1632,16 @@ button.danger {
   margin: 0.2rem 0 0;
   padding-left: 1.2rem;
 }
+/* WP-156: the real past-paper label, in words (not colour alone) */
+.exam-past {
+  display: inline-block;
+  margin: 0 0 0.4rem;
+  padding: 0.15rem 0.5rem;
+  border: var(--border-width) solid currentColor;
+  border-radius: 999px;
+  font-size: 0.9em;
+  font-weight: 600;
+}
 .exam-ao {
   margin: 0.4rem 0 0;
   font-style: italic;
