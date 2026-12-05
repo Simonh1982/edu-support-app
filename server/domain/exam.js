@@ -23,6 +23,7 @@ import { saveAiTurn } from './work.js';
 import { parseJsonReply } from '../ai/json.js';
 import { errorSummary } from '../ai/copilot.js';
 import { tagSafe } from '../ai/prompt.js';
+import { readFile, stat } from 'node:fs/promises';
 
 export const EXAM_LIMITS = Object.freeze({ answer: 12_000 });
 export const EXAM_FEATURE = 'exam-mark';
@@ -84,7 +85,9 @@ export async function examQuestions(store, topicIdValue, ctx = {}) {
 function examView(record, q, curriculum) {
   const exam = {
     id: record.id, topicId: q.topicId, topicTitle: curriculum?.topics?.get?.(q.topicId)?.title ?? null,
-    questionId: q.id, marks: q.marks, commandWord: q.commandWord, prompt: q.prompt, figure: q.figure, minutes: minutesFor(q.marks),
+    questionId: q.id, marks: q.marks, commandWord: q.commandWord, prompt: q.prompt, minutes: minutesFor(q.marks),
+    // the picture itself is fetched separately (examFigure); the file's place is never sent
+    figure: q.figure ? { title: q.figure.title, text: q.figure.text, image: Boolean(q.figure.imagePath) } : null,
     pastPaper: q.pastPaper ?? null,
   };
   return { exam, result: record.result ?? null };
@@ -263,6 +266,22 @@ export async function answerExam(store, id, body, ctx = {}) {
     createdBy: 'learner', links: { examId: record.id }, payload: { bankQuestionId: q.id, marks: result.marksAwarded, of: q.marks, level: result.level },
   });
   return { result };
+}
+
+export const FIGURE_MAX_BYTES = 1_500_000;
+const IMAGE_TYPES = Object.freeze({ '.jpg': 'image/jpeg', '.png': 'image/png' });
+
+/** A past-paper figure's picture for an attempt: { type, data } (base64), or 404 when it has none. */
+export async function examFigure(store, id, ctx = {}) {
+  const record = await readExam(store, id);
+  const banks = await getExamBanks(store, ctx.curriculum, { log: ctx.log });
+  const file = banks.byId.get(record.bankQuestionId)?.figure?.imagePath;
+  const type = file ? IMAGE_TYPES[file.slice(file.lastIndexOf('.'))] : null;
+  if (!file || !type) throw notFound('Picture');
+  let info;
+  try { info = await stat(file); } catch { throw notFound('Picture'); }
+  if (!info.isFile() || info.size > FIGURE_MAX_BYTES) throw notFound('Picture');
+  return { type, data: (await readFile(file)).toString('base64') };
 }
 
 /** Topics that have exam questions (for Revise's Exam question button). */

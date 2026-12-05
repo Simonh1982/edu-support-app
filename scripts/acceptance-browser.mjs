@@ -73,7 +73,9 @@ async function makeStore() {
       { id: `${firstUnit}-1-q03`, type: 'recall', prompt: 'Explain why the 2010 Haiti earthquake caused a high death toll.', markingPoints: ['Poorly built buildings collapsed', 'Poverty limited the emergency response'], exampleAnswer: 'Many buildings in Port-au-Prince were poorly built and collapsed, and poverty meant rescue and medical care were limited.', marks: 2, explanation: 'Vulnerability, not just magnitude.' },
     ] }] }));
     // WP-152: an invented exam bank (with a figure table) and a mark scheme for the first unit
-    await mkdir(path.join(q, 'exam-bank'), { recursive: true });
+    await mkdir(path.join(q, 'exam-bank', 'img'), { recursive: true });
+    // WP-157: a figure picture, drawn here (a wide, plain chart-like image)
+    await writeFile(path.join(q, 'exam-bank', 'img', 'tohoku-chart.png'), await chartPng());
     await writeFile(path.join(q, 'mark-schemes.json'), JSON.stringify({ general: ['Mark positively.'], tariffs: [
       { id: 't4', marks: 4, marking: 'points', ao: { AO1: 2, AO2: 2 }, commandWords: ['explain'], rule: 'One mark for each valid point and one for its development.' },
       { id: 't8', marks: 8, marking: 'levels', ao: { AO1: 3, AO2: 5 }, commandWords: ['assess'], levels: [
@@ -87,7 +89,8 @@ async function makeStore() {
         figure: { title: 'Figure 1: Two earthquakes in 2010', text: 'Earthquake | Magnitude | Deaths (approx.) | GDP per head (US$)\nHaiti, January 2010 | 7.0 | 160,000 | 1,200\nChile, February 2010 | 8.8 | 525 | 12,800\nFigures rounded.' },
         indicativeContent: { AO1: ['Building codes are enforced in Chile', 'Haiti had weak governance'], AO2: ['Chile was stronger yet far fewer died', 'Depth and distance from cities also mattered'] },
         levelGuide: 'Weigh development against other factors.', pastPaper: { series: 'June 2023', paper: 1, question: '1(b)' }, modelAnswer: 'Development explains much of the difference.\n\nBut the Haiti epicentre was close to Port-au-Prince.', modelNotes: ['Uses the figure.'], examinerTip: 'Use the figure’s numbers.', difficulty: 2 },
-      { id: `${firstUnit}-1-x02`, type: 'exam', tariff: 't4', marks: 4, commandWord: 'Explain', ao: { AO1: 2, AO2: 2 }, prompt: 'Explain why the 2011 Tōhoku tsunami caused so much damage.', figure: null,
+      { id: `${firstUnit}-1-x02`, type: 'exam', tariff: 't4', marks: 4, commandWord: 'Explain', ao: { AO1: 2, AO2: 2 }, prompt: 'Explain why the 2011 Tōhoku tsunami caused so much damage.',
+        figure: { title: 'Figure 2', text: 'A drawn chart: the tsunami wave height at three places on the coast.', image: 'tohoku-chart.png' },
         indicativeContent: { AO1: ['Large sea-floor displacement'], AO2: ['Waves overtopped sea walls'] }, markingNote: 'Two developed points.', modelAnswer: 'The sea floor rose sharply, so a very large wave formed.', modelNotes: [], examinerTip: null, difficulty: 1 },
     ] }] }));
   }
@@ -226,7 +229,7 @@ async function openScreen(page, screen, ids) {
       await page.waitForSelector('.quiz-result');
     }
   }
-  if (screen === 'exam' || screen === 'exam-result') {
+  if (screen === 'exam' || screen === 'exam-result' || screen === 'exam-picture') {
     // WP-152: an exam question from Revise this topic (the one with a figure table); then marked
     await page.click('button.chip:has-text("Learn and Revise")');
     await page.click('.learn-choose summary');
@@ -236,8 +239,9 @@ async function openScreen(page, screen, ids) {
     await page.click('button:has-text("Revise this topic")');
     await page.waitForSelector('#learn-exam');
     await page.click('#learn-exam');
-    await page.locator('.exam-list button').last().click();
+    await page.locator('.exam-list button')[screen === 'exam-picture' ? 'first' : 'last']().click();
     await page.waitForSelector('#exam-mark');
+    if (screen === 'exam-picture') { await page.waitForSelector('img.exam-picture'); await page.click('#exam-enlarge'); await page.waitForSelector('dialog.exam-zoom[open]'); }
     if (screen === 'exam-result') {
       await page.fill('#exam-answer', 'Haiti was far less developed, so buildings collapsed, but the epicentre was also near the capital.');
       await page.click('#exam-mark');
@@ -260,12 +264,27 @@ async function openScreen(page, screen, ids) {
   await page.waitForTimeout(700);
 }
 
+/** A 1200 by 500 PNG of bars, built with zlib (no image library needed). */
+async function chartPng() {
+  const { deflateSync, crc32 } = await import('node:zlib');
+  const w = 1200; const h = 500;
+  const raw = Buffer.alloc((w * 3 + 1) * h);
+  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+    const bar = [[150, 300, 400], [500, 650, 220], [850, 1000, 320]].find(([a, b]) => x >= a && x < b);
+    const on = bar && y > h - bar[2] - 40 && y < h - 40;
+    raw.set(on ? [30, 90, 160] : (y === h - 40 ? [0, 0, 0] : [255, 255, 255]), y * (w * 3 + 1) + 1 + x * 3);
+  }
+  const chunk = (type, data) => { const len = Buffer.alloc(4); len.writeUInt32BE(data.length); const td = Buffer.concat([Buffer.from(type), data]); const c = Buffer.alloc(4); c.writeUInt32BE(crc32(td)); return Buffer.concat([len, td, c]); };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr.set([8, 2, 0, 0, 0], 8);
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+}
+
 const SETTINGS = {
   standard: {},
   largest: { textSize: 'largest', lineSpacing: 'wider', paragraphSpacing: 'wider', font: 'dyslexia-friendly' },
   'dark-high': { theme: 'dark', contrast: 'high' },
 };
-const SCREENS = ['home', 'menu', 'all-tasks', 'chat', 'task', 'learn-revise', 'quiz', 'quiz-result', 'exam', 'exam-result', 'notebook', 'files', 'settings'];
+const SCREENS = ['home', 'menu', 'all-tasks', 'chat', 'task', 'learn-revise', 'quiz', 'quiz-result', 'exam', 'exam-result', 'exam-picture', 'notebook', 'files', 'settings'];
 
 async function main() {
   const report = { phone: [], errors: [], keyboard: null, motion: null, shared: null };

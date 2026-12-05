@@ -482,6 +482,7 @@ Build spec generated from master specification **v3.7** (31 October 2026). Curre
 4. **Real past-paper questions (C1):** made one paper at a time with Cowork and reviewed, like the other banks. The question and figure are as printed and the real mark scheme's meaning is kept. They appear in the same Exam question list as the practice questions, clearly labelled with series, paper and question number, so he never has to choose them separately. Only questions on his units that can be answered in typed text are used; Paper 3 is left out for now.
 5. **Model answers (D2):** each real question has a model answer written for it and reviewed, shown after his attempt; still hidden on a topic with an open task (A-029 §1).
 6. **Coverage (E2):** Papers 1 and 2 from 2018 to 2025, one paper per run.
+7. **Figure pictures (owner, 4 Dec 2026; WP-157):** a past-paper question shows the real photo, map or chart cropped from the paper, not only a description. The pictures are kept privately with the banks; the page fetches one through the API (learner only). The written description stays, folded under the picture, for screen readers and as what the marker reads. **Enlarge** shows the picture full size. If a picture is missing, the description is shown instead.
 
 ## Folded into the build spec
 

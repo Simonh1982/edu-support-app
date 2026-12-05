@@ -150,6 +150,7 @@ export function createApi({
     examQuestions: (topicId) => call(`api/exam/topics/${encodeURIComponent(topicId)}`),
     startExam: (body) => call("api/exams", { method: "POST", body }),
     getExam: (id) => call(`api/exams/${encodeURIComponent(id)}`),
+    examFigure: (id) => call(`api/exams/${encodeURIComponent(id)}/figure`),
     answerExam: (id, body) => call(`api/exams/${encodeURIComponent(id)}/answer`, { method: "POST", body, timeout: summaryTimeoutMs }),
     getSettings: () => call("api/settings"),
     updateSettings: (body) => call("api/settings", { method: "PATCH", body }),
