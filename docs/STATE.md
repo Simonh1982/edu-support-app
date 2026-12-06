@@ -1,6 +1,6 @@
-STATE version: 109
+STATE version: 110
 Updated: 2026-12-06 (UK time)
-Last work package applied: WP-154 (flashcards)
+Last work package applied: WP-153a (graphs in tutor replies)
 
 ## File tree
 ```
@@ -47,6 +47,7 @@ scripts/storage-check.js
 scripts/worker-check.js
 server/ai/check.js
 server/ai/conversation.js
+server/ai/graphs.js
 server/ai/copilot.js
 server/ai/image-input.js
 server/ai/index.js
@@ -80,6 +81,7 @@ server/domain/flashcards.js
 server/domain/exam.js
 server/domain/books.js
 server/domain/conversations.js
+server/domain/datasets.js
 server/domain/fields.js
 server/domain/gather.js
 server/domain/knowledge.js
@@ -176,6 +178,7 @@ test/exam.test.js
 test/quiz.test.js
 test/revision.test.js
 test/flashcards.test.js
+test/graphs.test.js
 test/retention.test.js
 test/revise.test.js
 test/server.test.js
@@ -233,6 +236,7 @@ web/shared/auth.js
 web/shared/capture.js
 web/shared/conversation.js
 web/shared/drafts.js
+web/shared/graph.js
 web/shared/menu.js
 web/shared/notebook.js
 web/shared/plan.js
@@ -249,6 +253,7 @@ web/task-notes.js
 web/task-details.js
 web/task-mock.js
 web/flashcards.js
+web/graph.js
 web/shared/revision.js
 web/task-drafts.js
 web/task-plan.js
@@ -311,6 +316,7 @@ web/task-panel.js
 - `server/domain/knowledge.js` (WP-119a, A-023): `QUESTION_TYPES` (recall, calculation, exam), `CONFIDENCE` (guess, unsure, fairly-sure, knew-it), `KNOWLEDGE_LIMITS`, `questionPath(id)` (`questions/<YYYY-MM>/q_*.json`), `answerPath(id)` (`answers/<YYYY-MM>/ans_*.json`), `LEARN_INSTRUCTION` (the `question` reply field: prompt, type, marks, markingPoints, ao, number, of; one at a time), `MODEL_ANSWER_OK`, `MODEL_ANSWER_NO`, `LEARN_OPEN_TASK_INSTRUCTION`, `markingInstruction(question, { modelAnswer })` (the question, its marking points, ask for `mark: { correct, marks }`), `parseQuestion(raw)`, `parseMark(raw, maxMarks)`, `saveQuestion(store, q, { conversationId, turnId, topicId, qualId, taskId, model, now })` (Question item: prompt and marking points author ai; `generatedBy`; `bankVersion` null; event `question.asked`), `saveAnswer(store, question, { response, mark, confidence, timeMs, conversationId, now })` (Answer: response author learner, `correct`, `marksAwarded`, `confidence`, `timeMs`, `misconception` null; event `answer.recorded` with flags only), `questionView(q)` (no marking points), `openTaskForTopic(store, topicId)` (an open task on that topic, soonest due).
 - `server/domain/books.js` (owner's request, 1 Dec): `BOOKS_FILE` (`profile/books.json`, private), `BOOK_ROUTES` (research, learn, plan), `BOOK_LIMITS`, `loadBooks({ storageDir })` (checked; [] without the file), `bookSectionsFor(books, curriculum, topicIds)` (sections naming the topic or its enquiry question, else its unit; same qualification only; up to 8), `booksInstruction(sections)` (recommend these first, by chapter or section and page, then web sources; the book's web page when it has one). `tutorCall` adds it on research, learn and plan chats for the chat's topics.
 - `server/domain/deletion.js` (WP-122, §32.2; owner's choices A1, B1, C2, D1): `DELETE_TYPES` (chat, task, note, source, draft, upload), `DELETED_MESSAGE` (§32.2 word for word, `{parent}` from the private labels), `deleteItem(store, { type, id, taskId? })` → `{ deleted, message }`. Chat: the conversation, its AI turns and their attempts (questions and answers stay, B1). Task: the task, plan, drafts, feedback, every chat and AI turn on it, its attempts, the uploads it and its drafts were read from; his notes and sources stay with `taskId: null` (A1). Note: the entry. Source: the source, its AI summaries and attached copies (quotes stay). Draft: the draft, its feedback and its files. Upload: the record and file; the task's `sourceUploads` and sources' `uploadIds` lose it. Event `item.deleted` (type, id, file and unlink counts). No undo (D1).
+- WP-153a (A-033): `web/shared/graph.js` (shared by server and page; no DOM): `GRAPH_TYPES` (line, bar, scatter, climate, hydrograph, pyramid, waveform, envelope), `SHAPE_TYPES`, `GRAPH_ORIGINS` (library, web, illustrative, shape), `GRAPH_LIMITS` (2 a reply), `GRAPH_TEXT` (origin labels), `DATASET_ID_PATTERN`, `checkGraph(raw)` → `{ graph }|{ problem }`, `checkSource`, `niceScale`, `wavePoints`, `envelopePoints`, `plotModel(g)` (category, xy or pyramid), `tableModel(g)`, `graphSummary(g)`. `server/ai/graphs.js`: `resolveGraphs(raw, { datasets, webUsed })` (the server sets the origin: a known `datasetId` → the library's figures and source; waveform/envelope → shape; a source only when a web tool ran → web; else illustrative), `storedGraph(s)`, `graphLines(graphs)` (for the live check). `server/domain/datasets.js`: `DATASET_DIR` (`curriculum/<qual>/datasets/<id>.json`: `id`, `title`, `keywords`, `topicIds`, `source { title, url (https), publisher, period }`, `checkedAt`, `graph`, `note`), `checkDataset`, `loadDatasets`, `getDatasets` (cached a minute; problems logged), `clearDatasetCache`, `findData(byId, { id?, query? }, scope)`. `server/ai/read-tools.js`: `READ_DATA`, `readDataTool`; `createReadTools({ getDatasets? })` adds `read_data` (every route). `parseTutorReply` returns `graphs`; `askTutor` returns `webUsed`; `REPLY_CONTRACT` adds `"graphs": []`; `liveCheck` calls `check(reply, answer)` and its fallback has no graphs; `GRAPH_CHECK_LINE` in `CHECK_SYSTEM` and `PLAN_CHECK_SYSTEM` (a graph of his own task data is a leak). AI turns keep `graphs` (not for levels 2–3); conversation turns return `graphs`; earlier replies tell the tutor `[Graphs drawn: titles]`. Core skill: a Graphs section. `web/graph.js`: `renderGraph(doc, graph)` (figure, SVG with `role="img"`, legend, origin line with source link for library and web, description, "Figures as a table"), `renderGraphs(doc, graphs)`, `tickText`. Chat replies show their graphs. Not in the snapshot.
 - WP-154 (A-032): `server/domain/flashcards.js` (no AI): `FLASH_DIR` (`flashcards/<id>.json`), `FLASH_LIMITS` (front 300, back 1000, history 60), `FLASH_SESSION` (20), `FLASH_INTERVALS` (1, 3, 7, 14, 30 days), `FLASH_RESULTS` (got, not-yet), `BANK_CARD_PREFIX` (`bank-`: a tutor's card not yet used, id `bank-<questionId>`), `cardFromQuestion(q)` (mcq, true-false, short, calculation, recall; not apply), `schedule(history)` → `{ streak, last, due, isNew }`, `listFlashcards(store, topicId, ctx)` → `{ topic, cards, session, counts }`, `flashcardTopics`, `createFlashcard` (his own; `noteId` optional), `updateFlashcard` (changed sides get author `learner`), `reviewFlashcard` (adds `{ at, result }` to `history`; a tutor's card gets a record, `createdBy: system`, sides authored `ai`, the first time), `deleteFlashcard` (own: removed; tutor's: `hidden: true`). Flashcard record: `topicId`, `bankQuestionId`, `noteId`, `front`/`back` `{ value, author }`, `history`, `hidden`. Events `flashcard.created|updated|reviewed` with IDs only. Not in the snapshot. `DELETE_TYPES` adds `flashcard` (`deleteItem` takes `ctx`). `web/flashcards.js`: `FLASH_TEXT`, `authorLabel`, `whenText`, `createFlashcardsPage({ api, doc, failed, onExit })` → `{ element, open(topic, { add }), reload, clear }` (view kind `flashcards`). Revise this topic adds **Flashcards** (`#learn-flashcards`, always shown). Notebook: **Make a flashcard** on an open note (`NOTEBOOK_TEXT.makeCard`, `createNotebook({ onMakeCard })`). `DELETE_TEXT` adds the flashcard wording.
 - WP-155 (A-031): `server/domain/revision.js` (fixed rules, no AI): `MASTERY_RULES` (learningBelow 5, recentQuiz 10, recentExam 3, weakShare 1/3, examShare 0.5, revisitDays 30, mockDays 14, reviewDays 60), `MOCK_KIND` (`assessment`), `REVISION_MESSAGES`, `topicEvidence(store)` (quiz answers with a right/wrong mark and marked exam answers, by topic, newest first), `needsPractice(e)`, `masteryOf(e, { nowMs, lastRevisedMs, mockDays })`, `upcomingMocks(tasks, today)` (open assessment tasks dated today or later; topics only once `mockConfirmed`), `revisionView(store, ctx)` → `{ labels (Not started left out), mocks: [{ taskId, title, deadline, days, confirmed, topics }] }`, `topicNeed(label, { daysSince, mockDays })` (mock topics +10 or more, sooner higher; keep practising 4, revisit 2.5, not started 2, learning 1.5; up to 2 for staleness), `surpriseActivity(e, { daysSince, has })`, `surpriseMe(store, ctx)` (topics he has met; the top one 60%, second 25%, third 15%; 409 with nothing to go on) → `{ topic, activity, reason, label }`, `mockTopics(store, taskId, qualId?, ctx)` (409 when not an assessment), `mockQuizTopics`. `web/shared/revision.js`: `MASTERY`, `MASTERY_LABELS`, `SURPRISE_ACTIVITIES`, `masteryLabel`. Tasks: `mockTopicIds` (up to 120 topics, `TASK_LIMITS.mockTopics`) and `mockConfirmed`, kept apart from `topicIds`. Quiz scope `mock` (id: the task; `QUIZ_MESSAGES.noMock`). `quizOptions` adds `labels` and `mocks`. `openTaskForTopic` skips assessment and revision tasks (`NOT_OPEN_KINDS`, A-031 §4). The kind `assessment` is labelled "Mock or real exam" (was "Mock, test or assessment"; owner, 6 Dec 2026) in `KIND_LABELS` on the server and the page. `web/task-mock.js`: `MOCK_TEXT`, `mockChanges(view, ticked)`, `createTaskMock({ api, doc, failed, onSaved })` (the task panel's **Topics in this mock**, `#task-panel-mock`, shown for assessment tasks; open until confirmed; Tick all / Untick all per unit; a subject choice when the task has none). `web/learn-parts.js`: labels in the topic list and on the chosen topic (`LEARN_TEXT.withLabel`), **Surprise me** and **Quiz on my mock topics** (`revisionStart`), the suggestion line (`learn-suggest`) with the suggested activity as the primary button. `web/exam.js`: "1 mark", "about 1 minute".
 - WP-157 (A-030 §7): `server/domain/exam-banks.js` `IMG_DIR` (`img`), `IMAGE_NAME` (lower case, digits and hyphens, `.jpg` or `.png`): a figure may name `image`, a file in `curriculum/<qual>/exam-bank/img/`; a bad name leaves the question out (named); a missing file is named and the figure keeps only its text; the loaded figure keeps `imagePath` (server only). `server/domain/exam.js` `FIGURE_MAX_BYTES` (1.5 MB), `examFigure(store, id, ctx)` → `{ type, data }` (base64; 404 when none, too large or not a file); the exam view's figure is `{ title, text, image: true|false }`, never the path. `web/exam.js`: fetches the picture once per attempt (`api.examFigure`), shows it (`img.exam-picture`, alt the figure's title, described by its text) with the description in a **Description of the figure** `<details>` and **Enlarge the picture** (`#exam-enlarge`) opening a `<dialog>` (`.exam-zoom`, scrolls, Close); loading and failure say so in words and show the text. `EXAM_TEXT.pictureLoading`, `pictureFailed`, `description`, `enlarge`, `close`. `web/shared/api.js` `examFigure(id)`.
@@ -579,6 +585,7 @@ Case files are JSON arrays in `evals/cases/`, generic and invented only. Each ca
 - WP-148 (1 Dec 2026): `npm test` 824 pass; live check passed after a fresh Pages run.
 - WP-119a and WP-119b (1 Dec 2026): `npm test` 828 pass.
 - WP-122 (1 Dec 2026, before the live check): `npm test` 837 pass; the page loads in Chromium with no errors.
+- WP-153a (6 Dec 2026): `npm test` 917 pass; browser check 45 screens pass (the sample chat reply now carries a hydrograph), no sideways scroll, small targets or page errors; all eight graph types drawn at 375 px in light and dark themes with no page errors; privacy scan clean.
 - WP-154 (6 Dec 2026): `npm test` 903 pass; browser check 45 screens pass (adds a flashcard with its answer showing at 390 px), no sideways scroll, small targets or page errors; privacy scan clean.
 - WP-155 live check passed (Simon, 6 Dec 2026; reported without logs): a real mock task's topics proposed from the units studied now and confirmed; Surprise me chose a mock topic with the mock line; the mock quiz kept to its topics; labels in the topic list; "1 mark · about 3 minutes"; a model answer shown on a mock topic. Not seen: Revision tasks showing model answers, and the mock part at phone width.
 - WP-155 (6 Dec 2026): `npm test` 898 pass; browser check 42 screens pass (the Learn and Revise card now carries Surprise me), no sideways scroll, small targets or page errors; privacy scan clean. The task panel's Topics in this mock part is not in the browser check yet.
@@ -660,6 +667,7 @@ Case files are JSON arrays in `evals/cases/`, generic and invented only. Each ca
 - WP-120 fix (live check, 1 Dec: a white screen): `web/chat-app.js` made the units section before `api` existed, so the page script stopped on load. It is now made after `api`; a test checks the order, and the page was loaded in Chromium with no errors.
 
 ## Known issues
+- WP-153a: the data library is empty until WP-153c adds datasets, so library graphs can't be seen live yet. Graph text in the SVG doesn't follow the text-size setting (the figures table does). Whether the real model draws graphs at the right moments and with sensible figures is not yet seen live. Bank questions don't carry graphs yet (WP-153b).
 - WP-155: Surprise me and the labels read every answer, open task and the menu on each call; fine at current volumes. A mock with no date never counts (it can't be "upcoming"). The labels use quiz and exam answers only, not the quick checks in Learn chats (A-031 §1).
 - Long documents (A-011, A-012): the summary reads at most 120,000 characters (about 35–40 pages of a typical article, as the app counts them, with headers, captions and references). Summaries still stop at about 900 words, however long the document. The coverage note's page count is rounded down to whole pages; a Word file gets a share, not pages. A 900-word summary takes longer; the screen waits up to 5 minutes. Not yet seen live. The first live try (17 Nov) was refused as too close; see WP-114g-fix.
 - `BLOCKED_SOURCE_HOSTS` (`server/ai/sources.js`) now marks answer sites (every page counts as an answer page, dropped only when it matches an open task), not blocked sites; a starting list, to extend as sites are found.

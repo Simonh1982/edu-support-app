@@ -10,6 +10,8 @@ import { newRecord, updateRecord, ukIso, ukMonth } from '../storage/records.js';
 import { ITEM_ID_PATTERN } from '../storage/items.js';
 import { ROUTES, LIMITS, buildRequest, loadProfileSettings, clip } from '../ai/prompt.js';
 import { createReadTools } from '../ai/read-tools.js';
+import { resolveGraphs, storedGraphs, graphLines } from '../ai/graphs.js';
+import { getDatasets } from './datasets.js';
 import { topicExtract } from '../curriculum.js';
 import {
   ACTION_INSTRUCTIONS, DISENGAGED_INSTRUCTION, CONVERSATION_MESSAGES, askTutor, askRoute, supportChoiceInstruction,
@@ -224,6 +226,7 @@ export async function openConversation(store, id, { disengageAfter } = {}) {
       // a number only, so the screen can show the helplines again beside a level-3 reply
       wellbeingLevel: Number.isInteger(turn?.wellbeingLevel) ? turn.wellbeingLevel : null,
       sources: Array.isArray(turn?.sources) ? turn.sources : [],
+      graphs: storedGraphs(turn?.graphs),
       planAdds: planAddsView(turn),
       // WP-119a: the question card this reply set, and whether he has answered it
       question: turn?.questionId ? questionView(await store.read(questionPath(turn.questionId) ?? '')) : null,
@@ -358,7 +361,9 @@ async function recentTurns(store, conv) {
   for (const t of conv.turns.slice(-CONVERSATION_LIMITS.historyTurns)) {
     const turn = await store.read(aiTurnPath(t.turnId));
     if (turn?.learnerText?.value) out.push({ role: 'learner', text: turn.learnerText.value });
-    if (turn?.text?.value) out.push({ role: 'tutor', text: turn.text.value });
+    // WP-153: the tutor knows which graphs it has drawn (titles only)
+    const drawn = storedGraphs(turn?.graphs).map((g) => g.title);
+    if (turn?.text?.value) out.push({ role: 'tutor', text: drawn.length ? `${turn.text.value}\n[Graphs drawn: ${drawn.join('; ')}]` : turn.text.value });
   }
   return out;
 }
@@ -403,15 +408,23 @@ async function tutorCall(store, conv, { ctx, task, message, attempt, instruction
     message,
     instruction: [instruction, bookText, webText].filter(Boolean).join('\n'),
   });
+  const log = ctx.log ?? console;
+  // WP-153 (A-033 §3): the checked data library, for read_data and for the figures of a graph that names a dataset
+  const datasets = (await getDatasets(store, curriculum, { log })).byId;
   const customTools = createReadTools({
     getCurriculum: () => curriculum,
     getStorageDir: () => store.dir,
+    getDatasets: async () => datasets,
     scope: { taskId: conv.taskId, topicIds: topics },
   });
-  return askTutor({
+  const raw = await askTutor({
     ai: handle.ai, model: handle.models.conversation, system, prompt, customTools, needLevel, web: useWeb,
-    ceiling: ctx.aiCeiling, log: ctx.log ?? console,
+    ceiling: ctx.aiCeiling, log,
   });
+  const { graphs, dropped } = resolveGraphs(raw.graphs, { datasets, webUsed: raw.webUsed });
+  if (dropped) log.log(`[graphs] ${dropped} left out: not a usable graph`);
+  if (graphs.length) log.log(`[graphs] ${graphs.map((g) => `${g.type} (${g.origin})`).join(', ')}`);
+  return { ...raw, graphs };
 }
 
 const instructionFor = (action, disengaged, stepBack = false, choice = null) => [
@@ -533,7 +546,7 @@ async function answerFor(store, conv, { ctx, action, type = null, choice = null,
   const targets = raw.sources?.length ? await openTaskTargets(store, task) : [];
   const filtered = filterSources(raw.sources, { tasks: targets });
   if (filtered.dropped) log.log(`[sources] ${filtered.dropped} dropped by the source filter`);
-  const first = { ...raw, sources: isDisclosure(raw.wellbeingLevel) ? [] : filtered.kept };
+  const first = { ...raw, sources: isDisclosure(raw.wellbeingLevel) ? [] : filtered.kept, graphs: isDisclosure(raw.wellbeingLevel) ? [] : raw.graphs ?? [] };
   const checkType = type ?? (choice?.includes('explanation') ? 'explanation' : null);
   if (!needsCheck({ route: conv.route, taskId: conv.taskId ?? promptTask?.id ?? null, type: checkType }) || isDisclosure(first.wellbeingLevel)) {
     return asked({ answer: first, checkResult: null, checks: [] });
@@ -541,11 +554,12 @@ async function answerFor(store, conv, { ctx, action, type = null, choice = null,
   const checked = await liveCheck({
     answer: first,
     route: conv.route,
-    check: (reply) => askChecker({
+    // WP-153: the checker reads the graphs with the reply (A-033 §4)
+    check: (reply, ans) => askChecker({
       ai: handle.ai,
       model: handle.models?.checker,
       task: taskForPrompt(promptTask),
-      reply: reply === first.reply ? `${reply}${sourceLines(first.sources)}` : reply,
+      reply: `${reply}${reply === first.reply ? sourceLines(first.sources) : ''}${graphLines(ans?.graphs)}`,
       writing,
       ceiling: ctx.aiCeiling,
       log,
@@ -571,7 +585,8 @@ async function answerFor(store, conv, { ctx, action, type = null, choice = null,
     buildUp = verdict.leak !== false;
     log.log(`[check] build-up: ${replies.length} replies read, ${buildUp ? 'stepping back' : 'fine'}`);
   }
-  return asked({ answer: { ...first, ...checked.answer, sources, ...(buildUp === undefined ? {} : { buildUp }) }, checkResult: checked.checkResult, checks });
+  const graphs = checked.checkResult === 'fallback' ? [] : checked.answer.graphs ?? [];
+  return asked({ answer: { ...first, ...checked.answer, sources, graphs, ...(buildUp === undefined ? {} : { buildUp }) }, checkResult: checked.checkResult, checks });
 }
 
 // One AI turn per checker call (role, model and time only), as for every other AI call (blueprint §7.12).
@@ -589,6 +604,7 @@ function turnView(turn, { action, type = null, reply, wellbeingLevel }) {
   return {
     id: turn.id, action, type, replyType: type ?? 'other', reply, wellbeingLevel, textRemoved: turn.textRemoved,
     sources: Array.isArray(turn.sources) ? turn.sources : [],
+    graphs: storedGraphs(turn.graphs),
     planAdds: planAddsView(turn),
   };
 }
@@ -721,6 +737,7 @@ export async function sendMessage(store, id, body, ctx = {}) {
       learnerText: disclosure ? null : text.value, text: disclosure ? null : answer.reply, latencyMs: answer.ms, success: true,
       taskSpecific: answer.taskSpecific, checkResult, wellbeingLevel: answer.wellbeingLevel,
       sources: disclosure ? [] : answer.sources,
+      graphs: disclosure ? [] : answer.graphs ?? [],
       // WP-126a: the kind of help given, so "help used" is recorded on every reply (§57, A-025)
       ...(!disclosure && checkResult !== 'fallback' && answer.replyType ? { replyType: answer.replyType } : {}),
       ...(typeof answer.buildUp === 'boolean' ? { buildUp: answer.buildUp } : {}),

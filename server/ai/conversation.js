@@ -137,6 +137,8 @@ export function parseTutorReply(text) {
     // WP-119a (A-023 §4): learn only: a knowledge-check question to set, and the mark for his answer (checked by code)
     question: parsed.question && typeof parsed.question === 'object' ? parsed.question : null,
     mark: parsed.mark && typeof parsed.mark === 'object' ? parsed.mark : null,
+    // WP-153 (A-033): graphs for the page to draw, as the tutor describes them (checked by server/ai/graphs.js)
+    graphs: Array.isArray(parsed.graphs) ? parsed.graphs.slice(0, 4) : [],
   };
 }
 
@@ -189,7 +191,7 @@ export async function askTutor({
       const sources = tracker.state.used ? listed : [];
       // a count only, so a live problem shows in the server log without any text or addresses
       if (searching && listed.length && !tracker.state.used) log.log(`[sources] ${listed.length} cards dropped: no web tool ran`);
-      best = { ...parsed, sources, model: typeof reply.model === 'string' ? reply.model : model };
+      best = { ...parsed, sources, webUsed: tracker.state.used === true, model: typeof reply.model === 'string' ? reply.model : model };
       if (!needLevel || parsed.wellbeingLevel !== null) break;
     }
   }

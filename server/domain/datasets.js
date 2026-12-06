@@ -1,0 +1,112 @@
+// WP-153 (A-033 §3): the checked data library. Each dataset is a private file,
+// curriculum/<qualificationId>/datasets/<id>.json, holding real figures gathered from a named source and
+// checked before it is added. The tutor finds them with read_data and names one by its id; the server
+// then draws the library's own figures, so they can't be miscopied. A file that fails the checks is left
+// out and named in the log. Read again at most once a minute, so a new dataset is used without a restart.
+import { readFile, readdir } from 'node:fs/promises';
+import path from 'node:path';
+import { checkGraph, DATASET_ID_PATTERN } from '../../web/shared/graph.js';
+
+export const DATASET_DIR = 'datasets';
+export const DATASET_LIMITS = Object.freeze({ title: 160, keyword: 60, keywords: 20, topics: 40, publisher: 120, period: 60, note: 600 });
+const CACHE_MS = 60_000;
+
+const str = (v, max) => (typeof v === 'string' && v.trim() && v.trim().length <= max ? v.trim() : null);
+const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+/** One dataset file, checked: { dataset } or { problem }. curriculum: when given, topicIds must exist. */
+export function checkDataset(raw, { curriculum = null } = {}) {
+  if (!isObject(raw)) return { problem: 'not an object' };
+  const id = typeof raw.id === 'string' ? raw.id.trim() : '';
+  if (!DATASET_ID_PATTERN.test(id)) return { problem: 'bad id' };
+  const title = str(raw.title, DATASET_LIMITS.title);
+  if (!title) return { problem: `${id}: no title` };
+  const s = isObject(raw.source) ? raw.source : {};
+  const sourceTitle = str(s.title, 200);
+  let url = null;
+  try { url = typeof s.url === 'string' && new URL(s.url).protocol === 'https:' ? new URL(s.url).href : null; } catch { url = null; }
+  if (!sourceTitle || !url) return { problem: `${id}: needs a source title and an https address` };
+  if (typeof raw.checkedAt !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(raw.checkedAt)) return { problem: `${id}: needs checkedAt (YYYY-MM-DD)` };
+  const { graph, problem } = checkGraph(raw.graph);
+  if (!graph) return { problem: `${id}: graph: ${problem}` };
+  const keywords = Array.isArray(raw.keywords) ? raw.keywords.map((k) => str(k, DATASET_LIMITS.keyword)).filter(Boolean).slice(0, DATASET_LIMITS.keywords) : [];
+  const topicIds = Array.isArray(raw.topicIds) ? raw.topicIds.filter((t) => typeof t === 'string').slice(0, DATASET_LIMITS.topics) : [];
+  if (curriculum) {
+    const unknown = topicIds.find((t) => !curriculum.topics?.get?.(t));
+    if (unknown) return { problem: `${id}: unknown topic ${unknown}` };
+  }
+  return {
+    dataset: {
+      id, title, keywords, topicIds, checkedAt: raw.checkedAt, graph,
+      source: { title: sourceTitle, url, publisher: str(s.publisher, DATASET_LIMITS.publisher), period: str(s.period, DATASET_LIMITS.period) },
+      note: str(raw.note, DATASET_LIMITS.note),
+    },
+  };
+}
+
+/** Every dataset in the storage clone: { byId: Map, problems }. */
+export async function loadDatasets({ storageDir, curriculum = null, read = readFile, list = readdir } = {}) {
+  const out = { byId: new Map(), problems: [] };
+  if (!storageDir) return out;
+  let quals = [];
+  try { quals = await list(path.join(storageDir, 'curriculum'), { withFileTypes: true }); } catch { return out; }
+  for (const q of quals) {
+    if (!q.isDirectory()) continue;
+    let files = [];
+    try { files = await list(path.join(storageDir, 'curriculum', q.name, DATASET_DIR)); } catch { continue; }
+    for (const name of files.filter((f) => /^[a-z0-9-]+\.json$/.test(f)).sort()) {
+      let raw;
+      try { raw = JSON.parse(await read(path.join(storageDir, 'curriculum', q.name, DATASET_DIR, name), 'utf8')); } catch {
+        out.problems.push(`${q.name}/${name}: not readable JSON`);
+        continue;
+      }
+      const { dataset, problem } = checkDataset(raw, { curriculum });
+      if (problem) { out.problems.push(`${q.name}/${name}: ${problem}`); continue; }
+      if (`${dataset.id}.json` !== name) { out.problems.push(`${q.name}/${name}: id doesn't match the file name`); continue; }
+      if (out.byId.has(dataset.id)) { out.problems.push(`${q.name}/${name}: duplicate id`); continue; }
+      out.byId.set(dataset.id, { ...dataset, qualId: q.name });
+    }
+  }
+  return out;
+}
+
+let cache = null;
+/** loadDatasets, kept for a minute; problems are named in the log once per load. */
+export async function getDatasets(store, curriculum, { log = console, now = Date.now(), load = loadDatasets } = {}) {
+  const key = `${store?.dir ?? ''}|${curriculum?.topics?.size ?? 0}`;
+  if (cache && cache.key === key && now - cache.at < CACHE_MS) return cache.value;
+  const value = await load({ storageDir: store?.dir, curriculum });
+  if (value.problems.length) log.error?.(`[datasets] ${value.problems.length} left out: ${value.problems.slice(0, 10).join('; ')}`);
+  cache = { key, at: now, value };
+  return value;
+}
+export function clearDatasetCache() { cache = null; }
+
+/**
+ * What read_data returns. args: { id? , query? }. scope: { topicIds } of this request.
+ * With an id: that dataset (figures and source). Otherwise: up to 10 matches for the query's words,
+ * or, with no query, those linked to this request's topics.
+ */
+export function findData(byId, args = {}, scope = {}) {
+  const use = 'To draw one, add a graph with only "datasetId": "<id>"; the app fills in the checked figures, title and source.';
+  const id = typeof args.id === 'string' ? args.id.trim() : '';
+  if (id) {
+    const d = byId.get(id);
+    if (!d) return { error: 'No dataset with that id.' };
+    return { id: d.id, title: d.title, source: d.source, note: d.note, graph: d.graph, use };
+  }
+  const words = (typeof args.query === 'string' ? args.query : '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 1).slice(0, 8);
+  const topics = new Set(Array.isArray(scope.topicIds) ? scope.topicIds : []);
+  const all = [...byId.values()];
+  const picked = words.length
+    ? all.filter((d) => {
+      const hay = `${d.title} ${d.keywords.join(' ')} ${d.graph.type}`.toLowerCase();
+      return words.every((w) => hay.includes(w));
+    })
+    : all.filter((d) => d.topicIds.some((t) => topics.has(t)));
+  return {
+    datasets: picked.slice(0, 10).map((d) => ({ id: d.id, title: d.title, type: d.graph.type, source: d.source.title })),
+    more: Math.max(0, picked.length - 10),
+    ...(picked.length ? { use } : { note: 'No checked data matches. Draw illustrative figures only if a graph still helps; say they are approximate.' }),
+  };
+}

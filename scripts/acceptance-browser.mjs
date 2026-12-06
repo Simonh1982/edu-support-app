@@ -110,7 +110,9 @@ async function makeStore() {
 function fakeTutor({ store, curriculum }) {
   const ai = createMockAi({
     replies: {
-      [MODELS.conversation]: () => JSON.stringify({ reply: 'Start with what the question asks you to judge. Which two places on the Holderness coast will you compare?', replyType: 'clarification', taskSpecific: true, sources: [], wellbeingLevel: 0 }),
+      [MODELS.conversation]: () => JSON.stringify({ reply: 'Start with what the question asks you to judge. Which two places on the Holderness coast will you compare?', replyType: 'clarification', taskSpecific: true, sources: [], wellbeingLevel: 0,
+        // WP-153: a graph in each reply, so the chat screen checks one at phone width
+        graphs: [{ type: 'hydrograph', title: 'A storm hydrograph', description: 'Discharge peaks about six hours after the heaviest rain.', hours: [0, 3, 6, 9, 12, 15, 18, 21, 24], discharge: [5, 6, 14, 30, 34, 24, 14, 8, 6], rainfall: [2, 12, 6, 0, 0, 0, 0, 0, 0] }] }),
       [MODELS.light]: () => JSON.stringify({ route: 'research', confidence: 'high' }),
       [MODELS.checker]: () => JSON.stringify({ leak: false, reason: 'fine' }),
     },

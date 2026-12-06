@@ -30,6 +30,7 @@ import { createDeleter } from "./delete.js";
 import { createTopicNotes, TOPIC_TEXT } from "./chat-topic.js";
 import { createCaptureScreen, resizeImage } from "./capture.js";
 import { createNotebook } from "./notebook.js";
+import { renderGraphs } from "./graph.js";
 
 const ROLE = "learner";
 const READY_STATES = new Set(["ready", "readyNoAi"]);
@@ -468,6 +469,9 @@ export function initChat({ doc = document, win = window } = {}) {
     const mark = markLine(turn.answered);
     if (mark) tutor.append(make(doc, "p", { className: `mark-line ${turn.answered.correct ? "mark-right" : "mark-not"}`, text: mark }));
     tutor.append(make(doc, "p", { className: "text", text: turn.reply ?? TALK_MESSAGES.noReply }));
+    // WP-153 (A-033): graphs the page draws from the reply's figures
+    const graphs = renderGraphs(doc, turn.graphs);
+    if (graphs) tutor.append(graphs);
     // WP-119b (A-023 §4): the question card this reply set
     if (turn.question) {
       const q = turn.question;
