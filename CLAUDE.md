@@ -45,7 +45,7 @@ Before planning a package that builds or changes a main feature (anything the le
    - a confidence percentage.
 
 ## Standing rules
-- **Failed Pages deploys:** when the `pages` workflow fails with GitHub's own artifact error ("Fetching artifact metadata failed" or "Multiple artifacts named github-pages"), start a fresh run yourself (`workflow_dispatch` on `pages.yml`, branch `main`) and tell Simon. Never "Re-run failed jobs": the first attempt's upload makes it fail again. (Simon's standing permission, 1 Dec 2026.)
+- **Failed Pages deploys:** when the `pages` workflow fails with GitHub's own error ("Fetching artifact metadata failed", "Multiple artifacts named github-pages" or "Deployment failed, try again later"), start a fresh run yourself (`workflow_dispatch` on `pages.yml`, branch `main`) and tell Simon. Never "Re-run failed jobs": the first attempt's upload makes it fail again. (Simon's standing permission, 1 Dec 2026; "Deployment failed" added 6 Dec 2026.) After a deploy, a phone may show the old page for up to 10 minutes; closing every tab of the app fixes it.
 - **`package.json` keeps its `overrides` block** (`zod` 4.6.7). Always read the current file first. Don't add `zod` as a direct dependency. When upgrading the Copilot SDK, check its `zod` pin.
 - **Don't change** `.devcontainer/devcontainer.json`, `scripts/start-server.sh` or `server/port.js` unless a package says so. Their behaviour is proven.
 - **The Worker** (`wake/worker.js`) is one file that Simon pastes into Cloudflare by hand. The shared PASS, ITEM and INBOX blocks must stay identical to their server copies, and tests check this. The page's copies of server constants in `web/shared/` must match too.

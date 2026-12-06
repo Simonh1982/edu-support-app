@@ -57,7 +57,9 @@ function categoryChart(doc, svg, m) {
   if (m.axes.y2) ys.y2 = yAxis(doc, g, m.axes.y2, { x: right, top, bottom, side: "right" });
   const n = m.categories.length;
   const band = (right - left) / n;
-  const every = Math.max(1, Math.ceil(n / Math.floor((right - left) / 26)));
+  // label spacing from the longest label (about 5.5 units a character at the tick size)
+  const longest = Math.max(...m.categories.map((c) => c.length));
+  const every = Math.max(1, Math.ceil(n / Math.max(1, Math.floor((right - left) / (longest * 5.5 + 8)))));
   m.categories.forEach((c, i) => {
     if (i % every) return;
     g.append(el(doc, "text", { x: r1(left + band * (i + 0.5)), y: bottom + 14, class: "g-tick", "text-anchor": "middle" }, c));
@@ -92,6 +94,48 @@ function categoryChart(doc, svg, m) {
     flush();
   }
   svg.append(g);
+}
+
+/** True for a bar-only chart whose labels are too long to sit under the bars: drawn sideways instead. */
+export function sideways(m) {
+  return m.kind === "category" && !m.axes.y2 && m.series.every((s) => s.mark === "bar")
+    && Math.max(...m.categories.map((c) => c.length)) * 5.5 + 8 > 300 / m.categories.length;
+}
+
+/** Horizontal bars: categories down the left, one row each; returns the drawing's height. */
+function sidewaysChart(doc, svg, m) {
+  const left = 150;
+  const right = W - 12;
+  const top = 8;
+  const n = m.categories.length;
+  const k = m.series.length;
+  const row = Math.max(16, 7 * k + 8);
+  const bottom = top + n * row;
+  const g = el(doc, "g");
+  const axis = m.axes.y;
+  const x = scale(axis.min, axis.max, left, right);
+  for (const t of axis.ticks) {
+    const tx = r1(x(t));
+    g.append(el(doc, "line", { x1: tx, x2: tx, y1: top, y2: bottom, class: "g-grid" }));
+    g.append(el(doc, "text", { x: tx, y: bottom + 12, class: "g-tick", "text-anchor": "middle" }, tickText(t)));
+  }
+  const bh = (row * 0.72) / k;
+  m.categories.forEach((c, i) => {
+    const y0 = top + row * i;
+    g.append(el(doc, "text", { x: left - 4, y: r1(y0 + row / 2 + 3.5), class: "g-tick g-cat", "text-anchor": "end" }, c));
+    m.series.forEach((s, b) => {
+      const v = s.values[i];
+      if (v === null) return;
+      const x0 = x(Math.max(axis.min, 0));
+      const xv = x(v);
+      g.append(el(doc, "rect", { x: r1(Math.min(x0, xv)), y: r1(y0 + row * 0.14 + bh * b), width: r1(Math.abs(xv - x0)), height: r1(bh), class: `g-bar g-s${s.index}` }));
+    });
+  });
+  g.append(el(doc, "line", { x1: left, x2: left, y1: top, y2: bottom, class: "g-axis" }));
+  const h = bottom + 34;
+  if (axis.label) g.append(el(doc, "text", { x: (left + right) / 2, y: h - 6, class: "g-axis-label", "text-anchor": "middle" }, axis.label));
+  svg.append(g);
+  return h;
 }
 
 function pyramidChart(doc, svg, m) {
@@ -206,7 +250,8 @@ export function renderGraph(doc, graph) {
   fig.append(html(doc, "figcaption", { className: "graph-title", text: graph.title, attrs: { id: `${id}-t` } }));
   const svg = el(doc, "svg", { viewBox: `0 0 ${W} ${H}`, class: "graph-svg", role: "img", "aria-labelledby": `${id}-t`, "aria-describedby": `${id}-d`, focusable: "false" });
   const m = plotModel(graph);
-  if (m.kind === "category") categoryChart(doc, svg, m);
+  if (sideways(m)) svg.setAttribute("viewBox", `0 0 ${W} ${sidewaysChart(doc, svg, m)}`);
+  else if (m.kind === "category") categoryChart(doc, svg, m);
   else if (m.kind === "pyramid") pyramidChart(doc, svg, m);
   else xyChart(doc, svg, m);
   fig.append(svg);
