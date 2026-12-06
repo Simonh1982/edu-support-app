@@ -56,8 +56,8 @@ test('the start card (WP-150, A-027): a topic, then Learn this topic or Revise t
   // Revise this topic: Review the topic (B1: nothing that isn't built yet)
   card = learnStart(doc, { state: { topic: t5, mode: 'revise' }, canCarryOn: (id, route) => route === 'revise', on });
   assert.match(card.textContent, /Revise: Tectonic hazard profiles/);
-  assert.deepEqual(buttons(card).map((b) => b.textContent), [LEARN_TEXT.review, LEARN_TEXT.carryOnRevise, LEARN_TEXT.backToChoice, LEARN_TEXT.change]);
-  buttons(card)[1].listeners.click();
+  assert.deepEqual(buttons(card).map((b) => b.textContent), [LEARN_TEXT.review, LEARN_TEXT.flashcards, LEARN_TEXT.carryOnRevise, LEARN_TEXT.backToChoice, LEARN_TEXT.change]);
+  buttons(card)[2].listeners.click();
   assert.deepEqual(calls.at(-1), ['carryOn', 'revise']);
   buttons(card)[0].listeners.click();
   assert.deepEqual(calls.at(-1), ['review']);

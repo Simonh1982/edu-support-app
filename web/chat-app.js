@@ -13,6 +13,7 @@ import { SETTINGS_TEXT } from "./shared/settings.js";
 import { createSettingsPage, settingsFolds } from "./settings.js";
 import { createQuizPage } from "./quiz.js";
 import { createExamPage } from "./exam.js";
+import { createFlashcardsPage } from "./flashcards.js";
 import {
   HELPLINES, ROUTE_LABELS, TALK_MESSAGES, checkMessage, learnerLine, routeForStage, showsCare,
   talkErrorMessage, turnFromReply, turnsFromServer, PLAN_ADD_TEXT,
@@ -131,6 +132,11 @@ export function initChat({ doc = document, win = window } = {}) {
     api, doc, failed: pageFailed,
     onExit: () => { quizInfo = undefined; newChat(); pendingRoute = "learn"; render(); },
   });
+  // WP-154 (A-032): the flashcards screen, for one topic (or a card from a note with no topic)
+  const flashPage = createFlashcardsPage({
+    api, doc, failed: pageFailed,
+    onExit: () => { quizInfo = undefined; newChat(); pendingRoute = "learn"; render(); },
+  });
   const unitsPage = createUnitsPage({ api, doc, onSaved: () => { loadMenu(); learn.incomplete = undefined; }, failed: pageFailed });
   const accessibility = createAccessibility({ workerUrl: config.workerUrl, root: doc.documentElement, local });
   // WP-121: Settings' Accessibility, How the tutor presents things, and What the app knows about you
@@ -168,6 +174,8 @@ export function initChat({ doc = document, win = window } = {}) {
   const notebook = createNotebook({
     api, workerUrl: config.workerUrl, doc, onSignedOut: (reason) => signedOut(reason), onUnreachable: () => wakeAgain(),
     getTasks: () => menuData.tasks.map((t) => ({ taskId: t.id, title: t.title })),
+    // WP-154: Make a flashcard on a note opens Add a card with the note's text on the back
+    onMakeCard: ({ noteId, topicId, back }) => beginFlashcards(topicId ? { id: topicId, title: "" } : null, { add: { back, noteId } }),
   });
   const capture = createCaptureScreen({
     workerUrl: config.workerUrl, doc, onSignedOut: (reason) => signedOut(reason),
@@ -567,6 +575,7 @@ export function initChat({ doc = document, win = window } = {}) {
           test: () => (hasBank(learn.topic.id) ? beginQuiz("topic", learn.topic.id) : sendText(LEARN_TEXT.testText(learn.topic.title), { topicId: learn.topic.id, route: "learn" })),
           quiz: () => beginQuiz("topic", learn.topic.id),
           exam: () => beginExam(learn.topic),
+          flashcards: () => beginFlashcards(learn.topic),
           mixed: (m) => { learn = { ...learn, mixed: m }; render(); },
           startMixed: (scope, id) => beginQuiz(scope, id),
           // WP-155 (A-031 §3): Surprise me opens the chosen topic in Revise, its suggested activity first
@@ -661,6 +670,7 @@ export function initChat({ doc = document, win = window } = {}) {
     // (and state) and move into the view while open.
     if (view.kind === "quiz") return [quizPage.element];
     if (view.kind === "exam") return [examPage.element];
+    if (view.kind === "flashcards") return [flashPage.element];
     if (view.kind === "notebook") return [els.notebookPage];
     if (view.kind === "files") return [els.filesPage];
     const col = make(doc, "div", { className: "column page" });
@@ -823,6 +833,7 @@ export function initChat({ doc = document, win = window } = {}) {
     const notice = doc.getElementById("app-notice");
     if (notice) { notice.textContent = message; notice.hidden = !message; }
     if (type === "upload") capture?.forget?.(id);
+    if (type === "flashcard" && view.kind === "flashcards") flashPage.reload();
     loadMenu();
     if (panelTask && type !== "task") panel?.refreshAll?.();
     if (view.kind === "notebook") notebook?.show();
@@ -866,6 +877,14 @@ export function initChat({ doc = document, win = window } = {}) {
     }
     learn = { ...learn, surprise: { message: typeof r.body?.error === "string" ? r.body.error : talkErrorMessage(r).message } };
     render();
+  }
+
+  // WP-154: open the flashcards screen (add: { back, noteId } for a card from a note)
+  function beginFlashcards(topic, { add = null } = {}) {
+    if (!ready) { setText(els.note, CHAT_TEXT.waiting); return; }
+    setText(els.note, "");
+    show({ kind: "flashcards", id: topic?.id ?? "card" });
+    flashPage.open(topic, { add });
   }
 
   // WP-152: open the exam-question screen for a topic (its questions load there)

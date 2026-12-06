@@ -229,6 +229,20 @@ async function openScreen(page, screen, ids) {
       await page.waitForSelector('.quiz-result');
     }
   }
+  if (screen === 'flashcards') {
+    // WP-154: Flashcards from Revise this topic; a card with its answer showing
+    await page.click('button.chip:has-text("Learn and Revise")');
+    await page.click('.learn-choose summary');
+    await page.selectOption('#learn-subject', 'geo');
+    await page.waitForSelector('#learn-topic');
+    await page.selectOption('#learn-topic', { index: 1 });
+    await page.click('button:has-text("Revise this topic")');
+    await page.click('#learn-flashcards');
+    await page.waitForSelector('#flash-start');
+    await page.click('#flash-start');
+    await page.click('#flash-show');
+    await page.waitForSelector('#flash-got');
+  }
   if (screen === 'exam' || screen === 'exam-result' || screen === 'exam-picture') {
     // WP-152: an exam question from Revise this topic (the one with a figure table); then marked
     await page.click('button.chip:has-text("Learn and Revise")');
@@ -284,7 +298,7 @@ const SETTINGS = {
   largest: { textSize: 'largest', lineSpacing: 'wider', paragraphSpacing: 'wider', font: 'dyslexia-friendly' },
   'dark-high': { theme: 'dark', contrast: 'high' },
 };
-const SCREENS = ['home', 'menu', 'all-tasks', 'chat', 'task', 'learn-revise', 'quiz', 'quiz-result', 'exam', 'exam-result', 'exam-picture', 'notebook', 'files', 'settings'];
+const SCREENS = ['home', 'menu', 'all-tasks', 'chat', 'task', 'learn-revise', 'quiz', 'quiz-result', 'exam', 'exam-result', 'exam-picture', 'flashcards', 'notebook', 'files', 'settings'];
 
 async function main() {
   const report = { phone: [], errors: [], keyboard: null, motion: null, shared: null };

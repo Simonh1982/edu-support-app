@@ -36,6 +36,7 @@ export const NOTEBOOK_TEXT = Object.freeze({
   open: "Open",
   close: "Close",
   edit: "Edit",
+  makeCard: "Make a flashcard",
   noTask: "Not linked to a task",
   failed: "That didn't work. Please try again.",
   // writing a note

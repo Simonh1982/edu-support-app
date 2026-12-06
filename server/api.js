@@ -24,6 +24,7 @@ import { getSettings, updateSettings } from './domain/settings.js';
 import { startQuiz, getQuiz, answerQuiz, quizOptions } from './domain/quiz.js';
 import { examQuestions, startExam, getExam, answerExam, examFigure } from './domain/exam.js';
 import { surpriseMe, mockTopics } from './domain/revision.js';
+import { listFlashcards, flashcardTopics, createFlashcard, updateFlashcard, reviewFlashcard } from './domain/flashcards.js';
 
 const ID = '([A-Za-z0-9][A-Za-z0-9_-]{0,99})';
 const LEARNER = Object.freeze(['learner']);
@@ -93,6 +94,12 @@ export const API_ROUTES = Object.freeze([
   // WP-155 (A-031): Surprise me, and the topics to tick for a mock (?qual= for a mock with no subject)
   route('GET', '/api/revision/surprise', 'surpriseMe'),
   route('GET', `/api/revision/mocks/${ID}`, 'mockTopics'),
+  // WP-154 (A-032): flashcards (a topic's cards and today's session; his own; edits; Got it / Not yet)
+  route('GET', '/api/flashcards', 'listFlashcards'),
+  route('GET', '/api/flashcards/topics', 'flashcardTopics'),
+  route('POST', '/api/flashcards', 'createFlashcard'),
+  route('PATCH', `/api/flashcards/${ID}`, 'updateFlashcard'),
+  route('POST', `/api/flashcards/${ID}/review`, 'reviewFlashcard'),
   route('PATCH', `/api/conversations/${ID}`, 'renameChat'),
   route('GET', `/api/tasks/${ID}/plan`, 'getPlan'),
   route('PATCH', `/api/tasks/${ID}/plan`, 'updatePlan'),
@@ -238,8 +245,8 @@ const HANDLERS = {
     // WP-120: also under their unit headings, units he is studying now first
     return { status: 200, body: { topics, units: topicsByUnit(curriculum, qual.id) } };
   },
-  async deleteItem({ store, body }) {
-    return { status: 200, body: await deleteItem(store, object(body)) };
+  async deleteItem({ store, body, ctx }) {
+    return { status: 200, body: await deleteItem(store, object(body), { ctx }) };
   },
   async listUnits({ store, curriculum }) {
     return { status: 200, body: { subjects: await listUnits(store, curriculum) } };
@@ -258,6 +265,21 @@ const HANDLERS = {
   },
   async answerQuiz({ store, params: [id], body, ctx }) {
     return { status: 200, body: await answerQuiz(store, id, object(body), ctx) };
+  },
+  async listFlashcards({ store, query, ctx }) {
+    return { status: 200, body: await listFlashcards(store, query.get('topicId'), ctx) };
+  },
+  async flashcardTopics({ store, ctx }) {
+    return { status: 200, body: { topics: await flashcardTopics(store, ctx) } };
+  },
+  async createFlashcard({ store, body, ctx }) {
+    return { status: 201, body: await createFlashcard(store, object(body), ctx) };
+  },
+  async updateFlashcard({ store, params: [id], body, ctx }) {
+    return { status: 200, body: await updateFlashcard(store, id, object(body), ctx) };
+  },
+  async reviewFlashcard({ store, params: [id], body, ctx }) {
+    return { status: 200, body: await reviewFlashcard(store, id, object(body), ctx) };
   },
   async surpriseMe({ store, ctx }) {
     return { status: 200, body: await surpriseMe(store, ctx) };

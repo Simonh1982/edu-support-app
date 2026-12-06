@@ -23,7 +23,8 @@ import { loadProfileSettings, normaliseLabels } from '../ai/prompt.js';
 import { ITEM_ID_PATTERN } from '../storage/items.js';
 import { updateRecord } from '../storage/records.js';
 
-export const DELETE_TYPES = Object.freeze(['chat', 'task', 'note', 'source', 'draft', 'upload']);
+// WP-154: a flashcard (his own goes; a tutor's card is hidden)
+export const DELETE_TYPES = Object.freeze(['chat', 'task', 'note', 'source', 'draft', 'upload', 'flashcard']);
 // §32.2, word for word; {parent} from the private labels
 export const DELETED_MESSAGE = 'Removed from the app. A backup copy remains in the app’s history. Ask {parent} if you want it erased completely.';
 
@@ -188,7 +189,7 @@ async function deleteUpload(store, id, { now }) {
  * Deletes one item. body: { type, id, taskId? } (taskId for a draft). Returns { deleted: { type, id },
  * message } with the §32.2 wording.
  */
-export async function deleteItem(store, body, { now = new Date() } = {}) {
+export async function deleteItem(store, body, { now = new Date(), ctx = {} } = {}) {
   plainObject(body, 'delete');
   onlyKeys(body, ['type', 'id', 'taskId'], 'delete');
   if (!DELETE_TYPES.includes(body.type)) throw bad(`type must be one of: ${DELETE_TYPES.join(', ')}`);
@@ -200,6 +201,7 @@ export async function deleteItem(store, body, { now = new Date() } = {}) {
   else if (body.type === 'note') result = await deleteNote(store, id);
   else if (body.type === 'source') result = await deleteSource(store, id);
   else if (body.type === 'draft') result = await deleteDraft(store, id, body.taskId);
+  else if (body.type === 'flashcard') result = await (await import('./flashcards.js')).deleteFlashcard(store, id, { ...ctx, now });
   else result = await deleteUpload(store, id, { now });
   if (!result) throw new DomainError(500, 'Nothing was deleted.');
   await store.logEvent('item.deleted', { createdBy: 'learner', links: {}, payload: { type: body.type, id, files: result.files, unlinked: result.unlinked ?? 0 } });

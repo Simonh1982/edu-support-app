@@ -40,6 +40,8 @@ export const LEARN_TEXT = Object.freeze({
   quiz: "Quiz",
   // WP-152 (A-029 §2): exam-style questions from the reviewed exam banks
   exam: "Exam question",
+  // WP-154 (A-032): flashcards, his own and the tutor's
+  flashcards: "Flashcards",
   mixed: "Mixed quiz",
   mixedIntro: "Questions from across a unit or a whole subject, leaning towards the topics you find hardest.",
   mixedSubject: "Subject",
@@ -130,6 +132,8 @@ export function learnStart(doc, { state, recent = [], subjects = [], canCarryOn 
       if (quiz?.has?.(t.id)) row.append(button(doc, LEARN_TEXT.quiz, { className: cls("quiz"), onClick: on.quiz, attrs: { id: "learn-quiz" } }));
       // WP-152 (A-029 §2): an exam question when the topic has some in a reviewed bank
       if (quiz?.hasExam?.(t.id)) row.append(button(doc, LEARN_TEXT.exam, { className: cls("exam"), onClick: on.exam, attrs: { id: "learn-exam" } }));
+      // WP-154 (A-027 §2): always offered, since he can add his own cards
+      if (on.flashcards) row.append(button(doc, LEARN_TEXT.flashcards, { className: cls("flashcards"), onClick: on.flashcards, attrs: { id: "learn-flashcards" } }));
       if (canCarryOn(t.id, "revise")) row.append(button(doc, LEARN_TEXT.carryOnRevise, { onClick: () => on.carryOn("revise") }));
     }
     for (const b of row.children) b.disabled = !ready;
