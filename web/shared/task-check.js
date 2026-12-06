@@ -19,7 +19,7 @@ export const PASTE_MAX_CHARS = 20000;
 
 // ---------- wording ----------
 export const KIND_LABELS = Object.freeze({
-  homework: "Homework", classwork: "Classwork", practice: "Practice or exam-style question", assessment: "Mock, test or assessment",
+  homework: "Homework", classwork: "Classwork", practice: "Practice or exam-style question", assessment: "Mock or real exam",
   coursework: "Coursework (assessed)", revision: "Revision", assignment: "Assignment", other: "Something else",
 });
 export const WORK_TYPE_LABELS = Object.freeze({

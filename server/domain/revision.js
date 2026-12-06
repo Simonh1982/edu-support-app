@@ -30,7 +30,7 @@ export const MASTERY_RULES = Object.freeze({
 export const MOCK_KIND = 'assessment';
 export const REVISION_MESSAGES = Object.freeze({
   notReady: "The topics aren't ready yet. Try again in a minute.",
-  notMock: "This task isn't a mock, test or assessment.",
+  notMock: "This task isn't a mock or real exam.",
   nothingYet: "Surprise me needs a little to go on. Learn a topic or try a quiz first, then it can choose for you.",
   reasonMock: (date) => `Your mock on ${date} covers this.`,
   reasonPractise: 'This one needs more practice.',

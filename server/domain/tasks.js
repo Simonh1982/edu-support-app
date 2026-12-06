@@ -19,7 +19,7 @@ export const WORK_TYPES = Object.freeze([
 export const OFFERED_KINDS = Object.freeze(TASK_KINDS.filter((k) => k !== 'assignment'));
 // Plain words for each, used in the tutor's prompt; the page's copies in web/shared/task-check.js match.
 export const KIND_LABELS = Object.freeze({
-  homework: 'Homework', classwork: 'Classwork', practice: 'Practice or exam-style question', assessment: 'Mock, test or assessment',
+  homework: 'Homework', classwork: 'Classwork', practice: 'Practice or exam-style question', assessment: 'Mock or real exam',
   coursework: 'Coursework (assessed)', revision: 'Revision', assignment: 'Assignment', other: 'Something else',
 });
 export const WORK_TYPE_LABELS = Object.freeze({

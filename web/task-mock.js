@@ -1,5 +1,5 @@
-// WP-155 (A-031 §2): the task panel's "Topics in this mock" part, for a task of kind "Mock, test or
-// assessment". The app ticks the topics of the units he is studying now; he unticks any that aren't in
+// WP-155 (A-031 §2): the task panel's "Topics in this mock" part, for a task of kind "Mock or real
+// exam" (assessment). The app ticks the topics of the units he is studying now; he unticks any that aren't in
 // it and confirms. Confirmed topics come first when he revises, and Revise offers a quiz on them.
 // Built with textContent only. Optional part of the task panel: returns null if the page doesn't have it.
 import { make } from "./notebook-parts.js";
@@ -154,7 +154,7 @@ export function createTaskMock({ api, doc = document, failed = () => "", onSaved
   }
 
   return {
-    /** The loaded Task record; shown only for a mock, test or assessment. */
+    /** The loaded Task record; shown only for a mock or real exam. */
     show(taskId, task) {
       if (!task || task.kind !== "assessment") { hide(); return; }
       if (current?.taskId === taskId) {

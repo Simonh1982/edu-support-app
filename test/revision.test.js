@@ -196,10 +196,11 @@ test('a mock with no subject: he picks it; every unit he studies is ticked when 
   } finally { await s.done(); }
 });
 
-test('A-031 §4: a mock, test or assessment never hides model answers; other open tasks still do', async () => {
+test('A-031 §4: a mock or real exam, or a revision task, never hides model answers; other open tasks still do', async () => {
   const s = await setup();
   try {
     await createTask(s.store, { title: 'Mock', kind: 'assessment', topicIds: ['geo-2b-5'] }, { curriculum: s.curriculum });
+    await createTask(s.store, { title: 'Revise coasts', kind: 'revision', topicIds: ['geo-2b-5'] }, { curriculum: s.curriculum });
     assert.equal(await openTaskForTopic(s.store, 'geo-2b-5'), null);
     const hw = await createTask(s.store, { title: 'Essay', kind: 'homework', topicIds: ['geo-2b-5'] }, { curriculum: s.curriculum });
     assert.equal((await openTaskForTopic(s.store, 'geo-2b-5'))?.id, hw.id);
@@ -268,7 +269,7 @@ test('the task panel: Topics in this mock, ticked from the proposal; confirm sen
   const part = createTaskMock({ api, doc: pageDoc, onSaved: (t) => saved.push(t.id) });
   part.setTutor(true);
   part.show('t1', { id: 't1', kind: 'homework' });
-  assert.equal(ids['task-panel-mock'].hidden, true, 'only for a mock, test or assessment');
+  assert.equal(ids['task-panel-mock'].hidden, true, 'only for a mock or real exam');
   part.show('t1', { id: 't1', kind: 'assessment', qualificationId: 'geo' });
   await flush();
   const body = ids['task-panel-mock-body'];
@@ -289,7 +290,11 @@ test('the task panel: Topics in this mock, ticked from the proposal; confirm sen
   assert.doesNotMatch(read('web/task-mock.js'), /innerHTML|confirm\(/);
 });
 
-test('owner\'s fix: "1 mark" and "about 1 minute"', () => {
+test('owner\'s fixes: "1 mark", "about 1 minute", and the kind is called "Mock or real exam"', async () => {
+  const page = await import('../web/shared/task-check.js');
+  const server = await import('../server/domain/tasks.js');
+  assert.equal(page.KIND_LABELS.assessment, 'Mock or real exam');
+  assert.equal(server.KIND_LABELS.assessment, 'Mock or real exam');
   assert.equal(EXAM_TEXT.meta(1, 1), '1 mark · about 1 minute');
   assert.equal(EXAM_TEXT.meta(12, 15), '12 marks · about 15 minutes');
   assert.match(EXAM_TEXT.timeHint(1), /about 1 minute for this/);
