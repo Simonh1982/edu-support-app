@@ -204,6 +204,7 @@
 | ~~Side menu shows a single chat or task~~ | **Done:** WP-148 |
 | ~~Delete chats and tasks~~ | **Done:** WP-122 |
 | **Task page fixes** (owner, 2 Dec 2026) | Raise once the Revise packages (WP-150 to WP-155) are done: the task's question always shows near the top of the task page and the task side panel; the due date can be changed |
+| **Side menu's lower section on phones** (owner, 6 Dec 2026) | Raise once the Revise packages (WP-150 to WP-155, with WP-153 and WP-154) are done: the side menu's Settings, Notebook and Your photos and files section takes up too much space on a phone; make it more compact |
 | **Phase 5: parent alert history** (A-025) | Raise with Simon when phase 5 planning starts: a history of alerts (date and level only) on the parent page, alongside the summary and "View more detail". Dropped from phase 1 because the GitHub issues already give it |
 
 ### Private packages
