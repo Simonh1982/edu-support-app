@@ -180,8 +180,10 @@ the pattern to notice), plus the fields for its type:
 - `envelope`: `attack`, `decay` and `release` (ms) and `sustain` (level, 0 to 100).
 
 Where the figures come from:
-1. For a real place or case study, call `read_data` first. If it has a dataset, add a graph with only
-   `"datasetId"`: the app draws the checked figures and names the source.
+1. For a real place, case study or trend, call `read_data` first: with no query it lists the datasets on
+   this chat's topics; a query of a place or event name and one key word (for example "Holderness
+   erosion") searches them all, best match first. If one fits, add a graph with only `"datasetId"`: the
+   app draws the checked figures, title and source. Prefer it to web or typical figures.
 2. If it has none and you have web tools, you may search for published figures; add `"source":
    {"title", "url"}` for the page you used. The app marks the graph "not yet checked".
 3. Otherwise draw typical figures only if the graph still helps. The app labels them "Illustrative:

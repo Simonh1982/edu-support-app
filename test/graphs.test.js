@@ -346,3 +346,12 @@ test('long bar labels are drawn sideways (one row each); short ones stay upright
   assert.equal(fig.all('rect').length, 3);
   assert.deepEqual(fig.all('text').filter((t) => (t.attrs.class ?? '').includes('g-cat')).map((t) => t.text), ['Indian Ocean 2004 (M9.1)', 'Haiti 2010 (M7.0)', 'Chile 2010 (M8.8)']);
 });
+
+test('read_data search: any of the words, best first, word endings may differ; no match falls back to the topic', () => {
+  const sea = { ...DATASET, id: 'sea-level-made-up', title: 'Made-up sea level', keywords: ['sea level', 'coastal'], topicIds: [], graph: { type: 'line', title: 'T', description: 'D', categories: ['1900', '2000'], series: [{ values: [0, 100] }] } };
+  const byId = new Map([[DATASET.id, checkDataset(DATASET).dataset], [sea.id, checkDataset(sea).dataset]]);
+  assert.deepEqual(findData(byId, { query: 'coast sea level data' }).datasets.map((d) => d.id), ['sea-level-made-up']);
+  assert.deepEqual(findData(byId, { query: 'made-up town tropical climate graph' }).datasets.map((d) => d.id)[0], DATASET.id);
+  assert.deepEqual(findData(byId, { query: 'glacier' }, { topicIds: ['demo-geo-1a'] }).datasets.map((d) => d.id), [DATASET.id]);
+  assert.equal(findData(byId, { query: 'the data' }, {}).datasets.length, 0);
+});

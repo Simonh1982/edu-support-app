@@ -82,10 +82,20 @@ export async function getDatasets(store, curriculum, { log = console, now = Date
 }
 export function clearDatasetCache() { cache = null; }
 
+// Words that say nothing about which dataset is wanted
+const STOP = new Set(['a', 'an', 'and', 'the', 'of', 'in', 'on', 'for', 'to', 'at', 'by', 'from', 'with', 'since', 'how', 'what',
+  'data', 'graph', 'chart', 'figures', 'figure', 'show', 'real', 'checked', 'about', 'over', 'time', 'uk', 'world', 'global']);
+/** Crude stems, so coast, coasts and coastal match: lower case, letters and digits, first 5 characters. */
+export function stemsOf(text) {
+  return String(text ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^\p{L}\p{N}]+/u)
+    .filter((w) => w.length > 1 && !STOP.has(w)).map((w) => w.slice(0, 5));
+}
+const queryStems = (q) => [...new Set(stemsOf(typeof q === 'string' ? q : ''))].slice(0, 10);
+
 /**
  * What read_data returns. args: { id? , query? }. scope: { topicIds } of this request.
- * With an id: that dataset (figures and source). Otherwise: up to 10 matches for the query's words,
- * or, with no query, those linked to this request's topics.
+ * With an id: that dataset (figures and source). Otherwise: up to 10 matches, best first, for the query's
+ * words (any of them; word endings may differ), or, with no query or no match, those linked to this request's topics.
  */
 export function findData(byId, args = {}, scope = {}) {
   const use = 'To draw one, add a graph with only "datasetId": "<id>"; the app fills in the checked figures, title and source.';
@@ -95,15 +105,19 @@ export function findData(byId, args = {}, scope = {}) {
     if (!d) return { error: 'No dataset with that id.' };
     return { id: d.id, title: d.title, source: d.source, note: d.note, graph: d.graph, use };
   }
-  const words = (typeof args.query === 'string' ? args.query : '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 1).slice(0, 8);
   const topics = new Set(Array.isArray(scope.topicIds) ? scope.topicIds : []);
   const all = [...byId.values()];
-  const picked = words.length
-    ? all.filter((d) => {
-      const hay = `${d.title} ${d.keywords.join(' ')} ${d.graph.type}`.toLowerCase();
-      return words.every((w) => hay.includes(w));
-    })
-    : all.filter((d) => d.topicIds.some((t) => topics.has(t)));
+  const onTopic = all.filter((d) => d.topicIds.some((t) => topics.has(t)));
+  const words = queryStems(args.query);
+  // ranked by how many of the query's words match (word endings may differ); no match → this chat's topics
+  let picked = onTopic;
+  if (words.length) {
+    const scored = all.map((d) => {
+      const hay = new Set(stemsOf(`${d.title} ${d.keywords.join(' ')} ${d.graph.type}`));
+      return { d, score: words.filter((w) => hay.has(w)).length + (topics.size && d.topicIds.some((t) => topics.has(t)) ? 0.5 : 0) };
+    }).filter((x) => x.score >= 1).sort((a, b) => b.score - a.score);
+    if (scored.length) picked = scored.map((x) => x.d);
+  }
   return {
     datasets: picked.slice(0, 10).map((d) => ({ id: d.id, title: d.title, type: d.graph.type, source: d.source.title })),
     more: Math.max(0, picked.length - 10),
