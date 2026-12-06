@@ -484,6 +484,15 @@ Build spec generated from master specification **v3.7** (31 October 2026). Curre
 6. **Coverage (E2):** Papers 1 and 2 from 2018 to 2025, one paper per run.
 7. **Figure pictures (owner, 4 Dec 2026; WP-157):** a past-paper question shows the real photo, map or chart cropped from the paper, not only a description. The pictures are kept privately with the banks; the page fetches one through the API (learner only). The written description stays, folded under the picture, for screen readers and as what the marker reads. **Enlarge** shows the picture full size. If a picture is missing, the description is shown instead.
 
+### A-031: The revision order: labels, mocks and Surprise me
+**Decided:** 6 December 2026 (owner, WP-155 choices 1A, 2A, 3A, 4A, with the mock exception in point 4). **Changes:** build spec §13.1, §13.5, §14 and §23.4; A-027 §9; A-029 §1. **Workplan:** WP-155.
+
+1. **Labels (1A).** Each topic in the units he studies has one of the five labels in §14, worked out from his latest 10 quiz answers and latest 3 marked exam answers on it, in this order: **Not started** (no answers); **Learning** (fewer than 5); **Keep practising** (wrong or unsure on more than a third of those quiz answers, or under half the marks on those exam answers); **Revisit soon** (otherwise, if not revised for 30 days, counting Learn and Revise chats, or a mock on the topic is within 14 days); **Looking secure** (otherwise). No percentages.
+2. **Mocks (2A).** A mock is an open task of kind "Mock, test or assessment" with a date. The task page proposes the topics of the units he is studying now (every unit he studies if none is marked current); he unticks any that aren't in the mock and confirms. Confirmed topics come first in the revision order, and Learn and Revise offers **Quiz on my mock topics**.
+3. **Surprise me (3A).** Fixed rules, no AI. It picks from the topics he has met (answers, a Learn or Revise chat, or a confirmed mock): mock topics first (sooner first), then weaker and staler topics; usually the top one, sometimes the second or third. It suggests one activity: **Review the topic** if not revised for over 60 days; a **quiz** if he has never been quizzed on it or the quiz shows it needs practice; otherwise an **exam question**. It says why in one line.
+4. **Mocks never hide model answers (owner, 6 Dec 2026).** A task of kind "Mock, test or assessment" does not count as an open task for A-029 §1 or §23.4: revising for an exam is different from working on homework or an essay. Quizzes, exam questions and Learn and Revise chats on its topics show model answers and example answers as usual. Other open tasks still hide them.
+5. **Where the labels show (4A).** Beside each topic in the Learn and Revise topic list, and on the chosen topic.
+
 ## Folded into the build spec
 
 | Amendment | Decision | Now in |

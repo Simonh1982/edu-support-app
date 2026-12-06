@@ -1309,6 +1309,36 @@ html[style*="--text-scale"] .menu-body {
   margin: 0 0 0.3rem;
 }
 
+/* WP-155 (A-031): Surprise me, mock quizzes, the suggestion line and a mock's topics */
+.learn-revision {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+  margin: 0.5rem 0 1rem;
+}
+.learn-revision button {
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+}
+.learn-revision .hint,
+.learn-revision .card-sub {
+  margin: 0;
+}
+.learn-suggest {
+  margin: 0.3rem 0 0.6rem;
+  padding: 0.4rem 0.8rem;
+  border-left: 4px solid var(--accent);
+}
+.mock-unit {
+  margin: 0.6rem 0;
+  min-width: 0;
+}
+.mock-unit legend {
+  font-weight: 600;
+}
+
 /* WP-121: Settings; each section folds (Simon's request, 1 Dec 2026) */
 .settings-fold {
   margin: 0.6rem 0;

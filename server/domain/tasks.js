@@ -37,10 +37,12 @@ export const ANCHOR_AUTHORS = Object.freeze(['learner', 'source']);
 export const TASK_LIMITS = Object.freeze({
   title: 120, subject: 40, questionText: 4000, anchorText: 1000, anchors: 20, topics: 20, marks: 1000, wordCount: 100000,
   markScheme: 4000,
+  // WP-155 (A-031 §2): a mock's topics can cover whole papers
+  mockTopics: 120,
 });
 export const TASK_FIELDS = Object.freeze([
   'title', 'subject', 'qualificationId', 'topicIds', 'kind', 'workType', 'questionText', 'deadline', 'stage',
-  'marks', 'wordCount', 'markScheme', 'confirmed',
+  'marks', 'wordCount', 'markScheme', 'confirmed', 'mockTopicIds', 'mockConfirmed',
 ]);
 
 export const taskPath = (id) => `tasks/${id}/task.json`;
@@ -70,6 +72,9 @@ function taskFields(body, { curriculum, partial }) {
     out.markScheme = textField(body.markScheme, 'markScheme', { max: L.markScheme, authors: ANCHOR_AUTHORS, defaultAuthor: 'learner' });
   }
   if (has('confirmed')) out.confirmed = flag(body.confirmed, 'confirmed', false);
+  // WP-155 (A-031 §2): the topics he confirmed for a mock (kept apart from topicIds, which tie a task to its topics)
+  if (has('mockTopicIds')) out.mockTopicIds = topicIds(body.mockTopicIds, 'mockTopicIds', curriculum, { max: L.mockTopics });
+  if (has('mockConfirmed')) out.mockConfirmed = flag(body.mockConfirmed, 'mockConfirmed', false);
   return out;
 }
 

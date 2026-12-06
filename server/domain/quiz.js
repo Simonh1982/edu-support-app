@@ -2,7 +2,8 @@
 // the question banks. A round is up to 10 questions:
 //   - topic: from that topic's bank, unseen and previously wrong questions first;
 //   - unit or subject (mixed): at most 2 a topic, leaning towards weaker and less recently revised topics;
-//   - weak spots: topics in the subject where he has been wrong or unsure.
+//   - weak spots: topics in the subject where he has been wrong or unsure;
+//   - mock (WP-155): the topics he confirmed for one of his mocks, mixed as for a unit.
 // Never two variants of one question in a round. Multiple-choice options are shown in a shuffled order
 // (kept on the quiz record, so the server knows which is which). Marking: multiple choice, true/false,
 // short answers and calculations in code; written answers ("recall", "apply") by the light model against
@@ -22,13 +23,15 @@ import { scan } from './deletion.js';
 import { saveAiTurn } from './work.js';
 import { unitStatus } from '../curriculum.js';
 import { subjectsFor } from './menu.js';
+import { mockQuizTopics, revisionView } from './revision.js';
 import { parseJsonReply } from '../ai/json.js';
 import { errorSummary } from '../ai/copilot.js';
 import { tagSafe } from '../ai/prompt.js';
 import { editDistance } from '../ai/reading.js';
 
 export const QUIZ_SIZE = 10;
-export const QUIZ_SCOPES = Object.freeze(['topic', 'unit', 'subject', 'weak']);
+// WP-155 (A-031 §2): mock: the confirmed topics of one of his mocks (id: the task)
+export const QUIZ_SCOPES = Object.freeze(['topic', 'unit', 'subject', 'weak', 'mock']);
 export const QUIZ_PER_TOPIC = 2; // in a mixed quiz
 // owner's choice (live check, 3 Dec 2026): at most 2 written (recall or apply) questions a round
 export const QUIZ_MAX_WRITTEN = 2;
@@ -39,6 +42,7 @@ export const MARK_TIMEOUT_MS = 30_000;
 export const QUIZ_MESSAGES = Object.freeze({
   notReady: "Your course outlines aren't loaded yet. Try again in a minute.",
   noBank: "There aren't any quiz questions for that yet.",
+  noMock: "This mock has no topics with quiz questions yet. Check its topics on the task.",
   noWeak: "No weak spots yet: once you've done a few quizzes in this subject, the topics you find hardest will show up here.",
   needAnswer: 'Answer the question first.',
   answered: "You've already answered that one.",
@@ -162,7 +166,10 @@ export async function startQuiz(store, body, ctx = {}) {
   if (typeof body.id !== 'string' || !/^[A-Za-z0-9_-]{1,80}$/.test(body.id)) throw bad('id is not valid');
   const curriculum = ctx.curriculum;
   if (!curriculum?.topics) throw new DomainError(503, QUIZ_MESSAGES.notReady);
-  const found = scopeTopics(curriculum, body.scope === 'weak' ? 'subject' : body.scope, body.id);
+  const found = body.scope === 'mock'
+    ? await mockQuizTopics(store, body.id, curriculum)
+    : scopeTopics(curriculum, body.scope === 'weak' ? 'subject' : body.scope, body.id);
+  if (!found && body.scope === 'mock') throw new DomainError(404, QUIZ_MESSAGES.noMock);
   if (!found) throw notFound(body.scope === 'topic' ? 'Topic' : body.scope === 'unit' ? 'Unit' : 'Subject');
   if (body.scope === 'subject' || body.scope === 'weak') {
     // his subject label, as in the menu (private settings), not the qualification's full title
@@ -174,7 +181,7 @@ export async function startQuiz(store, body, ctx = {}) {
   const now = ctx.now ?? new Date();
   let questions;
   let topicIds = found.topicIds.filter((id) => banks.byTopic.get(id)?.length);
-  if (!topicIds.length) throw new DomainError(404, QUIZ_MESSAGES.noBank);
+  if (!topicIds.length) throw new DomainError(404, body.scope === 'mock' ? QUIZ_MESSAGES.noMock : QUIZ_MESSAGES.noBank);
   if (body.scope === 'weak') {
     topicIds = topicIds.filter((id) => { const t = history.byTopic.get(id); return t && (t.wrong > 0 || t.unsure > 0); });
     if (!topicIds.length) throw new DomainError(409, QUIZ_MESSAGES.noWeak);
@@ -408,7 +415,8 @@ export async function answerQuiz(store, quizId, body, ctx = {}) {
 
 /**
  * Subjects, units and topics that have bank questions: { subjects: [{ qualId, units: [...] }], topics: [ids],
- * examTopics: [ids] } (WP-152: topics with exam questions, for Revise's Exam question).
+ * examTopics: [ids], labels, mocks } (WP-152: topics with exam questions, for Revise's Exam question;
+ * WP-155: his topic labels and upcoming mocks, from revisionView).
  */
 export async function quizOptions(store, ctx = {}) {
   const curriculum = ctx.curriculum;
@@ -426,5 +434,6 @@ export async function quizOptions(store, ctx = {}) {
     const weak = topics.some((id) => { const t = history.byTopic.get(id); return curriculum.topics.get(id).qualId === qual.id && t && (t.wrong || t.unsure); });
     subjects.push({ qualId: qual.id, units, weak });
   }
-  return { subjects, topics, examTopics: await examTopics(store, ctx) };
+  // WP-155: his topic labels and upcoming mocks, for the Revise screen
+  return { subjects, topics, examTopics: await examTopics(store, ctx), ...(await revisionView(store, ctx)) };
 }

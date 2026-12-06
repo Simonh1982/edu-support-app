@@ -114,10 +114,14 @@ export function questionView(q) {
   return q ? { id: q.id, prompt: q.prompt?.value ?? '', type: q.type, marks: q.marks, number: q.number ?? null, of: q.of ?? null } : null;
 }
 
-/** A-023 §6: an open task of his on this topic, or null (the soonest due first). */
+/**
+ * A-023 §6: an open task of his on this topic, or null (the soonest due first). A-031 §4: a mock, test or
+ * assessment never counts, so revising for an exam still shows model answers.
+ */
 export async function openTaskForTopic(store, topicId) {
   if (typeof topicId !== 'string' || !topicId) return null;
-  const tasks = (await listTasks(store, { open: true })).filter((t) => !t.deletedAt && (t.topicIds ?? []).includes(topicId));
+  const tasks = (await listTasks(store, { open: true }))
+    .filter((t) => !t.deletedAt && t.kind !== 'assessment' && (t.topicIds ?? []).includes(topicId));
   tasks.sort((a, b) => String(a.deadline ?? '9999').localeCompare(String(b.deadline ?? '9999')));
   return tasks[0] ?? null;
 }
