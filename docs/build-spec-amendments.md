@@ -502,6 +502,21 @@ Build spec generated from master specification **v3.7** (31 October 2026). Curre
 4. **From a notebook note (4A):** **Make a flashcard** on an open note starts a card with the note's text on the back; he writes the front. A note with no topic asks for one.
 5. **Delete** asks first, with the shared confirmation: his own card is removed; a tutor's card is hidden from his cards. Flashcards are not rated for wellbeing (like notes) and don't change the topic labels (A-031 §1).
 
+### A-033: Graphs, the checked data library and labelled drawings
+**Decided:** 6 December 2026 (owner, WP-153 choices 1B, 2A, 3D, 4 yes, 5A). **Changes:** A-027 §7; build spec §13 and §23.5 (the live check reads graphs). **Workplan:** WP-153a, WP-153b, WP-153c.
+
+1. **Where graphs appear (1B):** in tutor replies (every route), and in quiz and exam questions, so new bank content can include a graph straight away (WP-153b).
+2. **How they are drawn (2A):** by the app's own code, with no add-on, as an SVG in the reply: line, bar, scatter, climate graph, hydrograph, population pyramid, waveform and sound envelope. Each graph has a title, the tutor's description, the figures as a table (for screen readers and small screens), at most two a reply, and colours that follow the theme (the second line is also dashed).
+3. **Where the figures come from (3D):** the server, never the tutor, sets the label under each graph.
+   - **Real data, checked:** figures from the **data library**, real data for places and case studies, gathered from a named source and checked before use, kept privately with the curriculum (`curriculum/<qual>/datasets/`). The tutor finds them with a read-only tool, `read_data`, and names a dataset; the app draws the library's own figures and links the source.
+   - **From the web, not yet checked:** figures the tutor found with a web search for this reply (Learn and Research only), with the page it names linked. A named source is dropped if no search ran.
+   - **Illustrative: figures are approximate:** anything else.
+   - **A typical shape, not real data:** waveforms and envelopes.
+   The library grows topic by topic as private packages (WP-153c onwards).
+4. **His own data (4):** the tutor never draws a graph of his own data or results for an open task (for example his fieldwork); it explains which kind of graph would suit them and why. The live check reads every graph with its reply and treats such a graph as a leak.
+5. **Labelled drawings (5A):** about six examples are generated with the real model and shown to the owner as screenshots; drawings stay switched off unless he approves them (WP-153b).
+6. Graphs are saved with the reply's AI turn (none for a level 2 or 3 message or the fixed fallback reply) and are never in the snapshot.
+
 ## Folded into the build spec
 
 | Amendment | Decision | Now in |

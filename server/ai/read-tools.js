@@ -4,9 +4,11 @@
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { topicExtract, TOPIC_ID_PATTERN, stringList } from '../curriculum.js';
+import { findData } from '../domain/datasets.js';
 
 export const READ_CURRICULUM = 'read_curriculum';
 export const READ_NOTEBOOK = 'read_notebook';
+export const READ_DATA = 'read_data';
 export const NOTEBOOK_DIR = 'notebook';
 export const MAX_NOTEBOOK_ENTRIES = 20;
 export const MAX_NOTEBOOK_FILES = 500;
@@ -128,7 +130,37 @@ export function readNotebookTool({ getStorageDir, scope = {}, readEntries = read
   };
 }
 
-/** Both read tools for one request. scope: { taskId?, topicIds? }, set by the route. */
-export function createReadTools({ getCurriculum, getStorageDir, scope = {} }) {
-  return [readCurriculumTool({ getCurriculum }), readNotebookTool({ getStorageDir, scope })];
+/**
+ * WP-153 (A-033 §3): read_data finds real, checked figures in the data library for a graph.
+ * getDatasets() → Map(id → dataset), or null while it isn't loaded.
+ */
+export function readDataTool({ getDatasets, scope = {} }) {
+  return {
+    name: READ_DATA,
+    description: 'Find real, checked figures for a graph in the app\'s data library (for example a place\'s climate, a '
+      + 'country\'s population pyramid or a river\'s flow). Give a query (place or subject words) to search, an id to see '
+      + 'one dataset, or nothing for the datasets on the current topics. Read-only.',
+    parameters: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'Optional: words to search for, for example "Manaus climate".' },
+        id: { type: 'string', description: 'Optional: one dataset\'s id, to see its figures.' },
+      },
+      additionalProperties: false,
+    },
+    handler: async (args) => {
+      const byId = await getDatasets();
+      if (!byId) return { error: "The data library isn't available yet." };
+      return findData(byId, args || {}, scope);
+    },
+  };
+}
+
+/** The read tools for one request. scope: { taskId?, topicIds? }, set by the route. */
+export function createReadTools({ getCurriculum, getStorageDir, getDatasets = null, scope = {} }) {
+  return [
+    readCurriculumTool({ getCurriculum }),
+    readNotebookTool({ getStorageDir, scope }),
+    ...(getDatasets ? [readDataTool({ getDatasets, scope })] : []),
+  ];
 }

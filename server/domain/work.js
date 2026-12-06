@@ -8,6 +8,7 @@ import { ITEM_ID_PATTERN } from '../storage/items.js';
 import { ROUTES } from '../ai/prompt.js';
 import { ROLES } from '../ai/models.js';
 import { parseSources } from '../ai/sources.js';
+import { storedGraphs } from '../ai/graphs.js';
 import {
   bad, notFound, plainObject, onlyKeys, textField, oneOf, wholeNumber, flag, recordId, topicId, idDate,
 } from './fields.js';
@@ -106,7 +107,7 @@ function planAddsField(list) {
 export function newAiTurn(fields, { now = new Date() } = {}) {
   plainObject(fields, 'AI turn');
   onlyKeys(fields, ['feature', 'role', 'model', 'taskId', 'topicId', 'attemptId', 'learnerText', 'text', 'tokens',
-    'credits', 'latencyMs', 'success', 'taskSpecific', 'checkResult', 'wellbeingLevel', 'sources', 'planCovers', 'stuck', 'buildUp', 'planAdds', 'questionId', 'answerTo', 'replyType'], 'AI turn');
+    'credits', 'latencyMs', 'success', 'taskSpecific', 'checkResult', 'wellbeingLevel', 'sources', 'planCovers', 'stuck', 'buildUp', 'planAdds', 'questionId', 'answerTo', 'replyType', 'graphs'], 'AI turn');
   if (typeof fields.feature !== 'string' || !FEATURE_PATTERN.test(fields.feature)) throw bad('feature is not valid');
   const role = oneOf(fields.role, 'role', ROLES, { required: true });
   if (typeof fields.model !== 'string' || fields.model.length > 80) throw bad('model is not valid');
@@ -140,6 +141,8 @@ export function newAiTurn(fields, { now = new Date() } = {}) {
     ...(REPLY_TYPES.includes(fields.replyType) ? { replyType: fields.replyType } : {}),
     // source cards shown with the reply (WP-114a); none are kept when the text isn't
     sources: keepText ? parseSources(fields.sources) : [],
+    // WP-153 (A-033): graphs drawn with the reply (checked again; none are kept when the text isn't)
+    ...(keepText && Array.isArray(fields.graphs) && fields.graphs.length ? { graphs: storedGraphs(fields.graphs) } : {}),
     // WP-138: on planning replies only: the tutor's verdict on his plan, and whether he said he was stuck
     ...(fields.planCovers === true || fields.planCovers === false ? { planCovers: fields.planCovers } : {}),
     ...(fields.stuck === true ? { stuck: true } : {}),
