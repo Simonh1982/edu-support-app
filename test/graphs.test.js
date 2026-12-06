@@ -9,7 +9,7 @@ import {
   checkGraph, checkSource, plotModel, tableModel, niceScale, wavePoints, envelopePoints, graphSummary, GRAPH_TEXT, GRAPH_TYPES,
 } from '../web/shared/graph.js';
 import { resolveGraphs, storedGraph, storedGraphs, graphLines } from '../server/ai/graphs.js';
-import { checkDataset, loadDatasets, findData, clearDatasetCache } from '../server/domain/datasets.js';
+import { checkDataset, loadDatasets, findData, clearDatasetCache, libraryMatch, asksForGraph } from '../server/domain/datasets.js';
 import { readDataTool, createReadTools, READ_DATA } from '../server/ai/read-tools.js';
 import { liveCheck, CHECK_SYSTEM, PLAN_CHECK_SYSTEM, GRAPH_CHECK_LINE } from '../server/ai/check.js';
 import { REPLY_CONTRACT } from '../server/ai/prompt.js';
@@ -354,4 +354,45 @@ test('read_data search: any of the words, best first, word endings may differ; n
   assert.deepEqual(findData(byId, { query: 'made-up town tropical climate graph' }).datasets.map((d) => d.id)[0], DATASET.id);
   assert.deepEqual(findData(byId, { query: 'glacier' }, { topicIds: ['demo-geo-1a'] }).datasets.map((d) => d.id), [DATASET.id]);
   assert.equal(findData(byId, { query: 'the data' }, {}).datasets.length, 0);
+});
+
+test('a graph the library has needs no web search; Learn searches are cut at 60 s, Research keeps 110 s', async () => {
+  const byId = new Map([[DATASET.id, checkDataset(DATASET).dataset]]);
+  assert.equal(libraryMatch(byId, 'Show me the climate of the made-up town')?.id, DATASET.id);
+  assert.equal(libraryMatch(byId, 'Show me a tropical rainforest'), null, 'one word is not enough');
+  assert.equal(asksForGraph('Can you draw a graph?'), true);
+  assert.equal(asksForGraph('What is a spit?'), false);
+
+  const run = async (route, text) => {
+    const dir = await libraryDir({ [`${DATASET.id}.json`]: DATASET });
+    clearDatasetCache();
+    const store = {
+      dir, events: [], status: () => ({ ready: true }),
+      async put(rel, record) { await mkdir(path.dirname(path.join(dir, rel)), { recursive: true }); await writeFile(path.join(dir, rel), JSON.stringify(record)); return record; },
+      async read(rel) { try { return JSON.parse(await readFile(path.join(dir, rel), 'utf8')); } catch { return null; } },
+      async logEvent(type, options = {}) { const e = makeEvent(type, options); this.events.push(e); return e; },
+    };
+    const mock = createMockAi({ replies: {
+      [MODELS.conversation]: () => JSON.stringify({ reply: 'A reply?', replyType: 'other', taskSpecific: false, wellbeingLevel: 0, sources: [], graphs: [] }),
+      [MODELS.checker]: () => JSON.stringify({ leak: false, reason: '' }),
+    } });
+    const seen = [];
+    const ai = { ...mock, ask: (o) => { if (o.model === MODELS.conversation) seen.push(o); return mock.ask(o); } };
+    const call = async (method, url, body) => handleApi({
+      match: matchApiRoute(method, url), pass: { role: 'learner' }, store, body, getCurriculum: () => curriculum,
+      getAi: () => ({ ai, models: MODELS }), aiCeiling: null, settings: {}, log: silent,
+    });
+    const c = (await call('POST', '/api/conversations', { route, topicId: 'demo-geo-1a' })).body.conversation;
+    assert.equal((await call('POST', `/api/conversations/${c.id}/messages`, { text })).status, 201);
+    await rm(dir, { recursive: true, force: true });
+    return seen[0];
+  };
+  const asked = await run('learn', 'Show me a graph of the climate of the made-up town');
+  assert.equal(asked.tools, undefined, 'no searching try when the library has it');
+  const learn = await run('learn', 'Show me a graph of rainfall in Mumbai');
+  assert.ok(learn.tools?.length, 'a searching try');
+  assert.equal(learn.timeoutMs, 60_000);
+  const research = await run('research', 'Show me a graph of the climate of the made-up town');
+  assert.ok(research.tools?.length);
+  assert.equal(research.timeoutMs, 110_000);
 });

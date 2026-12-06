@@ -11,7 +11,7 @@ import { ITEM_ID_PATTERN } from '../storage/items.js';
 import { ROUTES, LIMITS, buildRequest, loadProfileSettings, clip } from '../ai/prompt.js';
 import { createReadTools } from '../ai/read-tools.js';
 import { resolveGraphs, storedGraphs, graphLines } from '../ai/graphs.js';
-import { getDatasets } from './datasets.js';
+import { getDatasets, libraryMatch, asksForGraph } from './datasets.js';
 import { topicExtract } from '../curriculum.js';
 import {
   ACTION_INSTRUCTIONS, DISENGAGED_INSTRUCTION, CONVERSATION_MESSAGES, askTutor, askRoute, supportChoiceInstruction,
@@ -27,7 +27,7 @@ import {
 } from '../ai/check.js';
 import { BUILDUP_ROUTES, recentReplies, stepBackActive } from '../derived/buildup.js';
 import {
-  WEB_ROUTES, webInstruction, filterSources, sourceLines, loadSourceSettings, preferredSites, cardsForScreen,
+  WEB_ROUTES, WEB_TUTOR_TIMEOUT_MS, LEARN_WEB_TIMEOUT_MS, webInstruction, filterSources, sourceLines, loadSourceSettings, preferredSites, cardsForScreen,
 } from '../ai/sources.js';
 import {
   DomainError, bad, notFound, plainObject, onlyKeys, oneOf, recordId, topicId, flag, textField, idDate,
@@ -378,8 +378,14 @@ function requireAi(getAi) {
 // web: offer the web tools if this route has them (WP-114a); second drafts never search.
 async function tutorCall(store, conv, { ctx, task, message, attempt, instruction, needLevel, web = false, plan = '', earlier = '', draft = '' }) {
   const handle = requireAi(ctx.getAi);
-  const useWeb = web && WEB_ROUTES.includes(conv.route);
   const curriculum = ctx.curriculum ?? null;
+  const log = ctx.log ?? console;
+  // WP-153 (A-033 §3): the checked data library, for read_data and for the figures of a graph that names a dataset
+  const datasets = (await getDatasets(store, curriculum, { log })).byId;
+  // a graph the library already has needs no web search (live check, 6 Dec 2026: searches hung for 110 s)
+  const libraryHasIt = conv.route !== 'research' && asksForGraph(message) && libraryMatch(datasets, message) !== null;
+  if (libraryHasIt && web && WEB_ROUTES.includes(conv.route)) log.log('[graphs] the library has a match: no web search');
+  const useWeb = web && WEB_ROUTES.includes(conv.route) && !libraryHasIt;
   const topics = [...new Set([conv.topicId, ...(Array.isArray(task?.topicIds) ? task.topicIds : [])].filter(Boolean))]
     .slice(0, CONVERSATION_LIMITS.topics);
   const extracts = curriculum ? topics.map((t) => topicExtract(curriculum, t)).filter(Boolean) : [];
@@ -408,9 +414,6 @@ async function tutorCall(store, conv, { ctx, task, message, attempt, instruction
     message,
     instruction: [instruction, bookText, webText].filter(Boolean).join('\n'),
   });
-  const log = ctx.log ?? console;
-  // WP-153 (A-033 §3): the checked data library, for read_data and for the figures of a graph that names a dataset
-  const datasets = (await getDatasets(store, curriculum, { log })).byId;
   const customTools = createReadTools({
     getCurriculum: () => curriculum,
     getStorageDir: () => store.dir,
@@ -419,7 +422,7 @@ async function tutorCall(store, conv, { ctx, task, message, attempt, instruction
   });
   const raw = await askTutor({
     ai: handle.ai, model: handle.models.conversation, system, prompt, customTools, needLevel, web: useWeb,
-    ceiling: ctx.aiCeiling, log,
+    webTimeoutMs: conv.route === 'research' ? WEB_TUTOR_TIMEOUT_MS : LEARN_WEB_TIMEOUT_MS, ceiling: ctx.aiCeiling, log,
   });
   const { graphs, dropped } = resolveGraphs(raw.graphs, { datasets, webUsed: raw.webUsed });
   if (dropped) log.log(`[graphs] ${dropped} left out: not a usable graph`);

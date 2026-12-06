@@ -152,11 +152,11 @@ function takeCeiling(ceiling) {
  * wellbeingLevel. A level still missing after the retry is recorded as null and logged (blueprint §7.4).
  * Each call counts towards the daily AI ceiling. Throws DomainError 429 or 502.
  * web: the web tools are offered on the first try only (owner decision 1B: the tutor decides whether
- * to search). Source cards are kept only when a web tool really ran on the try that gave the reply.
+ * to search; webTimeoutMs limits that try). Source cards are kept only when a web tool really ran on the try that gave the reply.
  */
 export async function askTutor({
   ai, model, system, prompt, customTools = [], needLevel, web = false, ceiling = null, timeoutMs = TUTOR_TIMEOUT_MS,
-  log = console,
+  webTimeoutMs = WEB_TUTOR_TIMEOUT_MS, log = console,
 }) {
   let best = null;
   let ms = 0;
@@ -173,7 +173,7 @@ export async function askTutor({
     try {
       reply = await ai.ask(searching
         ? {
-          model, system, prompt, customTools, timeoutMs: WEB_TUTOR_TIMEOUT_MS, ...webOptions(),
+          model, system, prompt, customTools, timeoutMs: webTimeoutMs, ...webOptions(),
           onPermission: tracker.onPermission, onEvent: tracker.onEvent,
         }
         : { model, system, prompt, customTools, timeoutMs: web ? RETRY_AFTER_WEB_TIMEOUT_MS : timeoutMs });

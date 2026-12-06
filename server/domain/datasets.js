@@ -124,3 +124,24 @@ export function findData(byId, args = {}, scope = {}) {
     ...(picked.length ? { use } : { note: 'No checked data matches. Draw illustrative figures only if a graph still helps; say they are approximate.' }),
   };
 }
+
+/** His message asks for a graph, chart or figures (so a library match makes a web search needless). */
+export function asksForGraph(text) {
+  return /\b(graphs?|charts?|plot|diagram|figures|data|statistics|stats)\b/i.test(String(text ?? ''));
+}
+
+/**
+ * The dataset his message plainly names: at least two of its words match the dataset's title or keywords
+ * (word endings may differ). Best first; null when none does.
+ */
+export function libraryMatch(byId, text) {
+  const words = [...new Set(stemsOf(String(text ?? '').slice(0, 2000)))];
+  if (!words.length || !byId?.size) return null;
+  let best = null;
+  for (const d of byId.values()) {
+    const hay = new Set(stemsOf(`${d.title} ${d.keywords.join(' ')}`));
+    const score = words.filter((w) => hay.has(w)).length;
+    if (score >= 2 && (!best || score > best.score)) best = { d, score };
+  }
+  return best ? best.d : null;
+}
