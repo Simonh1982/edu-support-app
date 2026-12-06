@@ -14,6 +14,7 @@ import { readDataTool, createReadTools, READ_DATA } from '../server/ai/read-tool
 import { liveCheck, CHECK_SYSTEM, PLAN_CHECK_SYSTEM, GRAPH_CHECK_LINE } from '../server/ai/check.js';
 import { REPLY_CONTRACT } from '../server/ai/prompt.js';
 import { renderGraph, renderGraphs, tickText } from '../web/graph.js';
+import { turnFromReply, turnsFromServer } from '../web/shared/conversation.js';
 import { makeEvent } from '../server/storage/records.js';
 import { createMockAi } from '../server/ai/mock.js';
 import { matchApiRoute, handleApi } from '../server/api.js';
@@ -257,7 +258,10 @@ test('a learn chat: graphs are drawn from the library or labelled illustrative, 
   assert.equal(r.body.turn.graphs[1].source, null);
   const saved = await store.read(aiTurnPath(r.body.turn.id));
   assert.equal(saved.graphs.length, 2);
+  // the page keeps the graphs when it takes the turn from the server (the live check found them dropped)
+  assert.deepEqual(turnFromReply(r.body.turn).graphs.map((g) => g.origin), ['library', 'illustrative']);
   const opened = (await call("GET", `/api/conversations/${c.id}`)).body.conversation;
+  assert.deepEqual(turnsFromServer(opened)[0].graphs.map((g) => g.type), ['climate', 'pyramid']);
   assert.deepEqual(opened.turns[0].graphs.map((g) => g.origin), ['library', 'illustrative']);
   // the next request tells the tutor which graphs it drew
   await call('POST', `/api/conversations/${c.id}/messages`, { text: 'And the next one?' });

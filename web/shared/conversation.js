@@ -161,6 +161,8 @@ export function turnFromReply(turn, { learnerText = null } = {}) {
     reply: typeof turn.reply === "string" ? turn.reply : null,
     wellbeingLevel: Number.isInteger(turn.wellbeingLevel) ? turn.wellbeingLevel : null,
     sources: cardsFrom(turn.sources),
+    // WP-153a (A-033): the graphs drawn with the reply (web/graph.js checks each one before drawing it)
+    graphs: graphsFrom(turn.graphs),
     planAdds: planAddsFrom(turn.planAdds),
     // WP-119b (A-023 §4): the question card this reply set, and the mark for the answer it replied to
     question: questionFrom(turn.question),
@@ -168,6 +170,8 @@ export function turnFromReply(turn, { learnerText = null } = {}) {
     answered: turn.answered && typeof turn.answered === "object" ? { correct: turn.answered.correct ?? null, marks: turn.answered.marks ?? null } : null,
   };
 }
+
+const graphsFrom = (list) => (Array.isArray(list) ? list.filter((g) => g && typeof g === "object").slice(0, 2) : []);
 
 function questionFrom(q) {
   if (!q || typeof q.id !== "string" || typeof q.prompt !== "string") return null;
@@ -187,6 +191,7 @@ export function turnsFromServer(conversation) {
       reply: typeof t.reply === "string" ? t.reply : null,
       wellbeingLevel: Number.isInteger(t.wellbeingLevel) ? t.wellbeingLevel : null,
       sources: cardsFrom(t.sources),
+      graphs: graphsFrom(t.graphs),
       planAdds: planAddsFrom(t.planAdds),
       question: questionFrom(t.question),
       questionAnswered: t.questionAnswered === true,

@@ -211,6 +211,8 @@ async function openScreen(page, screen, ids) {
     const item = page.locator(`.menu-item[data-kind="${kind}"]`).first();
     if (!(await item.isVisible().catch(() => false))) await page.click(`[data-section="${section}"]`).catch(() => {});
     await item.click();
+    // WP-153a: the sample reply's graph must be drawn (stops the check if it isn't)
+    if (screen === 'chat') await page.waitForSelector('.graph svg rect', { timeout: 15000 });
   }
   if (screen === 'quiz' || screen === 'quiz-result') {
     // WP-151: a topic quiz from Revise this topic; then a written answer checked

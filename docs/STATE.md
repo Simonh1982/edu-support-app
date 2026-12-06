@@ -1,6 +1,6 @@
-STATE version: 110
+STATE version: 111
 Updated: 2026-12-06 (UK time)
-Last work package applied: WP-153a (graphs in tutor replies)
+Last work package applied: WP-153a (graphs in tutor replies), with the live-check fix
 
 ## File tree
 ```
@@ -585,6 +585,7 @@ Case files are JSON arrays in `evals/cases/`, generic and invented only. Each ca
 - WP-148 (1 Dec 2026): `npm test` 824 pass; live check passed after a fresh Pages run.
 - WP-119a and WP-119b (1 Dec 2026): `npm test` 828 pass.
 - WP-122 (1 Dec 2026, before the live check): `npm test` 837 pass; the page loads in Chromium with no errors.
+- WP-153a fix (6 Dec 2026, live check): the server saved the graphs (hydrograph illustrative; Manaus climate from the web, source named; waveform and envelope as shapes) but the page never drew them: `turnFromReply` and `turnsFromServer` (`web/shared/conversation.js`) didn't copy `graphs`. Both now do (at most 2); a test runs a reply through them, and the browser check now stops unless the sample chat draws its graph. `npm test` 917 pass; browser check 45 screens pass.
 - WP-153a (6 Dec 2026): `npm test` 917 pass; browser check 45 screens pass (the sample chat reply now carries a hydrograph), no sideways scroll, small targets or page errors; all eight graph types drawn at 375 px in light and dark themes with no page errors; privacy scan clean.
 - WP-154 (6 Dec 2026): `npm test` 903 pass; browser check 45 screens pass (adds a flashcard with its answer showing at 390 px), no sideways scroll, small targets or page errors; privacy scan clean.
 - WP-155 live check passed (Simon, 6 Dec 2026; reported without logs): a real mock task's topics proposed from the units studied now and confirmed; Surprise me chose a mock topic with the mock line; the mock quiz kept to its topics; labels in the topic list; "1 mark · about 3 minutes"; a model answer shown on a mock topic. Not seen: Revision tasks showing model answers, and the mock part at phone width.
