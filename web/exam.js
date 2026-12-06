@@ -11,13 +11,14 @@ export const EXAM_TEXT = Object.freeze({
   loading: "Getting the questions…",
   failed: "The exam questions couldn't be loaded. Try again in a minute.",
   choose: "Choose a question. Shorter ones first; the longer ones need a planned, balanced answer.",
-  meta: (marks, minutes) => `${marks} marks · about ${minutes} minutes`,
+  // WP-155 (owner's fix): "1 mark", "about 1 minute"
+  meta: (marks, minutes) => `${marks} ${marks === 1 ? "mark" : "marks"} · about ${minutes} ${minutes === 1 ? "minute" : "minutes"}`,
   notTried: "Not tried yet",
   // WP-156 (A-030): a real past-paper question says so, on the list and on the question
   pastPaper: (p) => `Real past paper: ${p.series}, Paper ${p.paper}, question ${p.question}`,
   tried: (q) => (q.lastMarks === null ? "Tried before" : `Last time: ${q.lastMarks} out of ${q.marks}`),
   start: "Answer this question",
-  timeHint: (minutes) => `In the exam you'd have about ${minutes} minutes for this. Take the time you need here.`,
+  timeHint: (minutes) => `In the exam you'd have about ${minutes} ${minutes === 1 ? "minute" : "minutes"} for this. Take the time you need here.`,
   answerLabel: "Your answer",
   words: (n) => `${n} word${n === 1 ? "" : "s"}`,
   mark: "Mark my answer",

@@ -23,6 +23,7 @@ import { deleteItem } from './domain/deletion.js';
 import { getSettings, updateSettings } from './domain/settings.js';
 import { startQuiz, getQuiz, answerQuiz, quizOptions } from './domain/quiz.js';
 import { examQuestions, startExam, getExam, answerExam, examFigure } from './domain/exam.js';
+import { surpriseMe, mockTopics } from './domain/revision.js';
 
 const ID = '([A-Za-z0-9][A-Za-z0-9_-]{0,99})';
 const LEARNER = Object.freeze(['learner']);
@@ -89,6 +90,9 @@ export const API_ROUTES = Object.freeze([
   route('POST', `/api/exams/${ID}/answer`, 'answerExam'),
   // WP-157: a past-paper figure's picture, as base64 JSON (learner only)
   route('GET', `/api/exams/${ID}/figure`, 'examFigure'),
+  // WP-155 (A-031): Surprise me, and the topics to tick for a mock (?qual= for a mock with no subject)
+  route('GET', '/api/revision/surprise', 'surpriseMe'),
+  route('GET', `/api/revision/mocks/${ID}`, 'mockTopics'),
   route('PATCH', `/api/conversations/${ID}`, 'renameChat'),
   route('GET', `/api/tasks/${ID}/plan`, 'getPlan'),
   route('PATCH', `/api/tasks/${ID}/plan`, 'updatePlan'),
@@ -254,6 +258,12 @@ const HANDLERS = {
   },
   async answerQuiz({ store, params: [id], body, ctx }) {
     return { status: 200, body: await answerQuiz(store, id, object(body), ctx) };
+  },
+  async surpriseMe({ store, ctx }) {
+    return { status: 200, body: await surpriseMe(store, ctx) };
+  },
+  async mockTopics({ store, params: [taskId], query, ctx }) {
+    return { status: 200, body: await mockTopics(store, taskId, query.get('qual'), ctx) };
   },
   async examQuestions({ store, params: [topicId], ctx }) {
     return { status: 200, body: await examQuestions(store, topicId, ctx) };

@@ -114,10 +114,17 @@ export function questionView(q) {
   return q ? { id: q.id, prompt: q.prompt?.value ?? '', type: q.type, marks: q.marks, number: q.number ?? null, of: q.of ?? null } : null;
 }
 
-/** A-023 §6: an open task of his on this topic, or null (the soonest due first). */
+// A-031 §4 (owner, 6 Dec 2026): these kinds of task never hide model answers
+export const NOT_OPEN_KINDS = Object.freeze(['assessment', 'revision']);
+
+/**
+ * A-023 §6: an open task of his on this topic, or null (the soonest due first). A-031 §4: a mock or real
+ * exam, or a revision task, never counts, so revising for an exam still shows model answers.
+ */
 export async function openTaskForTopic(store, topicId) {
   if (typeof topicId !== 'string' || !topicId) return null;
-  const tasks = (await listTasks(store, { open: true })).filter((t) => !t.deletedAt && (t.topicIds ?? []).includes(topicId));
+  const tasks = (await listTasks(store, { open: true }))
+    .filter((t) => !t.deletedAt && !NOT_OPEN_KINDS.includes(t.kind) && (t.topicIds ?? []).includes(topicId));
   tasks.sort((a, b) => String(a.deadline ?? '9999').localeCompare(String(b.deadline ?? '9999')));
   return tasks[0] ?? null;
 }

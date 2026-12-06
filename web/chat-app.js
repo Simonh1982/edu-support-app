@@ -155,7 +155,7 @@ export function initChat({ doc = document, win = window } = {}) {
   // notes, plan), shown on the task page and beside a chat about a task
   const panel = createTaskPanel({
     api, doc, onSignedOut: () => signedOut(), onUnreachable: () => wakeAgain(),
-    attach: { workerUrl: config.workerUrl, getToken: () => token, resizeImage }, onTaskChanged: () => loadMenu(),
+    attach: { workerUrl: config.workerUrl, getToken: () => token, resizeImage }, onTaskChanged: () => { quizInfo = undefined; loadMenu(); },
     onAddDraft: (taskId) => startDraft(taskId),
   });
   let panelTask = null;
@@ -554,7 +554,7 @@ export function initChat({ doc = document, win = window } = {}) {
         state: learn, recent, subjects: menuData.subjects, ready,
         nudge: learn.incomplete?.length ? { text: UNITS_TEXT.nudge(learn.incomplete), button: UNITS_TEXT.nudgeButton } : null,
         canCarryOn: (topicId, route) => Boolean(lastLearnChat(topicId, route)),
-        quiz: quizInfo ? { has: hasBank, hasExam: (id) => Boolean(quizInfo?.examTopics?.includes(id)), subjects: quizInfo.subjects } : null,
+        quiz: quizInfo ? { has: hasBank, hasExam: (id) => Boolean(quizInfo?.examTopics?.includes(id)), subjects: quizInfo.subjects, labels: quizInfo.labels ?? null, mocks: quizInfo.mocks ?? [] } : null,
         on: {
           // WP-150 (A-027 §2): a topic, then Learn this topic or Revise this topic
           pickTopic: (t, mode = null) => { learn = { ...learn, topic: { id: t.id, title: t.title }, mode, blurt: false }; render(); focusLearn(); },
@@ -569,6 +569,8 @@ export function initChat({ doc = document, win = window } = {}) {
           exam: () => beginExam(learn.topic),
           mixed: (m) => { learn = { ...learn, mixed: m }; render(); },
           startMixed: (scope, id) => beginQuiz(scope, id),
+          // WP-155 (A-031 §3): Surprise me opens the chosen topic in Revise, its suggested activity first
+          surprise: () => surpriseMe(),
           carryOn: (route = "learn") => { const c = lastLearnChat(learn.topic.id, route); if (c) openItem("chat", c.id); },
           review: () => { learn = { ...learn, blurt: true }; render(); doc.getElementById("learn-blurt")?.focus(); },
           sendReview: (blurt) => sendText(LEARN_TEXT.reviewText(learn.topic.title, blurt), { topicId: learn.topic.id, route: "revise" }),
@@ -846,6 +848,24 @@ export function initChat({ doc = document, win = window } = {}) {
     }
     if (r.kind === "auth") { signedOut(); return; }
     setText(els.note, typeof r.body?.error === "string" ? r.body.error : talkErrorMessage(r).message);
+  }
+
+  // WP-155 (A-031 §3): Surprise me (fixed rules on the server; no AI)
+  async function surpriseMe() {
+    if (!ready) { setText(els.note, CHAT_TEXT.waiting); return; }
+    learn = { ...learn, surprise: { busy: true } };
+    render();
+    const r = await api.surpriseMe();
+    if (r.kind === "auth") { signedOut(); return; }
+    if (r.kind === "ok" && r.body?.topic?.id) {
+      const s = r.body;
+      learn = { ...learn, surprise: {}, topic: { id: s.topic.id, title: s.topic.title }, mode: "revise", blurt: false, suggest: { topicId: s.topic.id, activity: s.activity, reason: s.reason } };
+      render();
+      focusLearn();
+      return;
+    }
+    learn = { ...learn, surprise: { message: typeof r.body?.error === "string" ? r.body.error : talkErrorMessage(r).message } };
+    render();
   }
 
   // WP-152: open the exam-question screen for a topic (its questions load there)

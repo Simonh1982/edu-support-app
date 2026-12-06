@@ -36,6 +36,7 @@ import { createTaskPlan } from "./task-plan.js";
 import { createTaskDrafts } from "./task-drafts.js";
 import { askDelete } from "./delete.js";
 import { createTaskDetails } from "./task-details.js";
+import { createTaskMock } from "./task-mock.js";
 
 const READY_STATES = new Set(["ready", "readyNoAi"]);
 const NO_COPIES = Object.freeze({ count: 0, state: "none" });
@@ -232,6 +233,11 @@ export function createTaskPanel({
     api, doc, failed: (result) => failedCall(result) ?? "",
     onSaved: (task) => { if (current?.item.taskId === task.id) { current.task = task; render(); } onTaskChanged?.(); },
   });
+  // WP-155: a mock's topics (optional too); a save updates the panel's copy of the task
+  const mock = createTaskMock({
+    api, doc, failed: (result) => failedCall(result) ?? "",
+    onSaved: (task) => { if (current?.item.taskId === task.id) { current.task = task; render(); } onTaskChanged?.(); },
+  });
   const prepare = attach?.prepare ?? prepareCapture;
   const send = attach?.send ?? sendCapture;
 
@@ -329,6 +335,7 @@ export function createTaskPanel({
     renderStage();
     renderSources();
     details?.show(current.item.taskId, current.task);
+    mock?.show(current.item.taskId, current.task);
   }
 
   async function load() {
@@ -622,6 +629,7 @@ export function createTaskPanel({
       plan?.clear();
       drafts?.clear();
       details?.clear();
+      mock?.clear();
       return undefined;
     }
     notes?.show(item.taskId);
@@ -658,6 +666,7 @@ export function createTaskPanel({
     plan?.setTutor(ready);
     drafts?.setTutor(ready);
     details?.setTutor(ready);
+    mock?.setTutor(ready);
     render();
     if (ready && !wasReady && current && (!current.task || !current.sources)) return load();
     if (ready && !wasReady) schedulePoll();
@@ -669,6 +678,7 @@ export function createTaskPanel({
     plan?.clear();
     drafts?.clear();
     details?.clear();
+    mock?.clear();
     current = null;
     busy = false;
     stageBusy = false;

@@ -151,6 +151,9 @@ export function createApi({
     startExam: (body) => call("api/exams", { method: "POST", body }),
     getExam: (id) => call(`api/exams/${encodeURIComponent(id)}`),
     examFigure: (id) => call(`api/exams/${encodeURIComponent(id)}/figure`),
+    // WP-155 (A-031): Surprise me, and the topics to tick for a mock
+    surpriseMe: () => call("api/revision/surprise"),
+    mockTopics: (taskId, qualId = null) => call(`api/revision/mocks/${encodeURIComponent(taskId)}${qualId ? `?qual=${encodeURIComponent(qualId)}` : ""}`),
     answerExam: (id, body) => call(`api/exams/${encodeURIComponent(id)}/answer`, { method: "POST", body, timeout: summaryTimeoutMs }),
     getSettings: () => call("api/settings"),
     updateSettings: (body) => call("api/settings", { method: "PATCH", body }),
