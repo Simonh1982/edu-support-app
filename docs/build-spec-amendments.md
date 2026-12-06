@@ -493,6 +493,15 @@ Build spec generated from master specification **v3.7** (31 October 2026). Curre
 4. **Mocks and revision tasks never hide model answers (owner, 6 Dec 2026).** A task of kind "Mock or real exam" or "Revision" does not count as an open task for A-029 §1 or §23.4: revising for an exam is different from working on homework or an essay. Quizzes, exam questions and Learn and Revise chats on its topics show model answers and example answers as usual. Other open tasks, including "Practice or exam-style question", still hide them.
 5. **Where the labels show (4A).** Beside each topic in the Learn and Revise topic list, and on the chosen topic.
 
+### A-032: Flashcards
+**Decided:** 6 December 2026 (owner, WP-154 choices 1A, 2A, 3A, 4A). **Changes:** build spec §6.1 (existing flashcards while the AI wakes), §13.2, §13.5; A-027 §8. **Workplan:** WP-154.
+
+1. **The tutor's cards (1A)** are made from the reviewed quiz banks, with no AI: the question on the front, its answer and explanation on the back (multiple choice, true or false, short answers, calculations and written-recall questions; "apply it" questions are left out). He writes his own cards too (front up to 300 characters, back up to 1,000). Every card says who wrote it; editing a tutor's card marks it "edited by you".
+2. **When a card comes back (2A):** **Not yet** brings it back once more at the end of the session and again the next day; each **Got it** in a row spaces it out to 1, 3, 7, 14, then 30 days. A session is due cards first, then new ones (his own first), at most 20. The app works this out from each card's history; he sets nothing.
+3. **Only while the tutor is ready (3A):** flashcards are not in the read-only snapshot, so they can't be viewed while the tutor wakes. This replaces "the existing flashcards" in §6.1 for phase 1.
+4. **From a notebook note (4A):** **Make a flashcard** on an open note starts a card with the note's text on the back; he writes the front. A note with no topic asks for one.
+5. **Delete** asks first, with the shared confirmation: his own card is removed; a tutor's card is hidden from his cards. Flashcards are not rated for wellbeing (like notes) and don't change the topic labels (A-031 §1).
+
 ## Folded into the build spec
 
 | Amendment | Decision | Now in |

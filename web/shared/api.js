@@ -151,6 +151,12 @@ export function createApi({
     startExam: (body) => call("api/exams", { method: "POST", body }),
     getExam: (id) => call(`api/exams/${encodeURIComponent(id)}`),
     examFigure: (id) => call(`api/exams/${encodeURIComponent(id)}/figure`),
+    // WP-154 (A-032): flashcards
+    listFlashcards: (topicId) => call(`api/flashcards?topicId=${encodeURIComponent(topicId)}`),
+    flashcardTopics: () => call("api/flashcards/topics"),
+    createFlashcard: (body) => call("api/flashcards", { method: "POST", body }),
+    updateFlashcard: (id, body) => call(`api/flashcards/${encodeURIComponent(id)}`, { method: "PATCH", body }),
+    reviewFlashcard: (id, body) => call(`api/flashcards/${encodeURIComponent(id)}/review`, { method: "POST", body }),
     // WP-155 (A-031): Surprise me, and the topics to tick for a mock
     surpriseMe: () => call("api/revision/surprise"),
     mockTopics: (taskId, qualId = null) => call(`api/revision/mocks/${encodeURIComponent(taskId)}${qualId ? `?qual=${encodeURIComponent(qualId)}` : ""}`),

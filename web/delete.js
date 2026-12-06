@@ -5,6 +5,7 @@ export const DELETE_TEXT = Object.freeze({
   heading: Object.freeze({
     chat: "Delete this chat?", task: "Delete this task?", note: "Delete this note?",
     source: "Delete this source?", draft: "Delete this draft?", upload: "Delete this photo or file?",
+    flashcard: "Delete this card?",
   }),
   what: (name) => (name ? `“${name}” will be removed from the app.` : "It will be removed from the app."),
   extra: Object.freeze({
@@ -14,6 +15,7 @@ export const DELETE_TEXT = Object.freeze({
     source: "Its summaries and attached copies go too. Quotes you took from it stay.",
     draft: "Its feedback goes too.",
     upload: "The text read from it goes too. A task made from it stays.",
+    flashcard: "A tutor's card is hidden from your cards; one of yours is removed.",
   }),
   confirm: "Delete",
   cancel: "Keep it",

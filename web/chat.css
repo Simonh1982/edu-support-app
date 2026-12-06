@@ -1339,6 +1339,32 @@ html[style*="--text-scale"] .menu-body {
   font-weight: 600;
 }
 
+/* WP-154 (A-032): flashcards */
+.flash-text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.flash-back {
+  margin: 0.6rem 0;
+  padding: 0.5rem 0.8rem;
+  border-left: 4px solid var(--accent);
+}
+.flash-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0;
+}
+.flash-list > li {
+  margin-bottom: 0.6rem;
+}
+.flash-front {
+  font-weight: 600;
+}
+.flash-done {
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
 /* WP-121: Settings; each section folds (Simon's request, 1 Dec 2026) */
 .settings-fold {
   margin: 0.6rem 0;

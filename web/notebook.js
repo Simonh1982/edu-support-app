@@ -21,7 +21,7 @@ function setText(element, text) {
  * Returns { setTutor(state), start(token), show(), stop() }, or null if the page lacks the view.
  * getTasks() → the "Coming up" list entries ({ taskId, title }).
  */
-export function createNotebook({ api, workerUrl, getTasks = () => [], onSignedOut = () => {}, onUnreachable, doc = document }) {
+export function createNotebook({ api, workerUrl, getTasks = () => [], onSignedOut = () => {}, onUnreachable, onMakeCard = null, doc = document }) {
   const byId = (id) => doc.getElementById(id);
   const els = {
     form: byId("notebook-search"),
@@ -90,6 +90,11 @@ export function createNotebook({ api, workerUrl, getTasks = () => [], onSignedOu
       const actions = [];
       if (ready && entry.type === "note" && state.open && state.full) {
         actions.push({ label: NOTEBOOK_TEXT.edit, action: "edit", disabled: Boolean(editor), onClick: () => edit(state.full) });
+        // WP-154 (A-032 §4): a flashcard from this note; he writes the front, the back starts as the note
+        if (onMakeCard) {
+          const full = state.full;
+          actions.push({ label: NOTEBOOK_TEXT.makeCard, action: "card", onClick: () => onMakeCard({ noteId: full.id, topicId: (full.topicIds ?? [])[0] ?? null, back: full.text?.value ?? "" }) });
+        }
       }
       // WP-122: Delete (the page asks first)
       if (ready) actions.push({ label: NOTEBOOK_TEXT.delete, action: "delete", onClick: () => askDelete(doc, { type: "note", id: entry.id, name: entry.title ?? "" }) });
