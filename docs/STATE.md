@@ -1,6 +1,6 @@
-STATE version: 114
+STATE version: 115
 Updated: 2026-12-06 (UK time)
-Last work package applied: WP-153c (data library: coasts and tectonics; sideways bar charts), with its search and web-timeout fixes
+Last work package applied: WP-153c (data library: coasts and tectonics; sideways bar charts), with its search and web-timeout fixes, and AI-call tracing
 
 ## File tree
 ```
@@ -602,6 +602,7 @@ Case files are JSON arrays in `evals/cases/`, generic and invented only. Each ca
 - WP-120 (1 Dec 2026): `npm test` 832 pass; the live check found a white screen (fixed: `npm test` 833 pass, page loads in Chromium with no errors). Seven tests that drove the attempt-first ladder through a live chat were removed (no route uses it now; its unit tests remain); wellbeing tests keep every safeguarding check. A sample file opened in python-docx and rendered in LibreOffice with the comments in the margin.
 
 ## Deviations in effect
+- AI-call tracing (Simon's live check, 6 Dec 2026): with no web search, the earthquake-graph reply still timed out twice at 60 s, cause unknown. `server/ai/copilot.js` `callTrace()`: every call now records, by name only, the SDK event types (counted, and the last 8 in order), the app's tools called (name, ok, ms) and permission requests (kind, allowed or refused); a failed call logs `[ai] <model> failed after N ms: tools: …; permissions: …; events: …; last: …`. Never arguments, text or addresses. `findData` with no query in a chat with no topic now lists the whole library, not nothing. `npm test` 922 pass.
 - WP-153c web-timeout fix (Simon's live check, 6 Dec 2026): two earthquake-graph replies were saved but the page said "Can't reach the tutor": the web search hung for 110 s, and the retry finished after the Codespace connection had closed (log: "Timeout after 110000ms waiting for session.idle"). Now a message asking for a graph, chart or data that the library plainly matches (`libraryMatch`, two or more words) gets no web search, and the searching try in Learn and Revise is cut at 60 s (`askTutor` `webTimeoutMs`); Research keeps 110 s. `npm test` 920 pass.
 - WP-153c search fix (Simon's live check, 6 Dec 2026): `read_data` found nothing for "Holderness coast erosion rates" because every word had to match. Now ranked by matching words (stems, stop words ignored), falling back to the chat's topic datasets; core skill step 1 says call `read_data` first, with no query or a short one. Private datasets gained search words. `npm test` 919 pass.
 - Standing permission (Simon, 6 Dec 2026): a `pages` run that fails with "Deployment failed, try again later" may also be restarted with a fresh run (`CLAUDE.md`).

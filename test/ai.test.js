@@ -237,3 +237,20 @@ test('server process starts the AI after listening (mock) and health reports it'
     assert.equal(await exited, 0);
   }
 });
+
+test('callTrace: a failed call is described by names only', async () => {
+  const { callTrace } = await import('../server/ai/copilot.js');
+  const t = callTrace();
+  t.event({ type: 'assistant.turn_start' });
+  t.event({ type: 'tool.execution_start', data: { toolName: 'read_data', arguments: { query: 'his words' } } });
+  t.event({ type: 'assistant.message_delta', data: { deltaContent: 'secret text' } });
+  t.event({ type: 'assistant.message_delta', data: { deltaContent: 'more' } });
+  t.toolCall()({ name: 'read_data', ok: true, ms: 3 });
+  t.permission()({ kind: 'url', url: 'https://example.org/private' }, false);
+  const s = t.summary();
+  assert.match(s, /tools: read_data ok 3ms/);
+  assert.match(s, /permissions: url refused/);
+  assert.match(s, /assistant\.message_delta×2/);
+  assert.match(s, /last: .*tool\.execution_start\(read_data\) > assistant\.message_delta$/);
+  assert.doesNotMatch(s, /his words|secret|example\.org/);
+});
