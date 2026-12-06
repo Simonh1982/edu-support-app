@@ -13,7 +13,7 @@ import { checkDataset, loadDatasets, findData, clearDatasetCache } from '../serv
 import { readDataTool, createReadTools, READ_DATA } from '../server/ai/read-tools.js';
 import { liveCheck, CHECK_SYSTEM, PLAN_CHECK_SYSTEM, GRAPH_CHECK_LINE } from '../server/ai/check.js';
 import { REPLY_CONTRACT } from '../server/ai/prompt.js';
-import { renderGraph, renderGraphs, tickText } from '../web/graph.js';
+import { renderGraph, renderGraphs, tickText, sideways } from '../web/graph.js';
 import { turnFromReply, turnsFromServer } from '../web/shared/conversation.js';
 import { makeEvent } from '../server/storage/records.js';
 import { createMockAi } from '../server/ai/mock.js';
@@ -333,4 +333,16 @@ test('renderGraph: an SVG with a title and description, the origin label, and th
   assert.equal(renderGraphs(doc, [{ type: 'pie' }, resolveGraphs([CLIMATE]).graphs[0]]).children.length, 1);
   assert.equal(tickText(1200), '1,200');
   assert.equal(tickText(0.25), '0.25');
+});
+
+test('long bar labels are drawn sideways (one row each); short ones stay upright', () => {
+  const long = checkGraph({ type: 'bar', title: 'T', description: 'D', categories: ['Indian Ocean 2004 (M9.1)', 'Haiti 2010 (M7.0)', 'Chile 2010 (M8.8)'], series: [{ name: 'Deaths', values: [227899, 316000, 558] }] }).graph;
+  assert.equal(sideways(plotModel(long)), true);
+  assert.equal(sideways(plotModel(checkGraph(CLIMATE).graph)), false);
+  assert.equal(sideways(plotModel(checkGraph({ type: 'bar', title: 'T', description: 'D', categories: ['1960s', '1970s'], series: [{ values: [1, 2] }] }).graph)), false);
+  const fig = renderGraph(doc, resolveGraphs([long]).graphs[0]);
+  const svg = fig.all('svg')[0];
+  assert.match(svg.attrs.viewBox, /^0 0 360 \d+$/);
+  assert.equal(fig.all('rect').length, 3);
+  assert.deepEqual(fig.all('text').filter((t) => (t.attrs.class ?? '').includes('g-cat')).map((t) => t.text), ['Indian Ocean 2004 (M9.1)', 'Haiti 2010 (M7.0)', 'Chile 2010 (M8.8)']);
 });
