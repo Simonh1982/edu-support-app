@@ -1,4 +1,4 @@
-STATE version: 107
+STATE version: 108
 Updated: 2026-12-06 (UK time)
 Last work package applied: WP-155 (revision order: labels, mocks and Surprise me)
 
@@ -574,6 +574,7 @@ Case files are JSON arrays in `evals/cases/`, generic and invented only. Each ca
 - WP-148 (1 Dec 2026): `npm test` 824 pass; live check passed after a fresh Pages run.
 - WP-119a and WP-119b (1 Dec 2026): `npm test` 828 pass.
 - WP-122 (1 Dec 2026, before the live check): `npm test` 837 pass; the page loads in Chromium with no errors.
+- WP-155 live check passed (Simon, 6 Dec 2026; reported without logs): a real mock task's topics proposed from the units studied now and confirmed; Surprise me chose a mock topic with the mock line; the mock quiz kept to its topics; labels in the topic list; "1 mark · about 3 minutes"; a model answer shown on a mock topic. Not seen: Revision tasks showing model answers, and the mock part at phone width.
 - WP-155 (6 Dec 2026): `npm test` 898 pass; browser check 42 screens pass (the Learn and Revise card now carries Surprise me), no sideways scroll, small targets or page errors; privacy scan clean. The task panel's Topics in this mock part is not in the browser check yet.
 - WP-157 (4 Dec 2026): `npm test` 889 pass; browser check 42 screens pass (adds a question with a picture and its Enlarge dialog at 390 px), no sideways scroll, small targets or page errors. The private banks load with no problems and all three 2025 Paper 1 pictures are found. Live display not yet confirmed.
 - WP-156 (4 Dec 2026): `npm test` 886 pass; browser check 39 screens pass (the exam question now carries a past-paper label at 390 px), no sideways scroll, small targets or page errors. A trial on the private curriculum loaded all 228 exam questions with the 10 tariffs (3 skills tariffs added), no problems. No past-paper banks exist yet (Cowork, one paper a run).
