@@ -1,6 +1,6 @@
-STATE version: 120
+STATE version: 121
 Updated: 2026-12-07 (UK time)
-Last work package applied: WP-153e (data library: Water Cycle; daily hydrographs)
+Last work package applied: WP-153f (data library: Carbon Cycle and Energy Security)
 
 ## File tree
 ```
@@ -588,6 +588,7 @@ Case files are JSON arrays in `evals/cases/`, generic and invented only. Each ca
 - WP-153c live check passed (Simon, 7 Dec 2026, after the v113–v116 fixes): the Holderness erosion graph, tectonic deaths by decade and deaths in major earthquakes were each drawn from the library and shown. Seen on the phone; reply times not measured.
 - WP-153d (7 Dec 2026): `npm test` 925 pass; all 23 private datasets load with no problems; the fifteen Globalisation graphs drawn at 375 px with no sideways scroll or page errors; the GII scatter names 13 of its 14 points without overlap.
 - WP-153e (7 Dec 2026): `npm test` 926 pass; all 35 private datasets load with no problems; the twelve Water Cycle graphs drawn at 375 px with no sideways scroll or page errors; graph requests for a storm hydrograph, a Sahel climate graph, El Niño, water stress, fresh water stores, Cape Town, the Thames regime, drinking water and Detroit's manufacturing each match the intended dataset.
+- WP-153f (7 Dec 2026): private data only; no code change. All 48 private datasets load with no problems; the thirteen Carbon Cycle and Energy Security graphs drawn at 375 px with no sideways scroll or page errors; graph requests for carbon stores, CO₂, global temperature, the world energy mix, energy and CO₂ per person, UK electricity, electricity by country, UK gas, shale gas and tar sands, Amazon deforestation, ocean acidification and Arctic sea ice each match the intended dataset first.
 - WP-153c (6 Dec 2026): `npm test` 918 pass; the eight private datasets (coasts and tectonics) load with no problems and draw at 375 px with no sideways scroll or page errors.
 - WP-153a fix (6 Dec 2026, live check): the server saved the graphs (hydrograph illustrative; Manaus climate from the web, source named; waveform and envelope as shapes) but the page never drew them: `turnFromReply` and `turnsFromServer` (`web/shared/conversation.js`) didn't copy `graphs`. Both now do (at most 2); a test runs a reply through them, and the browser check now stops unless the sample chat draws its graph. `npm test` 917 pass; browser check 45 screens pass.
 - WP-153a (6 Dec 2026): `npm test` 917 pass; browser check 45 screens pass (the sample chat reply now carries a hydrograph), no sideways scroll, small targets or page errors; all eight graph types drawn at 375 px in light and dark themes with no page errors; privacy scan clean.
