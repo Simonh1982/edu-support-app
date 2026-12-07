@@ -87,6 +87,9 @@ export function sdkTools(sdk, customTools, { onToolCall } = {}) {
  * What one AI call did, by name only: event types (counted, and the last few in order), the app's
  * tools called, and permission requests by kind. Never arguments, text or addresses.
  */
+// More tool calls than any reply needs: the model is looping, so the call is stopped rather than left to time out.
+export const MAX_TOOL_CALLS = 12;
+
 export function callTrace() {
   const counts = new Map();
   const recent = [];
@@ -101,9 +104,12 @@ export function callTrace() {
       if (recent[recent.length - 1] !== type + tool) recent.push(type + tool);
       if (recent.length > 8) recent.shift();
     },
+    onTooMany: null,
     toolCall(next) {
+      const self = this;
       return (c) => {
-        tools.push(`${short(c?.name)} ${c?.ok ? 'ok' : 'failed'} ${Number(c?.ms) || 0}ms`);
+        tools.push(`${short(c?.name)} ${c?.ok ? 'ok' : 'failed'} ${Number(c?.ms) || 0}ms${typeof c?.detail === 'string' ? ` (${c.detail.replace(/[^\w .:-]/g, '')})` : ''}`);
+        if (tools.length === MAX_TOOL_CALLS && typeof self.onTooMany === 'function') self.onTooMany();
         if (next) next(c);
       };
     },
@@ -232,7 +238,13 @@ export function createCopilotAi({ sdk, token, workDir = DEFAULT_WORK_DIR, log = 
       // VERIFY: the message options accept attachments: [{ type: 'file' | 'blob', ... }].
       // Only include the key when there are attachments, so text-only calls are unchanged.
       const options = attachments?.length ? { prompt, attachments } : { prompt };
-      const event = await session.sendAndWait(options, timeoutMs);
+      const waiting = session.sendAndWait(options, timeoutMs);
+      waiting.catch(() => { /* handled by the race below */ });
+      const looping = new Promise((resolve, reject) => {
+        trace.onTooMany = () => reject(new Error(`Stopped after ${MAX_TOOL_CALLS} tool calls`));
+      });
+      looping.catch(() => { /* handled by the race below */ });
+      const event = await Promise.race([waiting, looping]);
       const text = event?.data?.content;
       if (typeof text !== 'string' || !text.trim()) throw new Error('Empty reply from model');
       return { text, model, ms: Date.now() - started };

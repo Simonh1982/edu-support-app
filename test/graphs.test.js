@@ -9,8 +9,8 @@ import {
   checkGraph, checkSource, plotModel, tableModel, niceScale, wavePoints, envelopePoints, graphSummary, GRAPH_TEXT, GRAPH_TYPES,
 } from '../web/shared/graph.js';
 import { resolveGraphs, storedGraph, storedGraphs, graphLines } from '../server/ai/graphs.js';
-import { checkDataset, loadDatasets, findData, clearDatasetCache, libraryMatch, asksForGraph } from '../server/domain/datasets.js';
-import { readDataTool, createReadTools, READ_DATA } from '../server/ai/read-tools.js';
+import { checkDataset, loadDatasets, findData, clearDatasetCache, libraryMatch, asksForGraph, libraryBrief } from '../server/domain/datasets.js';
+import { readDataTool, createReadTools, READ_DATA, READ_DATA_LIMIT, READ_DATA_STOP } from '../server/ai/read-tools.js';
 import { liveCheck, CHECK_SYSTEM, PLAN_CHECK_SYSTEM, GRAPH_CHECK_LINE } from '../server/ai/check.js';
 import { REPLY_CONTRACT } from '../server/ai/prompt.js';
 import { renderGraph, renderGraphs, tickText, sideways } from '../web/graph.js';
@@ -401,4 +401,20 @@ test('read_data with no query in a chat with no topic lists the library', () => 
   const byId = new Map([[DATASET.id, checkDataset(DATASET).dataset]]);
   assert.deepEqual(findData(byId, {}, { topicIds: [] }).datasets.map((d) => d.id), [DATASET.id]);
   assert.deepEqual(findData(byId, {}, { topicIds: ['another-topic'] }).datasets, []);
+});
+
+test('a looping tutor: read_data stops after its limit; the log names each look-up; a clear match is given up front', async () => {
+  const byId = new Map([[DATASET.id, checkDataset(DATASET).dataset]]);
+  const { wrapToolHandler } = await import('../server/ai/tools.js');
+  const seen = [];
+  const run = wrapToolHandler(readDataTool({ getDatasets: async () => byId }), { onCall: (c) => seen.push(c.detail) });
+  for (let i = 0; i < READ_DATA_LIMIT; i += 1) assert.doesNotMatch(await run({ id: DATASET.id }), /already looked/);
+  assert.match(await run({ query: 'his own words here' }), /already looked/);
+  assert.ok(READ_DATA_STOP.includes('read_data'));
+  assert.deepEqual(seen, [`id ${DATASET.id}: figures`, `id ${DATASET.id}: figures`, `id ${DATASET.id}: figures`, `id ${DATASET.id}: figures`, 'query 4 words: stopped']);
+  // the brief: the matching dataset's id and figures, ready for the instructions; nothing when none fits
+  const brief = libraryBrief(byId, 'Show me a graph of the climate of the made-up town');
+  assert.match(brief, /climate-made-up-town/);
+  assert.match(brief, /"rainfall":\[260/);
+  assert.equal(libraryBrief(byId, 'Show me a graph of rainfall in Mumbai'), '');
 });

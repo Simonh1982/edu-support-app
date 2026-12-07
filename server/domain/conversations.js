@@ -11,7 +11,7 @@ import { ITEM_ID_PATTERN } from '../storage/items.js';
 import { ROUTES, LIMITS, buildRequest, loadProfileSettings, clip } from '../ai/prompt.js';
 import { createReadTools } from '../ai/read-tools.js';
 import { resolveGraphs, storedGraphs, graphLines } from '../ai/graphs.js';
-import { getDatasets, libraryMatch, asksForGraph } from './datasets.js';
+import { getDatasets, libraryMatch, asksForGraph, libraryBrief } from './datasets.js';
 import { topicExtract } from '../curriculum.js';
 import {
   ACTION_INSTRUCTIONS, DISENGAGED_INSTRUCTION, CONVERSATION_MESSAGES, askTutor, askRoute, supportChoiceInstruction,
@@ -412,7 +412,7 @@ async function tutorCall(store, conv, { ctx, task, message, attempt, instruction
     conversation: await recentTurns(store, conv),
     attempt,
     message,
-    instruction: [instruction, bookText, webText].filter(Boolean).join('\n'),
+    instruction: [instruction, bookText, webText, libraryHasIt ? libraryBrief(datasets, message) : ''].filter(Boolean).join('\n'),
   });
   const customTools = createReadTools({
     getCurriculum: () => curriculum,

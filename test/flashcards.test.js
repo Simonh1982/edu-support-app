@@ -16,6 +16,7 @@ import {
 import { DELETE_TYPES } from '../server/domain/deletion.js';
 import { createFlashcardsPage, authorLabel, whenText, FLASH_TEXT } from '../web/flashcards.js';
 import { DELETE_TEXT } from '../web/delete.js';
+import { ukDate } from '../server/alerts.js';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const rec = (extra) => ({ createdAt: '2026-11-01T10:00:00+00:00', updatedAt: '2026-11-01T10:00:00+00:00', createdBy: 'system', schemaVersion: 1, author: 'source', ...extra });
@@ -118,10 +119,10 @@ test('his cards and the tutor\'s, end to end: add, from a note, a session, Got i
     const marked = await s.call('POST', `/api/flashcards/${tutorId}/review`, { result: 'not-yet' });
     assert.equal(marked.status, 200);
     assert.ok(!marked.body.card.id.startsWith('bank-'), 'now a record of its own');
-    assert.equal(marked.body.card.nextDate, '2026-12-07');
+    assert.equal(marked.body.card.nextDate, ukDate(new Date(Date.now() + 86_400_000)), 'not yet: tomorrow (the route uses the real clock)');
     assert.equal((await s.call('POST', `/api/flashcards/${tutorId}/review`, { result: 'maybe' })).status, 400);
     await reviewFlashcard(s.store, own.body.card.id, { result: 'got' }, s.ctx);
-    list = await listFlashcards(s.store, 'geo-2b-5', { ...s.ctx, now: new Date('2026-12-07T09:00:00Z') });
+    list = await listFlashcards(s.store, 'geo-2b-5', { ...s.ctx, now: new Date(`${marked.body.card.nextDate}T09:00:00Z`) });
     assert.deepEqual(list.counts, { due: 2, new: 4, later: 0 }, 'both due the next day');
     assert.equal(list.cards.filter((c) => c.id === marked.body.card.id).length, 1, 'no duplicate of the bank card');
 

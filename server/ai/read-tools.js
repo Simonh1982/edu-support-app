@@ -134,7 +134,13 @@ export function readNotebookTool({ getStorageDir, scope = {}, readEntries = read
  * WP-153 (A-033 §3): read_data finds real, checked figures in the data library for a graph.
  * getDatasets() → Map(id → dataset), or null while it isn't loaded.
  */
+export const READ_DATA_LIMIT = 4;
+export const READ_DATA_STOP = 'You have already looked in the data library enough for this reply. Don\'t call read_data again: '
+  + 'write your reply now, with a graph using a datasetId you have already seen (or none).';
+
 export function readDataTool({ getDatasets, scope = {} }) {
+  // per request (the tools are made for each request): a tutor that keeps looking is told to stop (live check, 7 Dec 2026)
+  let calls = 0;
   return {
     name: READ_DATA,
     description: 'Find real, checked figures for a graph in the app\'s data library (for example a place\'s climate, a '
@@ -149,9 +155,18 @@ export function readDataTool({ getDatasets, scope = {} }) {
       additionalProperties: false,
     },
     handler: async (args) => {
+      calls += 1;
+      if (calls > READ_DATA_LIMIT) return { error: READ_DATA_STOP };
       const byId = await getDatasets();
       if (!byId) return { error: "The data library isn't available yet." };
       return findData(byId, args || {}, scope);
+    },
+    // for the log: which kind of look-up and how many results; an id only when it is a dataset id
+    describe: (args, value) => {
+      const id = typeof args?.id === 'string' && /^[a-z0-9][a-z0-9-]{2,79}$/.test(args.id.trim()) ? args.id.trim() : null;
+      const ask = id ? `id ${id}` : typeof args?.query === 'string' && args.query.trim() ? `query ${args.query.trim().split(/\s+/).length} words` : 'list';
+      const got = value?.error ? (value.error === READ_DATA_STOP ? 'stopped' : 'error') : Array.isArray(value?.datasets) ? `${value.datasets.length} found` : 'figures';
+      return `${ask}: ${got}`;
     },
   };
 }
