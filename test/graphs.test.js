@@ -418,3 +418,15 @@ test('a looping tutor: read_data stops after its limit; the log names each look-
   assert.match(brief, /"rainfall":\[260/);
   assert.equal(libraryBrief(byId, 'Show me a graph of rainfall in Mumbai'), '');
 });
+
+test('scatter points may be named: the names are checked, drawn beside a few points and listed in the table', () => {
+  const raw = { type: 'scatter', title: 'GII and GDP', description: 'Richer countries tend to be more equal.', xLabel: 'GDP', yLabel: 'GII',
+    series: [{ name: 'Countries', points: [[1000, 0.6], [50000, 0.05], [20000, 0.13]], labels: ['Afghanistan', 'Belgium', 'China'] }] };
+  const { graph } = checkGraph(raw);
+  assert.deepEqual(graph.series[0].labels, ['Afghanistan', 'Belgium', 'China']);
+  assert.equal(checkGraph({ ...raw, series: [{ ...raw.series[0], labels: ['Only one'] }] }).graph.series[0].labels, undefined, 'labels must match the points');
+  assert.deepEqual(tableModel(graph).rows[1], ['Belgium', '50000', '0.05']);
+  const fig = renderGraph(doc, { ...graph, origin: 'illustrative', source: null });
+  assert.deepEqual(fig.all('title').map((t) => t.textContent), ['Afghanistan', 'Belgium', 'China']);
+  assert.deepEqual(fig.all('text').filter((t) => String(t.attrs.class).includes('g-point')).map((t) => t.textContent), ['Afghanistan', 'Belgium', 'China']);
+});

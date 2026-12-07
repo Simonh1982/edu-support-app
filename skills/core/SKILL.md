@@ -175,7 +175,7 @@ the pattern to notice), plus the fields for its type:
 - `hydrograph`: `hours` (rising), `discharge` (m³/s, one per hour) and optional `rainfall` (mm per hour).
 - `pyramid`: `ageGroups` (youngest first), `male`, `female` and `unit` (`%`, `thousands` or `millions`).
 - `line` or `bar`: `categories`, `xLabel`, `yLabel` and `series` (up to 4: `{"name", "values"}`, one value per category).
-- `scatter`: `xLabel`, `yLabel` and `series` (up to 3: `{"name", "points": [[x, y], ...]}`).
+- `scatter`: `xLabel`, `yLabel` and `series` (up to 3: `{"name", "points": [[x, y], ...], "labels"}`; `labels`, optional, names each point, for example the country).
 - `waveform`: `waves` (up to 3: `{"shape": "sine|square|sawtooth|triangle", "cycles", "amplitude" 0 to 1, "name"}`).
 - `envelope`: `attack`, `decay` and `release` (ms) and `sustain` (level, 0 to 100).
 
