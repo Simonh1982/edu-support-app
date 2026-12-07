@@ -142,27 +142,61 @@ export function libraryMatch(byId, text) {
 
 /** Every dataset his message plainly names (two or more words), best first. */
 export function libraryMatches(byId, text) {
+  return scoredMatches(byId, text).map((x) => x.d);
+}
+
+// { d, score, inTitle } for each dataset two or more of his words name, best first; inTitle: one of them is in its title
+function scoredMatches(byId, text) {
   const words = [...new Set(stemsOf(String(text ?? '').slice(0, 2000)))];
   if (!words.length || !byId?.size) return [];
   const scored = [];
   for (const d of byId.values()) {
-    const hay = new Set(stemsOf(`${d.title} ${d.keywords.join(' ')}`));
-    const score = words.filter((w) => hay.has(w)).length;
-    if (score >= 2) scored.push({ d, score });
+    const title = new Set(stemsOf(d.title));
+    const hay = new Set([...title, ...stemsOf(d.keywords.join(' '))]);
+    const hits = words.filter((w) => hay.has(w));
+    if (hits.length >= 2) scored.push({ d, score: hits.length, inTitle: hits.some((w) => title.has(w)) });
   }
-  return scored.sort((a, b) => b.score - a.score).map((x) => x.d);
+  return scored.sort((a, b) => b.score - a.score);
 }
 
 /**
- * The checked data a message plainly asks for, written into the tutor's instructions, so it can draw and
+ * The datasets a question (not a graph request) is really about (WP-153h): one of his words is in the title,
+ * and the match is nearly as strong as the best, so general words such as "water cycle" bring no figures.
+ */
+export function factMatches(byId, text, limit = 2) {
+  const found = scoredMatches(byId, text).filter((x) => x.inTitle);
+  if (!found.length) return [];
+  return found.filter((x) => x.score >= found[0].score - 1).slice(0, limit).map((x) => x.d);
+}
+
+/**
+ * The checked data a message plainly names, written into the tutor's instructions, so it can draw and
  * discuss it without calling read_data (live check, 7 Dec 2026: the tutor called read_data again and again
  * until the call timed out). Up to `limit` datasets, with their figures and sources; '' when none match.
+ * graph: he asked for a graph (WP-153h: otherwise the figures are for facts in the reply).
  */
-export function libraryBrief(byId, text, limit = 3) {
-  const found = libraryMatches(byId, text).slice(0, limit);
+export function libraryBrief(byId, text, limit = 3, { graph = true } = {}) {
+  const found = graph ? libraryMatches(byId, text).slice(0, limit) : factMatches(byId, text, limit);
   if (!found.length) return '';
-  const lines = found.map((d) => JSON.stringify({ id: d.id, title: d.title, source: d.source.title, period: d.source.period, note: d.note, graph: d.graph }));
-  return ['Checked data from the app\'s library that fits this message (you do not need read_data for these):',
-    ...lines,
-    'To draw one, add a graph with only "datasetId": "<id>"; the app draws the figures, title and source. Use these figures in your explanation.'].join('\n');
+  const lines = found.map((d) => JSON.stringify({ id: d.id, title: d.title, source: d.source.title, publisher: d.source.publisher, period: d.source.period, note: d.note, graph: d.graph }));
+  const use = graph
+    ? 'To draw one, add a graph with only "datasetId": "<id>"; the app draws the figures, title and source. Use these figures in your explanation.'
+    : 'Use these checked figures for any numbers you give about them, with the year and a short source name (for example "World Bank, 2025"), and only the figures that help the point. Add a graph (only "datasetId": "<id>") only if seeing the shape would help.';
+  return ['Checked data from the app\'s library that fits this message (you do not need read_data for these):', ...lines, use].join('\n');
+}
+
+/** WP-153h (A-034): chats that get checked figures whenever a message names a dataset, not only for a graph. */
+export const DATA_FACT_ROUTES = Object.freeze(['research', 'learn', 'revise']);
+
+/**
+ * What the library gives one message (WP-153h, A-034): `brief` (figures for the instructions, or ''),
+ * `ids` (the datasets in it) and `skipWeb` (he asked for a graph the library has, so no web search, on every route).
+ * In the other chats the figures come up front only for a graph request.
+ */
+export function libraryUse(byId, text, route) {
+  const graph = asksForGraph(text);
+  if (!graph && !DATA_FACT_ROUTES.includes(route)) return { brief: '', ids: [], skipWeb: false };
+  const found = graph ? libraryMatches(byId, text).slice(0, 3) : factMatches(byId, text, 2);
+  if (!found.length) return { brief: '', ids: [], skipWeb: false };
+  return { brief: libraryBrief(byId, text, found.length, { graph }), ids: found.map((d) => d.id), skipWeb: graph };
 }

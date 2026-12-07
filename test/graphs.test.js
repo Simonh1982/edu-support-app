@@ -9,7 +9,7 @@ import {
   checkGraph, checkSource, plotModel, tableModel, niceScale, wavePoints, envelopePoints, graphSummary, GRAPH_TEXT, GRAPH_TYPES,
 } from '../web/shared/graph.js';
 import { resolveGraphs, storedGraph, storedGraphs, graphLines } from '../server/ai/graphs.js';
-import { checkDataset, loadDatasets, findData, clearDatasetCache, libraryMatch, asksForGraph, libraryBrief } from '../server/domain/datasets.js';
+import { checkDataset, loadDatasets, findData, clearDatasetCache, libraryMatch, asksForGraph, libraryBrief, libraryUse, DATA_FACT_ROUTES } from '../server/domain/datasets.js';
 import { readDataTool, createReadTools, READ_DATA, READ_DATA_LIMIT, READ_DATA_STOP } from '../server/ai/read-tools.js';
 import { liveCheck, CHECK_SYSTEM, PLAN_CHECK_SYSTEM, GRAPH_CHECK_LINE } from '../server/ai/check.js';
 import { REPLY_CONTRACT } from '../server/ai/prompt.js';
@@ -395,9 +395,21 @@ test('a graph the library has needs no web search; Learn searches are cut at 60 
   const learn = await run('learn', 'Show me a graph of rainfall in Mumbai');
   assert.ok(learn.tools?.length, 'a searching try');
   assert.equal(learn.timeoutMs, 60_000);
+  // WP-153h (A-034): research too skips the web for a graph the library has, and gets the figures up front
   const research = await run('research', 'Show me a graph of the climate of the made-up town');
-  assert.ok(research.tools?.length);
-  assert.equal(research.timeoutMs, 110_000);
+  assert.equal(research.tools, undefined);
+  assert.match(research.system + research.prompt, /climate-made-up-town/);
+  const researchWeb = await run('research', 'Show me a graph of rainfall in Mumbai');
+  assert.ok(researchWeb.tools?.length);
+  assert.equal(researchWeb.timeoutMs, 110_000);
+  // a fact question naming a dataset: research gets the figures for its reply and may still search
+  const fact = await run('research', 'What is the climate of the made-up town like?');
+  assert.match(fact.system + fact.prompt, /climate-made-up-town/);
+  assert.match(fact.system + fact.prompt, /for any numbers you give/);
+  assert.ok(fact.tools?.length, 'facts do not stop a search');
+  // plan gets figures up front only for a graph
+  const plan = await run('plan', 'What is the climate of the made-up town like?');
+  assert.doesNotMatch(plan.system + plan.prompt, /climate-made-up-town/);
 });
 
 test('read_data with no query in a chat with no topic lists the library', () => {
@@ -420,6 +432,30 @@ test('a looping tutor: read_data stops after its limit; the log names each look-
   assert.match(brief, /climate-made-up-town/);
   assert.match(brief, /"rainfall":\[260/);
   assert.equal(libraryBrief(byId, 'Show me a graph of rainfall in Mumbai'), '');
+});
+
+test('libraryUse (WP-153h, A-034): checked figures for facts in research, learn and revise; graphs everywhere', () => {
+  const byId = new Map([[DATASET.id, checkDataset(DATASET).dataset]]);
+  assert.deepEqual(DATA_FACT_ROUTES, ['research', 'learn', 'revise']);
+  for (const route of DATA_FACT_ROUTES) {
+    const use = libraryUse(byId, 'How wet is the made-up town in the tropical summer?', route);
+    assert.deepEqual(use.ids, [DATASET.id], route);
+    assert.equal(use.skipWeb, false, 'a fact question may still search');
+    assert.match(use.brief, /for any numbers you give/);
+    assert.match(use.brief, /"publisher":"Example"/);
+  }
+  for (const route of ['plan', 'review']) {
+    assert.deepEqual(libraryUse(byId, 'How wet is the made-up town in the tropical summer?', route), { brief: '', ids: [], skipWeb: false });
+    const graph = libraryUse(byId, 'Draw a graph of the made-up town climate', route);
+    assert.equal(graph.skipWeb, true);
+    assert.match(graph.brief, /To draw one/);
+  }
+  assert.equal(libraryUse(byId, 'What is a spit?', 'learn').brief, '', 'nothing when no dataset is named');
+  assert.equal(libraryUse(byId, 'Tell me about the tropical rainforest', 'learn').brief, '', 'one matching word is not enough');
+  // a fact question needs one of its words in the title: keywords alone (general words) bring no figures
+  const general = new Map([[DATASET.id, checkDataset({ ...DATASET, keywords: ['water cycle', 'tropical'] }).dataset]]);
+  assert.equal(libraryUse(general, 'Explain the tropical water cycle', 'learn').brief, '');
+  assert.ok(libraryUse(general, 'Explain the tropical water cycle with a graph', 'learn').brief, 'a graph request may match on keywords');
 });
 
 test('scatter points may be named: the names are checked, drawn beside a few points and listed in the table', () => {
