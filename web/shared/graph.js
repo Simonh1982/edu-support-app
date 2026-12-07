@@ -105,7 +105,9 @@ export function checkGraph(raw) {
         ? s.points.map((p) => (Array.isArray(p) && p.length === 2 && num(p[0]) !== null && num(p[1]) !== null ? [p[0], p[1]] : null))
         : null;
       if (!pts || pts.some((p) => !p)) return { problem: 'points must be [x, y] pairs' };
-      series.push({ name: text(s.name, L.name) ?? '', points: pts });
+      // optional: a short name for each point (for example the country), shown beside it and in the table
+      const labels = Array.isArray(s.labels) && s.labels.length === pts.length ? s.labels.map((l) => text(l, L.category) ?? '') : null;
+      series.push({ name: text(s.name, L.name) ?? '', points: pts, ...(labels && labels.some(Boolean) ? { labels } : {}) });
     }
     return { graph: { ...base, xLabel: text(raw.xLabel, L.label) ?? '', yLabel: text(raw.yLabel, L.label) ?? '', series } };
   }
@@ -259,7 +261,7 @@ export function plotModel(g) {
     return {
       kind: 'xy', xLabel: g.xLabel, yLabel: g.yLabel,
       x: niceScale(Math.min(...xs), Math.max(...xs)), y: niceScale(Math.min(...ys), Math.max(...ys)),
-      curves: g.series.map((s, i) => ({ name: s.name, points: s.points, mark: 'dots', index: i })),
+      curves: g.series.map((s, i) => ({ name: s.name, points: s.points, mark: 'dots', index: i, ...(s.labels ? { labels: s.labels } : {}) })),
     };
   }
   if (g.type === 'waveform') {
@@ -295,7 +297,11 @@ export function tableModel(g) {
     return { headers: [T.ageGroup, `${T.male}${u}`, `${T.female}${u}`], rows: g.ageGroups.map((a, i) => [a, show(g.male[i]), show(g.female[i])]) };
   }
   if (g.type === 'scatter') {
-    return { headers: [...(g.series.length > 1 ? [''] : []), g.xLabel || 'x', g.yLabel || 'y'], rows: g.series.flatMap((s) => s.points.map((p) => [...(g.series.length > 1 ? [s.name] : []), show(p[0]), show(p[1])])) };
+    const named = g.series.some((s) => s.labels);
+    return {
+      headers: [...(g.series.length > 1 ? [''] : []), ...(named ? [''] : []), g.xLabel || 'x', g.yLabel || 'y'],
+      rows: g.series.flatMap((s) => s.points.map((p, i) => [...(g.series.length > 1 ? [s.name] : []), ...(named ? [s.labels?.[i] ?? ''] : []), show(p[0]), show(p[1])])),
+    };
   }
   if (g.type === 'envelope') {
     return { headers: [T.attack, T.decay, T.sustain, T.release], rows: [[`${g.attack} ms`, `${g.decay} ms`, `${g.sustain}%`, `${g.release} ms`]] };

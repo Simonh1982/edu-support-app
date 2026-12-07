@@ -172,6 +172,35 @@ function pyramidChart(doc, svg, m) {
   svg.append(g);
 }
 
+const POINT_LABELS_MAX = 16;
+
+/**
+ * Where a point's name can go without overlapping another name: right, left, above or below the dot,
+ * inside the plot. null when none is free (the name is still the dot's title and in the table).
+ */
+export function labelSpot(placed, ax, ay, label, box) {
+  const w = String(label).length * 5.2 + 2;
+  const h = 10;
+  const tries = [
+    { x: ax + 5, y: ay + 3.5, anchor: "start", x0: ax + 4 },
+    { x: ax - 5, y: ay + 3.5, anchor: "end", x0: ax - 5 - w },
+    { x: ax, y: ay - 6, anchor: "middle", x0: ax - w / 2 },
+    { x: ax, y: ay + 13, anchor: "middle", x0: ax - w / 2 },
+    { x: ax + 3, y: ay - 6, anchor: "start", x0: ax + 3 },
+    { x: ax + 3, y: ay + 13, anchor: "start", x0: ax + 3 },
+    { x: ax - 3, y: ay - 6, anchor: "end", x0: ax - 3 - w },
+    { x: ax - 3, y: ay + 13, anchor: "end", x0: ax - 3 - w },
+  ];
+  for (const t of tries) {
+    const r = { x0: t.x0, x1: t.x0 + w, y0: t.y - 8.5, y1: t.y - 8.5 + h };
+    if (r.x0 < box.left || r.x1 > box.right + 8 || r.y0 < box.top - 10 || r.y1 > box.bottom + 2) continue;
+    if (placed.some((p) => r.x0 < p.x1 && p.x0 < r.x1 && r.y0 < p.y1 && p.y0 < r.y1)) continue;
+    placed.push(r);
+    return t;
+  }
+  return null;
+}
+
 function xyChart(doc, svg, m) {
   const left = 50;
   const right = W - 10;
@@ -184,9 +213,21 @@ function xyChart(doc, svg, m) {
   const axisY = m.y.min < 0 && m.y.max > 0 ? y(0) : bottom;
   g.append(el(doc, "line", { x1: left, x2: right, y1: r1(axisY), y2: r1(axisY), class: "g-axis" }));
   if (m.xLabel) g.append(el(doc, "text", { x: (left + right) / 2, y: H - 8, class: "g-axis-label", "text-anchor": "middle" }, m.xLabel));
+  // the dots themselves, so a name never covers another point
+  const placed = m.curves.filter((c) => c.mark === "dots" && c.labels).flatMap((c) => c.points.map(([px, py]) => ({ x0: x(px) - 4, x1: x(px) + 4, y0: y(py) - 4, y1: y(py) + 4 })));
   for (const c of m.curves) {
     if (c.mark === "dots") {
-      for (const [px, py] of c.points) g.append(el(doc, "circle", { cx: r1(x(px)), cy: r1(y(py)), r: 3, class: `g-dot g-s${c.index}` }));
+      // named points: the name beside each dot while there are few enough to read; always as the dot's title
+      const named = c.labels && m.curves.reduce((n, k) => n + (k.labels ? k.points.length : 0), 0) <= POINT_LABELS_MAX;
+      c.points.forEach(([px, py], i) => {
+        const dot = el(doc, "circle", { cx: r1(x(px)), cy: r1(y(py)), r: 3, class: `g-dot g-s${c.index}` });
+        if (c.labels?.[i]) dot.append(el(doc, "title", {}, c.labels[i]));
+        g.append(dot);
+        if (named && c.labels[i]) {
+          const spot = labelSpot(placed, x(px), y(py), c.labels[i], { left, right, top, bottom });
+          if (spot) g.append(el(doc, "text", { x: r1(spot.x), y: r1(spot.y), class: "g-tick g-point", "text-anchor": spot.anchor }, c.labels[i]));
+        }
+      });
     } else {
       g.append(el(doc, "polyline", { points: c.points.map(([px, py]) => `${r1(x(px))},${r1(y(py))}`).join(" "), class: `g-line g-s${c.index}` }));
     }
