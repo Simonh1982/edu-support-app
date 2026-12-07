@@ -83,6 +83,44 @@ export function sdkTools(sdk, customTools, { onToolCall } = {}) {
   });
 }
 
+/**
+ * What one AI call did, by name only: event types (counted, and the last few in order), the app's
+ * tools called, and permission requests by kind. Never arguments, text or addresses.
+ */
+export function callTrace() {
+  const counts = new Map();
+  const recent = [];
+  const tools = [];
+  const permissions = [];
+  const short = (v) => (typeof v === 'string' ? v.replace(/[^\w.:-]/g, '').slice(0, 40) : '?');
+  return {
+    event(e) {
+      const type = short(e?.type);
+      counts.set(type, (counts.get(type) ?? 0) + 1);
+      const tool = typeof e?.data?.toolName === 'string' ? `(${short(e.data.toolName)})` : '';
+      if (recent[recent.length - 1] !== type + tool) recent.push(type + tool);
+      if (recent.length > 8) recent.shift();
+    },
+    toolCall(next) {
+      return (c) => {
+        tools.push(`${short(c?.name)} ${c?.ok ? 'ok' : 'failed'} ${Number(c?.ms) || 0}ms`);
+        if (next) next(c);
+      };
+    },
+    permission(next) {
+      return (request, allowed) => {
+        permissions.push(`${short(request?.kind)} ${allowed ? 'allowed' : 'refused'}`);
+        if (next) next(request, allowed);
+      };
+    },
+    summary() {
+      const list = (a) => (a.length ? a.slice(-10).join(', ') : 'none');
+      const ev = [...counts].map(([t, n]) => `${t}×${n}`).slice(0, 15).join(', ') || 'none';
+      return `tools: ${list(tools)}; permissions: ${list(permissions)}; events: ${ev}; last: ${recent.join(' > ') || 'none'}`;
+    },
+  };
+}
+
 function rejectResult() {
   return { kind: 'reject', feedback: 'Not available.' };
 }
@@ -160,6 +198,8 @@ export function createCopilotAi({ sdk, token, workDir = DEFAULT_WORK_DIR, log = 
   }) {
     // Checked before the client starts, so a bad definition fails fast and costs nothing.
     const customNames = new Set(checkCustomTools(customTools));
+    // names only (event types, tool names, permission kinds), for the log when a call fails
+    const trace = callTrace();
     const c = await ensureClient();
     // VERIFY: createSession config names: systemMessage { mode: 'replace' }, availableTools
     // (a list means only those tools), infiniteSessions, onPermissionRequest(request, invocation).
@@ -167,20 +207,23 @@ export function createCopilotAi({ sdk, token, workDir = DEFAULT_WORK_DIR, log = 
       model,
       systemMessage: { mode: 'replace', content: system },
       infiniteSessions: { enabled: false },
-      onPermissionRequest: (request, invocation) => decide(request, invocation, allowPermission, onPermission, customNames),
+      onPermissionRequest: (request, invocation) => decide(request, invocation, allowPermission, trace.permission(onPermission), customNames),
     };
     // VERIFY: createSession accepts tools: [...] for app-defined tools.
-    if (customNames.size) config.tools = sdkTools(sdk, customTools, { onToolCall });
+    if (customNames.size) config.tools = sdkTools(sdk, customTools, { onToolCall: trace.toolCall(onToolCall) });
     // Leaving availableTools out means every tool, so it is always set outside the refusal test.
     // VERIFY: availableTools also filters app-defined tools, so their names are listed too.
     if (!unsafeAllToolsForTest) config.availableTools = [...tools, ...customNames];
     const session = await c.createSession(config);
     let unsubscribe = null;
-    if (onEvent && typeof session.on === 'function') {
+    if (typeof session.on === 'function') {
       // VERIFY: session.on(listener) with one function subscribes to every event and returns
       // a function that unsubscribes.
       unsubscribe = session.on((event) => {
-        try { onEvent(event); } catch { /* a reporting error must not break the request */ }
+        trace.event(event);
+        if (onEvent) {
+          try { onEvent(event); } catch { /* a reporting error must not break the request */ }
+        }
       });
     }
     const started = Date.now();
@@ -193,6 +236,9 @@ export function createCopilotAi({ sdk, token, workDir = DEFAULT_WORK_DIR, log = 
       const text = event?.data?.content;
       if (typeof text !== 'string' || !text.trim()) throw new Error('Empty reply from model');
       return { text, model, ms: Date.now() - started };
+    } catch (err) {
+      log.error(`[ai] ${model} failed after ${Date.now() - started} ms: ${trace.summary()}`);
+      throw err;
     } finally {
       if (typeof unsubscribe === 'function') {
         try { unsubscribe(); } catch { /* ignore */ }

@@ -110,7 +110,8 @@ export function findData(byId, args = {}, scope = {}) {
   const onTopic = all.filter((d) => d.topicIds.some((t) => topics.has(t)));
   const words = queryStems(args.query);
   // ranked by how many of the query's words match (word endings may differ); no match → this chat's topics
-  let picked = onTopic;
+  // a chat with no topic and no query: every dataset (the list is short), not nothing
+  let picked = topics.size ? onTopic : words.length ? [] : all;
   if (words.length) {
     const scored = all.map((d) => {
       const hay = new Set(stemsOf(`${d.title} ${d.keywords.join(' ')} ${d.graph.type}`));

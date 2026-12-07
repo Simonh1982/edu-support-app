@@ -353,7 +353,7 @@ test('read_data search: any of the words, best first, word endings may differ; n
   assert.deepEqual(findData(byId, { query: 'coast sea level data' }).datasets.map((d) => d.id), ['sea-level-made-up']);
   assert.deepEqual(findData(byId, { query: 'made-up town tropical climate graph' }).datasets.map((d) => d.id)[0], DATASET.id);
   assert.deepEqual(findData(byId, { query: 'glacier' }, { topicIds: ['demo-geo-1a'] }).datasets.map((d) => d.id), [DATASET.id]);
-  assert.equal(findData(byId, { query: 'the data' }, {}).datasets.length, 0);
+  assert.equal(findData(byId, { query: 'the data' }, {}).datasets.length, 2, 'only filler words: as no query, the whole library');
 });
 
 test('a graph the library has needs no web search; Learn searches are cut at 60 s, Research keeps 110 s', async () => {
@@ -395,4 +395,10 @@ test('a graph the library has needs no web search; Learn searches are cut at 60 
   const research = await run('research', 'Show me a graph of the climate of the made-up town');
   assert.ok(research.tools?.length);
   assert.equal(research.timeoutMs, 110_000);
+});
+
+test('read_data with no query in a chat with no topic lists the library', () => {
+  const byId = new Map([[DATASET.id, checkDataset(DATASET).dataset]]);
+  assert.deepEqual(findData(byId, {}, { topicIds: [] }).datasets.map((d) => d.id), [DATASET.id]);
+  assert.deepEqual(findData(byId, {}, { topicIds: ['another-topic'] }).datasets, []);
 });
