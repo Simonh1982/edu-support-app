@@ -136,13 +136,32 @@ export function asksForGraph(text) {
  * (word endings may differ). Best first; null when none does.
  */
 export function libraryMatch(byId, text) {
+  return libraryMatches(byId, text)[0] ?? null;
+}
+
+/** Every dataset his message plainly names (two or more words), best first. */
+export function libraryMatches(byId, text) {
   const words = [...new Set(stemsOf(String(text ?? '').slice(0, 2000)))];
-  if (!words.length || !byId?.size) return null;
-  let best = null;
+  if (!words.length || !byId?.size) return [];
+  const scored = [];
   for (const d of byId.values()) {
     const hay = new Set(stemsOf(`${d.title} ${d.keywords.join(' ')}`));
     const score = words.filter((w) => hay.has(w)).length;
-    if (score >= 2 && (!best || score > best.score)) best = { d, score };
+    if (score >= 2) scored.push({ d, score });
   }
-  return best ? best.d : null;
+  return scored.sort((a, b) => b.score - a.score).map((x) => x.d);
+}
+
+/**
+ * The checked data a message plainly asks for, written into the tutor's instructions, so it can draw and
+ * discuss it without calling read_data (live check, 7 Dec 2026: the tutor called read_data again and again
+ * until the call timed out). Up to `limit` datasets, with their figures and sources; '' when none match.
+ */
+export function libraryBrief(byId, text, limit = 3) {
+  const found = libraryMatches(byId, text).slice(0, limit);
+  if (!found.length) return '';
+  const lines = found.map((d) => JSON.stringify({ id: d.id, title: d.title, source: d.source.title, period: d.source.period, note: d.note, graph: d.graph }));
+  return ['Checked data from the app\'s library that fits this message (you do not need read_data for these):',
+    ...lines,
+    'To draw one, add a graph with only "datasetId": "<id>"; the app draws the figures, title and source. Use these figures in your explanation.'].join('\n');
 }

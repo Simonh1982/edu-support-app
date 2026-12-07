@@ -254,3 +254,14 @@ test('callTrace: a failed call is described by names only', async () => {
   assert.match(s, /last: .*tool\.execution_start\(read_data\) > assistant\.message_delta$/);
   assert.doesNotMatch(s, /his words|secret|example\.org/);
 });
+
+test('callTrace: a runaway tool loop is reported once, at the limit', async () => {
+  const { callTrace, MAX_TOOL_CALLS } = await import('../server/ai/copilot.js');
+  const t = callTrace();
+  let stopped = 0;
+  t.onTooMany = () => { stopped += 1; };
+  const onCall = t.toolCall();
+  for (let i = 0; i < MAX_TOOL_CALLS + 3; i += 1) onCall({ name: 'read_data', ok: true, ms: 0, detail: 'list: 2 found' });
+  assert.equal(stopped, 1);
+  assert.match(t.summary(), /read_data ok 0ms \(list: 2 found\)/);
+});

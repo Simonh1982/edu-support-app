@@ -97,21 +97,28 @@ export function toolResultText(value, max = MAX_TOOL_RESULT_CHARS) {
 
 /**
  * Wrap a read-only handler so a failure never throws into the SDK and the result is always text.
- * onCall receives { name, ok, ms } only: never arguments or results, which may hold learner text.
+ * onCall receives { name, ok, ms, detail? } only: never arguments or results, which may hold learner
+ * text. detail comes from the tool's own describe(args, value), which must give names and counts only.
  */
 export function wrapToolHandler(tool, { onCall, now = () => Date.now() } = {}) {
   return async (args) => {
     const started = now();
     let ok = true;
     let text;
+    let detail = null;
+    const input = args && typeof args === 'object' ? args : {};
     try {
-      text = toolResultText(await tool.handler(args && typeof args === 'object' ? args : {}));
+      const value = await tool.handler(input);
+      text = toolResultText(value);
+      if (typeof tool.describe === 'function') {
+        try { detail = tool.describe(input, value); } catch { detail = null; }
+      }
     } catch {
       ok = false;
       text = TOOL_ERROR_TEXT;
     }
     if (onCall) {
-      try { onCall({ name: tool.name, ok, ms: now() - started }); } catch { /* reporting only */ }
+      try { onCall({ name: tool.name, ok, ms: now() - started, ...(typeof detail === 'string' ? { detail: detail.slice(0, 80) } : {}) }); } catch { /* reporting only */ }
     }
     return text;
   };
