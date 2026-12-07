@@ -517,6 +517,13 @@ Build spec generated from master specification **v3.7** (31 October 2026). Curre
 5. **Labelled drawings (5A):** about six examples are generated with the real model and shown to the owner as screenshots; drawings stay switched off unless he approves them (WP-153b).
 6. Graphs are saved with the reply's AI turn (none for a level 2 or 3 message or the fixed fallback reply) and are never in the snapshot.
 
+### A-034: Checked figures for facts, not only graphs
+**Decided:** 7 December 2026 (owner, options A and B after a review of how the data library is used). **Changes:** A-033 §3 (the data library's use). **Workplan:** WP-153h.
+
+1. **Facts as well as graphs (A):** in Understand and research it, Learn and Revise, when his message clearly names a dataset (one of his words is in its title, and two or more match it), the tutor is given up to two datasets' checked figures with his message, even if he doesn't ask for a graph. It uses them for any numbers it gives, with the year and a short source name, and only the figures that help the point. The Learn skill's "practice numbers" rule now applies only when no checked figures fit.
+2. **Research like Learn (B):** a graph request the library can answer gets up to three datasets' figures up front and skips the web search in every chat, Understand and research it included. A fact question still may search the web, for what the library doesn't cover or anything newer.
+3. Plan my answer and Review my work keep the look-up tool, with figures up front only for a graph request. The no-answers rules and checks are unchanged: published figures shown as information are allowed; his own task data never is.
+
 ## Folded into the build spec
 
 | Amendment | Decision | Now in |

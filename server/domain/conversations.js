@@ -11,7 +11,7 @@ import { ITEM_ID_PATTERN } from '../storage/items.js';
 import { ROUTES, LIMITS, buildRequest, loadProfileSettings, clip } from '../ai/prompt.js';
 import { createReadTools } from '../ai/read-tools.js';
 import { resolveGraphs, storedGraphs, graphLines } from '../ai/graphs.js';
-import { getDatasets, libraryMatch, asksForGraph, libraryBrief } from './datasets.js';
+import { getDatasets, libraryUse } from './datasets.js';
 import { topicExtract } from '../curriculum.js';
 import {
   ACTION_INSTRUCTIONS, DISENGAGED_INSTRUCTION, CONVERSATION_MESSAGES, askTutor, askRoute, supportChoiceInstruction,
@@ -382,10 +382,12 @@ async function tutorCall(store, conv, { ctx, task, message, attempt, instruction
   const log = ctx.log ?? console;
   // WP-153 (A-033 §3): the checked data library, for read_data and for the figures of a graph that names a dataset
   const datasets = (await getDatasets(store, curriculum, { log })).byId;
-  // a graph the library already has needs no web search (live check, 6 Dec 2026: searches hung for 110 s)
-  const libraryHasIt = conv.route !== 'research' && asksForGraph(message) && libraryMatch(datasets, message) !== null;
-  if (libraryHasIt && web && WEB_ROUTES.includes(conv.route)) log.log('[graphs] the library has a match: no web search');
-  const useWeb = web && WEB_ROUTES.includes(conv.route) && !libraryHasIt;
+  // checked figures his message names go in the instructions (WP-153h, A-034: for facts too, in research, learn
+  // and revise); a graph the library already has needs no web search (live check, 6 Dec 2026: searches hung for 110 s)
+  const library = libraryUse(datasets, message, conv.route);
+  if (library.ids.length) log.log(`[data] checked figures given: ${library.ids.join(', ')}`);
+  if (library.skipWeb && web && WEB_ROUTES.includes(conv.route)) log.log('[graphs] the library has a match: no web search');
+  const useWeb = web && WEB_ROUTES.includes(conv.route) && !library.skipWeb;
   const topics = [...new Set([conv.topicId, ...(Array.isArray(task?.topicIds) ? task.topicIds : [])].filter(Boolean))]
     .slice(0, CONVERSATION_LIMITS.topics);
   const extracts = curriculum ? topics.map((t) => topicExtract(curriculum, t)).filter(Boolean) : [];
@@ -412,7 +414,7 @@ async function tutorCall(store, conv, { ctx, task, message, attempt, instruction
     conversation: await recentTurns(store, conv),
     attempt,
     message,
-    instruction: [instruction, bookText, webText, libraryHasIt ? libraryBrief(datasets, message) : ''].filter(Boolean).join('\n'),
+    instruction: [instruction, bookText, webText, library.brief].filter(Boolean).join('\n'),
   });
   const customTools = createReadTools({
     getCurriculum: () => curriculum,

@@ -21,7 +21,8 @@ from memory first (a "blurt"), or ask straight for an overview.
    covers (`<curriculum>` and `read_curriculum`), with its terms:
    - the key ideas and processes, each in a sentence or two;
    - the key terms, defined briefly;
-   - examples and case studies with the facts worth remembering (places, dates, figures you are sure of);
+   - examples and case studies with the facts worth remembering (places, dates, and figures that are
+     checked or that you are sure of);
    - the common mistakes and confusions on this topic;
    - how it tends to be examined: the command words and the kind of question.
 
