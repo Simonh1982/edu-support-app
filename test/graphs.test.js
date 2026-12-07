@@ -362,6 +362,9 @@ test('a graph the library has needs no web search; Learn searches are cut at 60 
   assert.equal(libraryMatch(byId, 'Show me a tropical rainforest'), null, 'one word is not enough');
   assert.equal(asksForGraph('Can you draw a graph?'), true);
   assert.equal(asksForGraph('What is a spit?'), false);
+  assert.equal(asksForGraph('Show me a hydrograph of the Storm Desmond flood on the River Eden'), true);
+  assert.equal(asksForGraph('Draw a population pyramid for Japan'), true);
+  assert.equal(asksForGraph('Show me a photograph of the paragraph'), false);
 
   const run = async (route, text) => {
     const dir = await libraryDir({ [`${DATASET.id}.json`]: DATASET });

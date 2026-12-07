@@ -128,7 +128,8 @@ export function findData(byId, args = {}, scope = {}) {
 
 /** His message asks for a graph, chart or figures (so a library match makes a web search needless). */
 export function asksForGraph(text) {
-  return /\b(graphs?|charts?|plot|diagram|figures|data|statistics|stats)\b/i.test(String(text ?? ''));
+  // WP-153e live check: "hydrograph" alone must count too, or the tutor also searches the web and runs out of time
+  return /\b(graphs?|hydrographs?|climographs?|histograms?|pyramids?|scatter|charts?|plot|diagram|figures|data|statistics|stats)\b/i.test(String(text ?? ''));
 }
 
 /**
