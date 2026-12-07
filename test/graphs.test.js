@@ -430,3 +430,14 @@ test('scatter points may be named: the names are checked, drawn beside a few poi
   assert.deepEqual(fig.all('title').map((t) => t.textContent), ['Afghanistan', 'Belgium', 'China']);
   assert.deepEqual(fig.all('text').filter((t) => String(t.attrs.class).includes('g-point')).map((t) => t.textContent), ['Afghanistan', 'Belgium', 'China']);
 });
+
+test('a hydrograph may use days: the axis and table say so', () => {
+  const { graph } = checkGraph({ type: 'hydrograph', title: 'Daily flow', description: 'A flood.', timeUnit: 'days', xLabel: 'Day in December',
+    hours: [1, 2, 3], discharge: [150, 1150, 320], rainfall: [5, 77, 1] });
+  assert.equal(graph.timeUnit, 'days');
+  assert.equal(plotModel(graph).xLabel, 'Day in December');
+  assert.equal(tableModel(graph).headers[0], 'Day in December');
+  const plain = checkGraph({ type: 'hydrograph', title: 'T', description: 'D', timeUnit: 'days', hours: [1, 2, 3], discharge: [1, 2, 1] }).graph;
+  assert.equal(plotModel(plain).xLabel, GRAPH_TEXT.days);
+  assert.equal(checkGraph({ type: 'hydrograph', title: 'T', description: 'D', hours: [0, 1, 2], discharge: [1, 2, 1] }).graph.timeUnit, undefined);
+});

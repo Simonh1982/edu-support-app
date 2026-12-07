@@ -29,6 +29,7 @@ export const GRAPH_TEXT = Object.freeze({
   rainfall: 'Rainfall (mm)',
   temperature: 'Temperature (°C)',
   hours: 'Hours',
+  days: 'Days',
   discharge: 'Discharge (m³/s)',
   male: 'Male',
   female: 'Female',
@@ -125,7 +126,10 @@ export function checkGraph(raw) {
     if (!discharge) return { problem: 'needs a discharge figure for each hour' };
     const rainfall = raw.rainfall === undefined || raw.rainfall === null ? null : numbers(raw.rainfall, n, { gaps: true, min: 0 });
     if (raw.rainfall && !rainfall) return { problem: 'rainfall must match the hours' };
-    return { graph: { ...base, hours, discharge, ...(rainfall ? { rainfall } : {}) } };
+    // optional: daily figures (a real river's daily mean flow), and the time axis's own label
+    const days = raw.timeUnit === 'days';
+    const xLabel = text(raw.xLabel, L.label);
+    return { graph: { ...base, hours, discharge, ...(rainfall ? { rainfall } : {}), ...(days ? { timeUnit: 'days' } : {}), ...(xLabel ? { xLabel } : {}) } };
   }
   if (type === 'pyramid') {
     const ageGroups = labels(raw.ageGroups, L.category, 2, L.ageGroups);
@@ -245,7 +249,7 @@ export function plotModel(g) {
       series.unshift({ name: T.rainfall, values: g.rainfall, axis: 'y2', mark: 'bar', index: 1 });
       axes.y2 = { label: T.rainfall, ...niceScale(0, Math.max(...finite(g.rainfall)), { zero: true }) };
     }
-    return { kind: 'category', categories: g.hours.map(String), xLabel: T.hours, axes, series };
+    return { kind: 'category', categories: g.hours.map(String), xLabel: g.xLabel || (g.timeUnit === 'days' ? T.days : T.hours), axes, series };
   }
   if (g.type === 'pyramid') {
     const top = Math.max(...g.male, ...g.female);
@@ -290,7 +294,7 @@ export function tableModel(g) {
   }
   if (g.type === 'climate') return { headers: [T.months, T.temperature, T.rainfall], rows: MONTHS.map((m, i) => [m, show(g.temperature[i]), show(g.rainfall[i])]) };
   if (g.type === 'hydrograph') {
-    return { headers: [T.hours, T.discharge, ...(g.rainfall ? [T.rainfall] : [])], rows: g.hours.map((h, i) => [show(h), show(g.discharge[i]), ...(g.rainfall ? [show(g.rainfall[i])] : [])]) };
+    return { headers: [g.xLabel || (g.timeUnit === 'days' ? T.days : T.hours), T.discharge, ...(g.rainfall ? [T.rainfall] : [])], rows: g.hours.map((h, i) => [show(h), show(g.discharge[i]), ...(g.rainfall ? [show(g.rainfall[i])] : [])]) };
   }
   if (g.type === 'pyramid') {
     const u = g.unit === '%' ? ' (%)' : ` (${g.unit})`;

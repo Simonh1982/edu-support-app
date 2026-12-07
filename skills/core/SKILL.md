@@ -172,7 +172,7 @@ graph in `reply` as usual; don't repeat every figure there.
 Each graph is an object with `type`, `title` and `description` (one or two sentences: what it shows and
 the pattern to notice), plus the fields for its type:
 - `climate`: `temperature` (12 monthly means, °C) and `rainfall` (12 monthly totals, mm), January first.
-- `hydrograph`: `hours` (rising), `discharge` (m³/s, one per hour) and optional `rainfall` (mm per hour).
+- `hydrograph`: `hours` (rising), `discharge` (m³/s, one per hour) and optional `rainfall` (mm per hour); for daily figures add `"timeUnit": "days"` (then `hours` holds the day numbers) and optionally `xLabel`.
 - `pyramid`: `ageGroups` (youngest first), `male`, `female` and `unit` (`%`, `thousands` or `millions`).
 - `line` or `bar`: `categories`, `xLabel`, `yLabel` and `series` (up to 4: `{"name", "values"}`, one value per category).
 - `scatter`: `xLabel`, `yLabel` and `series` (up to 3: `{"name", "points": [[x, y], ...], "labels"}`; `labels`, optional, names each point, for example the country).
