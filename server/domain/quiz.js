@@ -12,6 +12,8 @@
 // where only the marking points are shown (C1; build spec §23.4). Each answer is saved as an Answer record with
 // his confidence (first attempt at a question only) and, when wrong, the bank's misconception. Events
 // hold IDs and counts only.
+// WP-153b (A-036): a data question carries its dataset's graph (with source and figures table) on the
+// screen, and the marker of a written answer reads the same figures.
 import { DomainError, bad, notFound, plainObject, onlyKeys, recordId } from './fields.js';
 import { newRecord, ukMonth, updateRecord } from '../storage/records.js';
 import { ITEM_ID_PATTERN } from '../storage/items.js';
@@ -206,6 +208,7 @@ function itemView(item, q, history, result, curriculum) {
     askConfidence: !history.byQuestion.has(q.id),
     ...(q.type === 'mcq' ? { options: item.order.map((i) => q.options[i]) } : {}),
     ...(q.type === 'calculation' && q.answer.unit ? { unit: q.answer.unit } : {}),
+    ...(q.graph ? { graph: q.graph } : {}),
   };
   return result ? { ...base, askConfidence: false, result } : base;
 }
@@ -302,6 +305,7 @@ async function markWritten(store, q, answer, ctx) {
   if (!took.ok) return null;
   const prompt = [
     `<question>${tagSafe(q.prompt)}</question>`,
+    q.dataText ? `<figure_data>\n${tagSafe(q.dataText)}\n</figure_data>` : '',
     `<marks>${q.marks}</marks>`,
     `<marking_points>\n${q.markingPoints.map((p, i) => `${i + 1}. ${tagSafe(p)}`).join('\n')}\n</marking_points>`,
     q.markingNote ? `<marking_note>${tagSafe(q.markingNote)}</marking_note>` : '',

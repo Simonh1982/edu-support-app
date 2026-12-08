@@ -8,6 +8,7 @@
 //     ones (his own first), at most 20.
 // Only when the tutor is ready (A-032 §3): nothing goes into the snapshot. Card text is never in events.
 // Not rated for wellbeing, like notes (§32.1).
+// WP-153b (A-036 §3): a quiz question with a graph (datasetId) doesn't become a card.
 import { DomainError, bad, notFound, plainObject, onlyKeys, recordId, textField, topicId as checkTopicId } from './fields.js';
 import { newRecord, updateRecord, ukIso } from '../storage/records.js';
 import { ITEM_ID_PATTERN } from '../storage/items.js';
@@ -37,7 +38,7 @@ const number = (n) => (Number.isInteger(n) ? String(n) : String(Number(n.toFixed
 
 /** A tutor's card from a bank question: { front, back }, or null for a type that doesn't suit a card. */
 export function cardFromQuestion(q) {
-  if (!q || !CARD_TYPES.has(q.type)) return null;
+  if (!q || !CARD_TYPES.has(q.type) || q.datasetId) return null;
   let answer;
   if (q.type === 'mcq') answer = q.options[q.answer];
   else if (q.type === 'true-false') answer = q.answer ? 'True.' : 'False.';

@@ -5,6 +5,7 @@
 // At the end: his marks by topic, with Revise this topic for the weaker ones. Built with textContent only.
 import { make } from "./notebook-parts.js";
 import { CONFIDENCE_CHOICES } from "./learn-parts.js";
+import { renderGraphs } from "./graph.js";
 
 export const QUIZ_TEXT = Object.freeze({
   heading: (quiz) => (quiz.scope === "topic" ? `Quiz: ${quiz.title}` : quiz.scope === "weak" ? `Weak spots: ${quiz.title}` : `Mixed quiz: ${quiz.title}`),
@@ -220,6 +221,11 @@ export function createQuizPage({ api, doc = document, failed = () => "", onRevis
     card.append(make(doc, "p", { className: "card-sub", text: [QUIZ_TEXT.progress(n, data.items.length), QUIZ_TEXT.marks(it.marks)].join(" · ") }));
     if (data.quiz.scope !== "topic" && it.topicTitle) card.append(make(doc, "p", { className: "quiz-topic", text: it.topicTitle }));
     card.append(make(doc, "h2", { className: "quiz-prompt", text: it.prompt, attrs: { id: "quiz-prompt", tabindex: "-1" } }));
+    // WP-153b: a data question's graph, with its source and figures table
+    if (it.graph) {
+      const g = renderGraphs(doc, [it.graph]);
+      if (g) card.append(g);
+    }
     card.append(it.type === "mcq" || it.type === "true-false" ? choiceButtons(it) : answerBox(it));
     if (!it.result) {
       if (it.askConfidence) card.append(confidenceRow());

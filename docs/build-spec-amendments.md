@@ -533,6 +533,14 @@ Build spec generated from master specification **v3.7** (31 October 2026). Curre
 4. **Later (4):** quizzes and flashcards with graphs (the rest of A-033 §1) wait.
 5. A question whose dataset is missing is left out and named in the log.
 
+### A-036: Graphs in quizzes from the checked library
+**Decided:** 8 December 2026 (owner: options 1A, 2A, 3B, 4A). **Changes:** A-033 §1 and §5, A-035 §4. **Workplan:** WP-153b, WP-153j.
+
+1. **New questions (1A):** a private package writes quiz questions from the checked datasets, about two a dataset: short "read the graph" questions (multiple choice, short answer, calculation). Existing questions are unchanged.
+2. **Checked data only (2A):** a quiz question's graph comes only from the data library (`datasetId`), drawn with its source and figures table; the marker of a written answer reads the same figures. A question whose dataset is missing is left out and named in the log. No made-up graphs in quizzes.
+3. **Not in flashcards (3B):** a quiz question with a graph doesn't become a tutor's flashcard.
+4. **Drawings split out (4A):** the labelled-drawings trial (A-033 §5) moves to its own package with drawings in chats (WP-153j).
+
 ## Folded into the build spec
 
 | Amendment | Decision | Now in |

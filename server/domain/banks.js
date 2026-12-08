@@ -4,8 +4,14 @@
 // fails the checks is left out (and named in the log), so a bad question never reaches the screen and
 // never stops a quiz. The banks are read again at most once a minute, so a newly added bank is used
 // without a restart.
+// WP-153b (A-036): a question may name a dataset from the checked data library (datasetId). The quiz draws
+// that dataset's graph with its source, and the marker reads its figures. A question whose dataset is
+// missing is left out and named in the log. Such questions don't become flashcards.
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
+import { getDatasets } from './datasets.js';
+import { withDataset } from './exam-banks.js';
+import { DATASET_ID_PATTERN } from '../../web/shared/graph.js';
 
 export const BANK_DIR = 'question-bank';
 export const BANK_TYPES = Object.freeze(['mcq', 'true-false', 'short', 'calculation', 'recall', 'apply']);
@@ -33,6 +39,10 @@ export function checkQuestion(raw, topicId) {
     misconception: str(raw.misconception, 200),
     variantGroup: str(raw.variantGroup, 80),
   };
+  if (raw.datasetId !== undefined && raw.datasetId !== null) {
+    if (typeof raw.datasetId !== 'string' || !DATASET_ID_PATTERN.test(raw.datasetId)) return { problem: `${id}: bad dataset id` };
+    q.datasetId = raw.datasetId;
+  }
   if (type === 'mcq') {
     const options = strList(raw.options, BANK_LIMITS.option, 4);
     if (!options || options.length !== 4 || new Set(options.map((o) => o.toLowerCase())).size !== 4) return { problem: `${id}: needs four different options` };
@@ -64,8 +74,9 @@ export function checkQuestion(raw, topicId) {
 /**
  * Every bank in the storage clone. Returns { byTopic: Map(topicId → [question]), byId: Map, problems }.
  * curriculum: when given, a question's topic must exist in it (its qualId and unitId come from there).
+ * datasets: the data library's Map(id → dataset), for questions that name one.
  */
-export async function loadBanks({ storageDir, curriculum = null, read = readFile, list = readdir } = {}) {
+export async function loadBanks({ storageDir, curriculum = null, datasets = null, read = readFile, list = readdir } = {}) {
   const out = { byTopic: new Map(), byId: new Map(), problems: [] };
   if (!storageDir) return out;
   let quals = [];
@@ -89,6 +100,12 @@ export async function loadBanks({ storageDir, curriculum = null, read = readFile
           if (problem) { out.problems.push(`${q.name}/${name}: ${problem}`); continue; }
           if (out.byId.has(question.id)) { out.problems.push(`${q.name}/${name}: ${question.id}: duplicate id`); continue; }
           const full = { ...question, qualId: topic?.qualId ?? q.name, unitId: topic?.unitId ?? null };
+          if (full.datasetId) {
+            const fig = withDataset({ datasetId: full.datasetId }, datasets);
+            if (!fig) { out.problems.push(`${q.name}/${name}: ${full.id}: dataset ${full.datasetId} not found, so the question is left out`); continue; }
+            full.graph = fig.graph;
+            full.dataText = fig.dataText;
+          }
           out.byId.set(full.id, full);
           if (!out.byTopic.has(topicId)) out.byTopic.set(topicId, []);
           out.byTopic.get(topicId).push(full);
@@ -101,10 +118,12 @@ export async function loadBanks({ storageDir, curriculum = null, read = readFile
 
 let cache = null;
 /** loadBanks, kept for a minute. log: problems are named once per load (IDs and reasons only). */
-export async function getBanks(store, curriculum, { log = console, now = Date.now(), load = loadBanks } = {}) {
+export async function getBanks(store, curriculum, { log = console, now = Date.now(), load = loadBanks, data = getDatasets } = {}) {
   const key = `${store?.dir ?? ''}|${curriculum?.topics?.size ?? 0}`;
   if (cache && cache.key === key && now - cache.at < CACHE_MS) return cache.value;
-  const value = await load({ storageDir: store?.dir, curriculum });
+  let datasets = null;
+  try { datasets = (await data(store, curriculum, { log, now })).byId; } catch { /* data questions are left out */ }
+  const value = await load({ storageDir: store?.dir, curriculum, datasets });
   if (value.problems.length) log.error?.(`[banks] ${value.problems.length} question(s) left out: ${value.problems.slice(0, 10).join('; ')}`);
   cache = { key, at: now, value };
   return value;
