@@ -279,10 +279,30 @@ export function shortMark(given, accepted) {
   return { correct: false, hedged: false };
 }
 
+// Numbers in his answer: "12,000" is twelve thousand; a minus sign ("-", "−") counts only when it isn't
+// between two numbers, so "0.797-0.491" is a subtraction, not 0.797 and -0.491.
+const NUMBER = /(?<![\d.]\s*)-?\d+(?:\.\d+)?|\d+(?:\.\d+)?/g;
+const tidyNumbers = (text) => String(text ?? '').replace(/[−–]/g, '-').replace(/(\d),(?=\d{3}(?!\d))/g, '$1');
+const numbersIn = (text) => [...tidyNumbers(text).matchAll(NUMBER)].map((m) => Number(m[0]));
+
 /** The first number in his answer ("12,000", "1.5 years", "-0.7"), or null. */
 export function numberIn(text) {
-  const m = String(text ?? '').replace(/(\d),(?=\d{3}\b)/g, '$1').match(/-?\d+(?:\.\d+)?/);
-  return m ? Number(m[0]) : null;
+  return numbersIn(text)[0] ?? null;
+}
+
+/**
+ * The numbers that could be his final answer (live check, 8 Dec), wherever he puts it: the first number
+ * after his last "=", "≈" or "→" ("0.797 − 0.491 = 0.306"), and his last number ("… = 8.75, so 8 complete
+ * plays"); with no "=", his first and last numbers ("0.306", "about 0.306 (0.797 − 0.491)", "In 2023 it was
+ * 0.306"). Numbers in the middle of his working are never taken as his answer.
+ */
+export function answerNumbers(text) {
+  const t = tidyNumbers(text);
+  const all = numbersIn(t);
+  if (!all.length) return [];
+  const at = Math.max(t.lastIndexOf('='), t.lastIndexOf('≈'), t.lastIndexOf('→'));
+  const afterSign = at >= 0 ? numbersIn(t.slice(at + 1))[0] : undefined;
+  return [...new Set([afterSign ?? all[0], all.at(-1)])];
 }
 
 export const MARK_SYSTEM = [
@@ -374,8 +394,9 @@ export async function answerQuiz(store, quizId, body, ctx = {}) {
       result.rightAnswer = q.answer[0];
       if (marked.hedged) result.feedback = SHORT_MESSAGES.hedged;
     } else if (q.type === 'calculation') {
-      const n = numberIn(response);
-      correct = n !== null && Math.abs(n - q.answer.value) <= q.answer.tolerance + 1e-9;
+      // a fall given as a negative change ("-0.067" for "by how much did it fall") is right too
+      const fall = q.answer.value > 0 && /\b(fall|fell|drop|decreas|declin)/i.test(q.prompt);
+      correct = answerNumbers(response).some((n) => [n, ...(fall ? [-n] : [])].some((x) => Math.abs(x - q.answer.value) <= q.answer.tolerance + 1e-9));
       result.rightAnswer = `${q.answer.value}${q.answer.unit ? ` ${q.answer.unit}` : ''}`;
       if (q.working) result.working = q.working;
     } else {
