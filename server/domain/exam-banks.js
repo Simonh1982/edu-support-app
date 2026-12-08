@@ -10,8 +10,14 @@
 // same topic lists. Each tariff may carry examinerAdvice (from the examiners' reports) for the marker.
 // Past-paper figures (A-030 images): a figure may name an image file (a photo, map or chart cropped from the
 // paper) in curriculum/<qual>/exam-bank/img/. A missing file is named in the log and the figure keeps its text.
+// WP-153i (A-035): a data-response figure may name a dataset from the checked data library (datasetId): the
+// page draws that dataset's graph with its source, and the marker reads its figures as a table. A question
+// whose dataset is missing is left out and named in the log. A figure marked illustrative: true has made-up
+// figures, and the page labels it so.
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
+import { getDatasets } from './datasets.js';
+import { DATASET_ID_PATTERN, tableModel } from '../../web/shared/graph.js';
 
 export const EXAM_DIR = 'exam-bank';
 export const PAST_DIR = 'past-papers';
@@ -78,9 +84,17 @@ export function checkExamQuestion(raw, topicId, tariffs) {
   if (raw.figure) {
     const title = str(raw.figure.title, EXAM_LIMITS.figureTitle);
     const text = str(raw.figure.text, EXAM_LIMITS.figureText);
-    if (!title || !text) return { problem: `${id}: bad figure` };
+    const datasetId = raw.figure.datasetId === undefined || raw.figure.datasetId === null ? null : String(raw.figure.datasetId);
+    if (datasetId !== null && !DATASET_ID_PATTERN.test(datasetId)) return { problem: `${id}: bad figure dataset id` };
+    if (datasetId && (raw.figure.image || raw.figure.illustrative === true)) return { problem: `${id}: a dataset figure has no image and isn't illustrative` };
+    if (!datasetId && (!title || !text)) return { problem: `${id}: bad figure` };
     if (raw.figure.image !== undefined && raw.figure.image !== null && !IMAGE_NAME.test(String(raw.figure.image))) return { problem: `${id}: bad figure image name` };
-    figure = { title, text, ...(raw.figure.image ? { image: raw.figure.image } : {}) };
+    figure = {
+      title, text,
+      ...(raw.figure.image ? { image: raw.figure.image } : {}),
+      ...(datasetId ? { datasetId } : {}),
+      ...(raw.figure.illustrative === true ? { illustrative: true } : {}),
+    };
   }
   const ic = raw.indicativeContent;
   const aos = ic && typeof ic === 'object' ? Object.keys(ic) : [];
@@ -109,6 +123,26 @@ export function checkExamQuestion(raw, topicId, tariffs) {
   };
 }
 
+/** A dataset's figures as text for the marker: its source line, then "a | b | c" rows. */
+export function datasetText(d) {
+  const t = tableModel(d.graph);
+  const src = [d.source.publisher, d.source.title, d.source.period].filter(Boolean).join(', ');
+  const rows = t ? [t.headers, ...t.rows].map((r) => r.join(' | ')) : [];
+  return [`Source: ${src}`, ...rows].join('\n');
+}
+
+/** A figure with its dataset filled in, or null when the dataset isn't in the library. */
+export function withDataset(figure, datasets) {
+  const d = datasets?.get?.(figure.datasetId);
+  if (!d) return null;
+  return {
+    ...figure,
+    title: figure.title ?? d.title,
+    graph: { ...d.graph, datasetId: d.id, origin: 'library', source: { ...d.source } },
+    dataText: datasetText(d),
+  };
+}
+
 async function readJson(read, file) {
   try { return JSON.parse(await read(file, 'utf8')); } catch { return undefined; }
 }
@@ -118,7 +152,7 @@ async function readJson(read, file) {
  * schemes: Map(qualId → { general, tariffs: Map }), problems }. curriculum: when given, a question's topic
  * must exist in it.
  */
-export async function loadExamBanks({ storageDir, curriculum = null, read = readFile, list = readdir } = {}) {
+export async function loadExamBanks({ storageDir, curriculum = null, datasets = null, read = readFile, list = readdir } = {}) {
   const out = { byTopic: new Map(), byId: new Map(), schemes: new Map(), problems: [] };
   if (!storageDir) return out;
   let quals = [];
@@ -154,6 +188,11 @@ export async function loadExamBanks({ storageDir, curriculum = null, read = read
           if (problem) { out.problems.push(`${q.name}/${name}: ${problem}`); continue; }
           if (out.byId.has(question.id)) { out.problems.push(`${q.name}/${name}: ${question.id}: duplicate id`); continue; }
           const full = { ...question, qualId: topic?.qualId ?? q.name, unitId: topic?.unitId ?? null };
+          if (full.figure?.datasetId) {
+            const figure = withDataset(full.figure, datasets);
+            if (!figure) { out.problems.push(`${q.name}/${name}: ${full.id}: dataset ${full.figure.datasetId} not found, so the question is left out`); continue; }
+            full.figure = figure;
+          }
           if (full.figure?.image) {
             if (images.has(full.figure.image)) full.figure = { ...full.figure, imagePath: path.join(imgDir, full.figure.image) };
             else {
@@ -175,10 +214,12 @@ export async function loadExamBanks({ storageDir, curriculum = null, read = read
 
 let cache = null;
 /** loadExamBanks, kept for a minute. log: problems are named once per load (IDs and reasons only). */
-export async function getExamBanks(store, curriculum, { log = console, now = Date.now(), load = loadExamBanks } = {}) {
+export async function getExamBanks(store, curriculum, { log = console, now = Date.now(), load = loadExamBanks, data = getDatasets } = {}) {
   const key = `${store?.dir ?? ''}|${curriculum?.topics?.size ?? 0}`;
   if (cache && cache.key === key && now - cache.at < CACHE_MS) return cache.value;
-  const value = await load({ storageDir: store?.dir, curriculum });
+  let datasets = null;
+  try { datasets = (await data(store, curriculum, { log, now })).byId; } catch { /* data-response questions are left out */ }
+  const value = await load({ storageDir: store?.dir, curriculum, datasets });
   if (value.problems.length) log.error?.(`[exam-banks] ${value.problems.length} problem(s): ${value.problems.slice(0, 10).join('; ')}`);
   cache = { key, at: now, value };
   return value;
