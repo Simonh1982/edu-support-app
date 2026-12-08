@@ -10,7 +10,7 @@ import { makeEvent } from '../server/storage/records.js';
 import { createMockAi } from '../server/ai/mock.js';
 import { matchApiRoute, handleApi } from '../server/api.js';
 import { checkQuestion, loadBanks, clearBankCache } from '../server/domain/banks.js';
-import { shortCorrect, numberIn, answerNumbers, pickFromTopic, pickMixed, MARK_SYSTEM } from '../server/domain/quiz.js';
+import { shortCorrect, numberIn, answerNumbers, answerParts, unitShown, CALC_MESSAGES, pickFromTopic, pickMixed, MARK_SYSTEM } from '../server/domain/quiz.js';
 import { createQuizPage, quizSummary, verdict, QUIZ_TEXT } from '../web/quiz.js';
 import { learnStart, LEARN_TEXT } from '../web/learn-parts.js';
 
@@ -409,5 +409,33 @@ test('calculations (live check, 8 Dec): his final answer is found wherever he pu
     assert.equal(await mark('geo-2b-6-c01', '-0.306'), true, 'a fall as a negative change');
     assert.equal(await mark('geo-2b-6-c02', '7.2/4=1.8'), true);
     assert.equal(await mark('geo-2b-6-c03', '-1.8'), false, 'a negative rate is wrong when the question asks for no fall');
+  } finally { await s.done(); }
+});
+
+test('calculations (owner\'s choices 1A, 2A): a fraction as the final answer counts as its value; a missing or different unit keeps the mark with a reminder; a decimal for a percentage is wrong, with the percentage shown', async () => {
+  for (const t of ['1/2', '½', '300/600 = 1/2', '= 1 / 2']) assert.ok(answerNumbers(t).includes(0.5), t);
+  assert.ok(!answerNumbers('7.2/4').includes(1.8), 'only fractions of whole numbers');
+  assert.ok(!answerNumbers('300/600 x 100').includes(0.5), 'a fraction in his working is not his answer');
+  const shown = (unit, text) => unitShown(unit, answerParts(text).at(-1));
+  for (const [u, t] of [['%', '50%'], ['%', '= 50% decrease'], ['%', '50 per cent'], ['percentage points', '32.5 pp'], ['m per year', '1.8 metres a year'], ['m per year', '1.8m/yr'], ['US$ billion', '$69.8 billion'], ['US$ billion', '69.8 billion dollars'], ['£', '£12'], ['°C', '10.4 degrees'], ['% of GDP', '4.4%'], ['times', '33.3'], ['per 1,000', '20']]) assert.ok(shown(u, t), `${u}: ${t}`);
+  for (const [u, t] of [['%', '50'], ['percentage points', '32.5%'], ['m per year', '1.8 m'], ['°C', '10.4']]) assert.ok(!shown(u, t), `${u}: ${t}`);
+  const s = await setup();
+  try {
+    const bank = JSON.parse(JSON.stringify(BANK));
+    const pct = (id) => ({ id, type: 'calculation', prompt: 'A beach was 600 m wide and is now 300 m. What is the percentage decrease?', answer: { value: 50, tolerance: 0.5, unit: '%' }, marks: 1, explanation: 'Change ÷ start × 100.' });
+    bank.topics[1].questions = [pct('geo-2b-6-p01'), pct('geo-2b-6-p02'), pct('geo-2b-6-p03'),
+      { id: 'geo-2b-6-p04', type: 'calculation', prompt: 'What share of the beach is left, as a decimal?', answer: { value: 0.5, tolerance: 0.001 }, marks: 1, explanation: 'New ÷ old.' }];
+    await writeFile(path.join(s.dir, 'curriculum', 'geo', 'question-bank', 'geo-2b.json'), JSON.stringify(bank));
+    clearBankCache();
+    const { quiz } = (await s.call('POST', '/api/quizzes', { scope: 'topic', id: 'geo-2b-6' })).body;
+    const mark = async (id, answer) => (await s.call('POST', `/api/quizzes/${quiz.id}/answers`, { questionId: id, answer })).body.result;
+    let r = await mark('geo-2b-6-p01', '50');
+    assert.deepEqual([r.correct, r.feedback], [true, CALC_MESSAGES.unit('%')]);
+    r = await mark('geo-2b-6-p02', '(100/600)x300 = 50% decrease');
+    assert.deepEqual([r.correct, r.feedback], [true, undefined]);
+    r = await mark('geo-2b-6-p03', '0.5');
+    assert.deepEqual([r.correct, r.feedback], [false, 'As a percentage, that is 50%.']);
+    r = await mark('geo-2b-6-p04', '300/600 = 1/2');
+    assert.equal(r.correct, true);
   } finally { await s.done(); }
 });

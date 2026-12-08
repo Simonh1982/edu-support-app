@@ -281,29 +281,91 @@ export function shortMark(given, accepted) {
 
 // Numbers in his answer: "12,000" is twelve thousand; a minus sign ("-", "−") counts only when it isn't
 // between two numbers, so "0.797-0.491" is a subtraction, not 0.797 and -0.491.
-const NUMBER = /(?<![\d.]\s*)-?\d+(?:\.\d+)?|\d+(?:\.\d+)?/g;
-const tidyNumbers = (text) => String(text ?? '').replace(/[−–]/g, '-').replace(/(\d),(?=\d{3}(?!\d))/g, '$1');
-const numbersIn = (text) => [...tidyNumbers(text).matchAll(NUMBER)].map((m) => Number(m[0]));
+const NUMBER = /(?<![\d.)]\s*)-?\d+(?:\.\d+)?|\d+(?:\.\d+)?/g;
+const VULGAR = Object.freeze({ '½': '1/2', '⅓': '1/3', '⅔': '2/3', '¼': '1/4', '¾': '3/4', '⅕': '1/5', '⅒': '1/10' });
+const tidyNumbers = (text) => String(text ?? '').replace(/[−–]/g, '-').replace(/[½⅓⅔¼¾⅕⅒]/g, (c) => ` ${VULGAR[c]}`).replace(/(\d),(?=\d{3}(?!\d))/g, '$1');
+const numberTokens = (t, from = 0) => [...t.slice(from).matchAll(NUMBER)].map((m) => ({ value: Number(m[0]), start: from + m.index, end: from + m.index + m[0].length }));
+// a fraction of whole numbers at the start of the text ("1/2", "-3 / 4"), as { value, start, end }
+const FRACTION = /^\s*(-?\d+)\s*\/\s*(\d+)(?![\d.])/;
+function fractionAt(t, from) {
+  const m = t.slice(from).match(FRACTION);
+  if (!m || Number(m[2]) === 0) return null;
+  const lead = m[0].length - m[0].trimStart().length;
+  return { value: Number(m[1]) / Number(m[2]), start: from + lead, end: from + m[0].length };
+}
 
 /** The first number in his answer ("12,000", "1.5 years", "-0.7"), or null. */
 export function numberIn(text) {
-  return numbersIn(text)[0] ?? null;
+  return numberTokens(tidyNumbers(text))[0]?.value ?? null;
 }
 
 /**
- * The numbers that could be his final answer (live check, 8 Dec), wherever he puts it: the first number
- * after his last "=", "≈" or "→" ("0.797 − 0.491 = 0.306"), and his last number ("… = 8.75, so 8 complete
- * plays"); with no "=", his first and last numbers ("0.306", "about 0.306 (0.797 − 0.491)", "In 2023 it was
- * 0.306"). Numbers in the middle of his working are never taken as his answer.
+ * Where his final answer could be (live check, 8 Dec), as [{ value, before, after }] (the text just before
+ * and after it, for the unit): the first number after his last "=", "≈" or "→" ("0.797 − 0.491 = 0.306"),
+ * and his last number ("… = 8.75, so 8 complete plays"); with no "=", his first and last numbers ("0.306",
+ * "about 0.306 (0.797 − 0.491)", "In 2023 it was 0.306"). Numbers in the middle of his working are never his
+ * answer. A fraction of whole numbers counts as its value (owner's choice 2A) only as his final answer:
+ * straight after the last "=" ("300/600 = 1/2") or on its own ("1/2", "½").
  */
-export function answerNumbers(text) {
+export function answerParts(text) {
   const t = tidyNumbers(text);
-  const all = numbersIn(t);
+  const all = numberTokens(t);
   if (!all.length) return [];
   const at = Math.max(t.lastIndexOf('='), t.lastIndexOf('≈'), t.lastIndexOf('→'));
-  const afterSign = at >= 0 ? numbersIn(t.slice(at + 1))[0] : undefined;
-  return [...new Set([afterSign ?? all[0], all.at(-1)])];
+  const picked = [];
+  if (at >= 0) {
+    const tok = fractionAt(t, at + 1) ?? numberTokens(t, at + 1)[0];
+    if (tok) picked.push(tok);
+  } else {
+    const alone = fractionAt(t, 0);
+    if (alone && !/\d/.test(t.slice(alone.end))) return [part(t, alone)];
+    picked.push(all[0]);
+  }
+  picked.push(all.at(-1));
+  const seen = new Set();
+  return picked.filter((p) => !seen.has(p.start) && seen.add(p.start)).map((p) => part(t, p));
 }
+function part(t, p) {
+  const after = t.slice(p.end).split(/[\d=(]/)[0].slice(0, 40);
+  return { value: p.value, before: t.slice(Math.max(0, p.start - 4), p.start), after };
+}
+/** The numbers that could be his final answer (see answerParts). */
+export function answerNumbers(text) {
+  return [...new Set(answerParts(text).map((p) => p.value))];
+}
+
+// Units (owner's choice 1A): a right number keeps its mark, with a reminder when his unit is missing or
+// different. Counting words ("times", "bars") and ratios need no reminder.
+const COUNT_UNIT = /^(times|bars?|plays|steps|hits|people|samples|ticks|frames|semitones|octaves|velocity|note number|points)$|^[:(]/i;
+const UNIT_WORDS = [
+  [/percentage points?|\bpp\b/g, ' pp '], [/per ?cent/g, '%'], [/degrees? ?c(elsius)?\b|degrees?/g, '°c'],
+  [/\bus\$/g, '$'], [/\bdollars?\b/g, '$'], [/\bpounds?\b/g, '£'], [/\bper\b|\ba\b|\/ ?/g, '/'],
+  [/\bmillimet(re|er)s?\b/g, 'mm'], [/\bkilomet(re|er)s?\b/g, 'km'], [/\bmet(re|er)s?\b/g, 'm'],
+  [/\b(years?|yrs?)\b/g, 'yr'], [/\b(seconds?|secs?)\b/g, 's'], [/\b(minutes?|mins?)\b/g, 'min'], [/\b(hours?|hrs?)\b/g, 'h'],
+];
+function unitKey(text) {
+  let s = ` ${String(text).toLowerCase()} `;
+  for (const [re, to] of UNIT_WORDS) s = s.replace(re, to);
+  return s.replace(/[\s.,;!?)]+/g, '');
+}
+/** true when his answer (the text around the number) shows the expected unit. */
+export function unitShown(unit, { before = '', after = '' } = {}) {
+  if (!unit || COUNT_UNIT.test(unit.trim()) || /\d/.test(unit)) return true; // "per 1,000": not checked
+  const want = unitKey(unit.replace(/^%.*/, '%')); // "% of GDP": the % is enough
+  if (!want) return true;
+  const his = unitKey(after);
+  if (his.startsWith(want)) return true;
+  // a currency named after the amount: "69.8 billion dollars" for "US$ billion"
+  const cur = want.match(/^[£$€]/)?.[0];
+  if (cur && his.includes(cur) && his.replace(cur, '').startsWith(want.slice(1))) return true;
+  // a currency sign before the number: "$69.8 billion" for "US$ billion", "£12" for "£"
+  const sign = (unitKey(before).match(/[£$€]$/) ?? [''])[0];
+  return Boolean(sign) && unitKey(`${sign}${after}`).startsWith(want);
+}
+export const CALC_MESSAGES = Object.freeze({
+  unit: (unit) => `Remember the unit: ${unit}.`,
+  asPercent: (n) => `As a percentage, that is ${Number((n * 100).toFixed(6))}%.`,
+});
 
 export const MARK_SYSTEM = [
   'You mark a sixth-form student\'s short written answer to a revision question against the marking points given.',
@@ -396,7 +458,14 @@ export async function answerQuiz(store, quizId, body, ctx = {}) {
     } else if (q.type === 'calculation') {
       // a fall given as a negative change ("-0.067" for "by how much did it fall") is right too
       const fall = q.answer.value > 0 && /\b(fall|fell|drop|decreas|declin)/i.test(q.prompt);
-      correct = answerNumbers(response).some((n) => [n, ...(fall ? [-n] : [])].some((x) => Math.abs(x - q.answer.value) <= q.answer.tolerance + 1e-9));
+      const near = (n) => [n, ...(fall ? [-n] : [])].some((x) => Math.abs(x - q.answer.value) <= q.answer.tolerance + 1e-9);
+      const parts = answerParts(response);
+      const hit = parts.find((p) => near(p.value));
+      correct = Boolean(hit);
+      if (hit && !unitShown(q.answer.unit, hit)) result.feedback = CALC_MESSAGES.unit(q.answer.unit);
+      // a decimal given for a percentage stays wrong, with the percentage shown (2A)
+      const asDecimal = !hit && /^%/.test(q.answer.unit ?? '') ? parts.find((p) => near(p.value * 100)) : null;
+      if (asDecimal) result.feedback = CALC_MESSAGES.asPercent(asDecimal.value);
       result.rightAnswer = `${q.answer.value}${q.answer.unit ? ` ${q.answer.unit}` : ''}`;
       if (q.working) result.working = q.working;
     } else {
