@@ -524,6 +524,15 @@ Build spec generated from master specification **v3.7** (31 October 2026). Curre
 2. **Research like Learn (B):** a graph request the library can answer gets up to three datasets' figures up front and skips the web search in every chat, Understand and research it included. A fact question still may search the web, for what the library doesn't cover or anything newer.
 3. Plan my answer and Review my work keep the look-up tool, with figures up front only for a graph request. The no-answers rules and checks are unchanged: published figures shown as information are allowed; his own task data never is.
 
+### A-035: Data-response exam questions from the checked library
+**Decided:** 8 December 2026 (owner: options 1a, 2, 3 and 4). **Changes:** A-029 and A-030 (exam figures), A-033 §1. **Workplan:** WP-153i.
+
+1. **New questions (1a):** each Geography dataset gets about two exam-style questions in the existing exam banks: short calculations and "suggest" or "explain" questions on the figure, marked with the existing tariffs.
+2. **Made-up figures (2):** where a question's made-up figure matches a checked dataset, it is swapped for the real data. The others stay, labelled in words as illustrative (made up for practice, not real).
+3. **Where they appear (3):** in the topic's existing exam question list, labelled **Data question**. The figure is the dataset's graph, with its source and a table of the figures; the marker reads the same figures.
+4. **Later (4):** quizzes and flashcards with graphs (the rest of A-033 §1) wait.
+5. A question whose dataset is missing is left out and named in the log.
+
 ## Folded into the build spec
 
 | Amendment | Decision | Now in |

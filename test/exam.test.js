@@ -404,3 +404,60 @@ test('WP-157: the screen shows the picture with its description tucked away and 
   assert.match(page.element.textContent, new RegExp(EXAM_TEXT.pictureFailed));
   assert.match(page.element.textContent, /Old Man of Hoy/);
 });
+
+test('WP-153i (A-035): a figure can name a checked dataset (graph and source sent; figures read by the marker) or be marked illustrative; a missing dataset leaves the question out', async () => {
+  const s = await setup();
+  try {
+    const { clearDatasetCache } = await import('../server/domain/datasets.js');
+    clearDatasetCache();
+    const q = path.join(s.dir, 'curriculum', 'geo');
+    await mkdir(path.join(q, 'datasets'), { recursive: true });
+    await writeFile(path.join(q, 'datasets', 'holderness-retreat-test.json'), JSON.stringify({
+      id: 'holderness-retreat-test', title: 'Cliff retreat on the Holderness coast', keywords: ['holderness', 'cliff', 'retreat'], topicIds: ['geo-2b-6'],
+      source: { title: 'Coastal monitoring (test copy)', url: 'https://example.org/holderness', publisher: 'Test publisher', period: '2018–2021' },
+      checkedAt: '2026-12-08',
+      graph: { type: 'bar', title: 'Cliff retreat at four Holderness sites', description: 'Retreat is fastest south of Mappleton.', xLabel: 'Site', yLabel: 'Retreat (m per year)', categories: ['Barmston', 'Hornsea', 'Mappleton', 'Withernsea'], series: [{ name: 'Retreat (m per year)', values: [1.4, 0.9, 2.1, 1.7] }] },
+    }));
+    const calc = { id: 'geo-2b-6-d01', type: 'exam', tariff: 't4', marks: 4, commandWord: 'Explain', ao: { AO1: 2, AO2: 2 }, prompt: 'Using the figure, explain why retreat differs between the sites.', indicativeContent: { AO1: ['Soft boulder clay'], AO2: ['Mappleton lies down-drift of the groynes'] }, markingNote: 'Two developed points.', modelAnswer: 'Retreat is fastest at Mappleton because…' };
+    await writeFile(path.join(q, 'exam-bank', 'geo-2b-6.json'), JSON.stringify({ schemaVersion: 1, topics: [{ topicId: 'geo-2b-6', questions: [
+      { ...calc, figure: { datasetId: 'holderness-retreat-test' } },
+      { ...calc, id: 'geo-2b-6-d02', figure: { title: 'Figure 1', text: 'Site | Retreat (m)\nA | 1\nB | 2', illustrative: true } },
+      { ...calc, id: 'geo-2b-6-d03', figure: { datasetId: 'not-in-the-library' } },
+      { ...calc, id: 'geo-2b-6-d04', figure: { datasetId: 'holderness-retreat-test', illustrative: true } },
+      { ...calc, id: 'geo-2b-6-d05', figure: { datasetId: '../x' } },
+    ] }] }));
+    clearExamBankCache();
+    const list = (await s.call('GET', '/api/exam/topics/geo-2b-6')).body.questions;
+    assert.deepEqual(list.map((x) => [x.questionId, x.data, x.illustrative]), [['geo-2b-6-d01', true, false], ['geo-2b-6-d02', false, true]]);
+    assert.ok(s.errors.some((e) => /d03: dataset not-in-the-library not found/.test(e) && /d04: a dataset figure/.test(e) && /d05: bad figure dataset id/.test(e)), s.errors.join('\n'));
+    const started = (await s.call('POST', '/api/exams', { questionId: 'geo-2b-6-d01' })).body.exam;
+    assert.equal(started.figure.title, 'Cliff retreat on the Holderness coast');
+    assert.equal(started.figure.graph.origin, 'library');
+    assert.equal(started.figure.graph.source.publisher, 'Test publisher');
+    assert.equal(started.figure.illustrative, undefined);
+    assert.doesNotMatch(JSON.stringify(started), /dataText/);
+    await s.call('POST', `/api/exams/${started.id}/answer`, { answer: 'Mappleton is protected but places south are not.' });
+    assert.match(s.asked.at(-1).prompt, /Source: Test publisher, Coastal monitoring \(test copy\), 2018–2021\nSite \| Retreat \(m per year\)\nBarmston \| 1\.4/);
+    const made = (await s.call('POST', '/api/exams', { questionId: 'geo-2b-6-d02' })).body.exam;
+    assert.equal(made.figure.illustrative, true);
+  } finally { await s.done(); }
+});
+
+test('WP-153i: the screen labels data and illustrative questions in words, on the list and the question', async () => {
+  const figure = { title: 'Figure 1', text: 'Site | Retreat (m)\nA | 1', image: false, illustrative: true };
+  const api = {
+    examQuestions: async () => ({ kind: 'ok', body: { topic: { id: 't', title: 'Coasts' }, questions: [
+      { questionId: 'a', marks: 4, minutes: 5, prompt: 'Explain…', tries: 0, lastMarks: null, data: true },
+      { questionId: 'b', marks: 4, minutes: 5, prompt: 'Explain…', tries: 0, lastMarks: null, illustrative: true },
+    ] } }),
+    startExam: async () => ({ kind: 'ok', body: { exam: { id: 'exam_1', marks: 4, minutes: 5, prompt: 'Explain…', figure, pastPaper: null }, result: null } }),
+  };
+  const page = createExamPage({ api, doc });
+  await page.choose({ id: 't', title: 'Coasts' });
+  assert.equal(page.element.all((e) => e.textContent === EXAM_TEXT.data).length, 1);
+  assert.equal(page.element.all((e) => e.textContent === EXAM_TEXT.illustrative).length, 1);
+  await buttons(page.element).find((b) => b.textContent === EXAM_TEXT.start).listeners.click();
+  await flush();
+  assert.equal(page.element.all((e) => e.textContent === EXAM_TEXT.illustrative).length, 1);
+  assert.match(page.element.textContent, /Retreat \(m\)/);
+});

@@ -76,7 +76,7 @@ export async function examQuestions(store, topicIdValue, ctx = {}) {
     topic: { id: topicIdValue, title: curriculum.topics.get(topicIdValue).title },
     questions: list.map((q) => {
       const h = history.get(q.id);
-      return { questionId: q.id, marks: q.marks, commandWord: q.commandWord, prompt: q.prompt, minutes: minutesFor(q.marks), pastPaper: q.pastPaper ?? null, tries: h?.tries ?? 0, lastMarks: h?.lastMarks ?? null };
+      return { questionId: q.id, marks: q.marks, commandWord: q.commandWord, prompt: q.prompt, minutes: minutesFor(q.marks), pastPaper: q.pastPaper ?? null, data: Boolean(q.figure?.graph), illustrative: Boolean(q.figure?.illustrative), tries: h?.tries ?? 0, lastMarks: h?.lastMarks ?? null };
     }),
   };
 }
@@ -87,7 +87,10 @@ function examView(record, q, curriculum) {
     id: record.id, topicId: q.topicId, topicTitle: curriculum?.topics?.get?.(q.topicId)?.title ?? null,
     questionId: q.id, marks: q.marks, commandWord: q.commandWord, prompt: q.prompt, minutes: minutesFor(q.marks),
     // the picture itself is fetched separately (examFigure); the file's place is never sent
-    figure: q.figure ? { title: q.figure.title, text: q.figure.text, image: Boolean(q.figure.imagePath) } : null,
+    figure: q.figure ? {
+      title: q.figure.title, text: q.figure.text ?? null, image: Boolean(q.figure.imagePath),
+      ...(q.figure.graph ? { graph: q.figure.graph } : {}), ...(q.figure.illustrative ? { illustrative: true } : {}),
+    } : null,
     pastPaper: q.pastPaper ?? null,
   };
   return { exam, result: record.result ?? null };
@@ -157,7 +160,7 @@ export function markPrompt(q, tariff, general, answer) {
     : `<levels>\n${tariff.levels.map((l) => `Level ${l.level} (${l.marks[0]}–${l.marks[1]} marks): ${l.descriptor.map(tagSafe).join(' ')}`).join('\n')}\n</levels>${tariff.ao1OnlyCap ? `\n<cap>${tagSafe(tariff.ao1OnlyCap)}</cap>` : ''}`;
   return [
     `<question marks="${q.marks}" command_word="${tagSafe(q.commandWord)}" assessment_objectives="${Object.entries(q.ao).map(([k, v]) => `${k} ${v}`).join(', ')}">${tagSafe(q.prompt)}</question>`,
-    q.figure ? `<figure title="${tagSafe(q.figure.title).replace(/"/g, "'")}">\n${tagSafe(q.figure.text)}\n</figure>` : '',
+    q.figure ? `<figure title="${tagSafe(q.figure.title).replace(/"/g, "'")}">\n${tagSafe([q.figure.text, q.figure.dataText].filter(Boolean).join('\n'))}\n</figure>` : '',
     general.length ? `<general_rules>\n${general.map((g) => `- ${tagSafe(g)}`).join('\n')}\n</general_rules>` : '',
     scheme,
     `<indicative_content>\n${numberedPoints(q).map((p) => `${p.n}. (${p.ao}) ${tagSafe(p.text)}`).join('\n')}\n</indicative_content>`,

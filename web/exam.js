@@ -5,6 +5,7 @@
 // the model answer with notes on why it earns its marks (not on a topic with an open task of his, A-029 §1).
 // Built with textContent only.
 import { make } from "./notebook-parts.js";
+import { renderGraphs } from "./graph.js";
 
 export const EXAM_TEXT = Object.freeze({
   heading: (title) => (title ? `Exam questions: ${title}` : "Exam questions"),
@@ -46,6 +47,9 @@ export const EXAM_TEXT = Object.freeze({
   pictureFailed: "The picture couldn't be loaded, so here is its description.",
   description: "Description of the figure",
   enlarge: "Enlarge the picture",
+  // WP-153i (A-035): data-response questions; real data is drawn from the checked library with its source
+  data: "Data question",
+  illustrative: "Illustrative data: the figures are made up for practice, not real",
   close: "Close",
   another: "Another question on this topic",
   back: "Back to Learn and Revise",
@@ -109,6 +113,8 @@ export function createExamPage({ api, doc = document, failed = () => "", onExit 
     for (const q of list) {
       const li = make(doc, "li", { className: "quiz-card" });
       if (q.pastPaper) li.append(make(doc, "p", { className: "exam-past", text: EXAM_TEXT.pastPaper(q.pastPaper) }));
+      if (q.data) li.append(make(doc, "p", { className: "exam-past", text: EXAM_TEXT.data }));
+      if (q.illustrative) li.append(make(doc, "p", { className: "exam-past", text: EXAM_TEXT.illustrative }));
       li.append(make(doc, "p", { className: "card-sub", text: `${EXAM_TEXT.meta(q.marks, q.minutes)} · ${q.tries ? EXAM_TEXT.tried(q) : EXAM_TEXT.notTried}` }));
       li.append(make(doc, "p", { className: "exam-list-prompt", text: q.prompt }));
       const b = make(doc, "button", { className: q.tries ? "secondary" : "primary", text: EXAM_TEXT.start, attrs: { type: "button" } });
@@ -126,6 +132,11 @@ export function createExamPage({ api, doc = document, failed = () => "", onExit 
   function figure(f) {
     const box = make(doc, "figure", { className: "exam-figure" });
     box.append(make(doc, "figcaption", { text: f.title }));
+    if (f.illustrative) box.append(make(doc, "p", { className: "exam-past", text: EXAM_TEXT.illustrative }));
+    if (f.graph) {
+      const g = renderGraphs(doc, [f.graph]);
+      if (g) box.append(g);
+    }
     let target = box;
     if (f.image) {
       const id = exam.exam.id;
@@ -145,7 +156,7 @@ export function createExamPage({ api, doc = document, failed = () => "", onExit 
     }
     const desc = make(doc, "div", { attrs: { id: "exam-figure-desc" } });
     target.append(desc);
-    const { rows, notes } = figureParts(f.text);
+    const { rows, notes } = figureParts(f.text ?? "");
     if (rows.length) {
       const scroll = make(doc, "div", { className: "exam-table", attrs: { tabindex: "0", role: "region", "aria-label": f.title } });
       const table = make(doc, "table");
