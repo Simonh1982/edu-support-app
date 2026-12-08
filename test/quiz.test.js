@@ -331,3 +331,52 @@ test('short answers (live check, 3 Dec): the right term with a word or two aroun
     assert.deepEqual([res.correct, res.feedback], [false, SHORT_MESSAGES.hedged]);
   } finally { await s.done(); }
 });
+
+test('WP-153b (A-036): a quiz question can name a checked dataset; the screen gets its graph and source, the marker its figures; a missing dataset leaves it out; no flashcard is made from it', async () => {
+  const { clearDatasetCache } = await import('../server/domain/datasets.js');
+  const { cardFromQuestion } = await import('../server/domain/flashcards.js');
+  const s = await setup();
+  try {
+    clearDatasetCache();
+    const q = path.join(s.dir, 'curriculum', 'geo');
+    await mkdir(path.join(q, 'datasets'), { recursive: true });
+    await writeFile(path.join(q, 'datasets', 'holderness-retreat-test.json'), JSON.stringify({
+      id: 'holderness-retreat-test', title: 'Cliff retreat on the Holderness coast', keywords: ['holderness', 'cliff', 'retreat'], topicIds: ['geo-2b-6'],
+      source: { title: 'Coastal monitoring (test copy)', url: 'https://example.org/holderness', publisher: 'Test publisher', period: '2018–2021' },
+      checkedAt: '2026-12-08',
+      graph: { type: 'bar', title: 'Cliff retreat at four Holderness sites', description: 'Retreat is fastest at Mappleton.', xLabel: 'Site', yLabel: 'Retreat (m per year)', categories: ['Barmston', 'Hornsea', 'Mappleton', 'Withernsea'], series: [{ name: 'Retreat (m per year)', values: [1.4, 0.9, 2.1, 1.7] }] },
+    }));
+    const bank = JSON.parse(JSON.stringify(BANK));
+    bank.topics[1].questions = [
+      { id: 'geo-2b-6-g01', type: 'mcq', prompt: 'Using the graph, which site retreats fastest?', options: ['Barmston', 'Hornsea', 'Mappleton', 'Withernsea'], answer: 2, marks: 1, explanation: 'Mappleton has the tallest bar.', datasetId: 'holderness-retreat-test' },
+      { id: 'geo-2b-6-g02', type: 'recall', prompt: 'Using the graph, compare retreat at Hornsea and Mappleton.', markingPoints: ['Mappleton retreats faster', 'Uses figures from the graph'], marks: 2, explanation: 'Compare with figures.', datasetId: 'holderness-retreat-test' },
+      { ...mcq('geo-2b-6-g03'), datasetId: 'not-in-the-library' },
+    ];
+    await writeFile(path.join(q, 'question-bank', 'geo-2b.json'), JSON.stringify(bank));
+    assert.match(checkQuestion({ ...mcq('x'), datasetId: '../x' }, 't').problem, /bad dataset id/);
+    clearBankCache();
+    const { quiz, items } = (await s.call('POST', '/api/quizzes', { scope: 'topic', id: 'geo-2b-6' })).body;
+    assert.deepEqual(items.map((i) => i.questionId).sort(), ['geo-2b-6-g01', 'geo-2b-6-g02'], 'the question with a missing dataset is left out');
+    const m = items.find((i) => i.type === 'mcq');
+    assert.equal(m.graph.origin, 'library');
+    assert.equal(m.graph.source.publisher, 'Test publisher');
+    assert.doesNotMatch(JSON.stringify(items), /dataText|"answer"|markingPoints/);
+    const r = items.find((i) => i.type === 'recall');
+    await s.call('POST', `/api/quizzes/${quiz.id}/answers`, { questionId: r.questionId, answer: 'Mappleton retreats 2.1 m a year, more than Hornsea.' });
+    assert.match(s.prompts.at(-1).prompt, /<figure_data>\nSource: Test publisher, Coastal monitoring \(test copy\), 2018–2021\nSite \| Retreat \(m per year\)\nBarmston \| 1\.4/);
+    const banks = await loadBanks({ storageDir: s.dir, curriculum: s.curriculum });
+    assert.ok(banks.problems.some((p) => /g03: dataset not-in-the-library not found/.test(p)), 'loadBanks without the library leaves data questions out');
+    assert.equal(cardFromQuestion({ ...mcq('c'), datasetId: 'holderness-retreat-test' }), null, '3B: no flashcard from a graph question');
+    const cards = await s.call('GET', '/api/flashcards?topicId=geo-2b-6');
+    assert.equal(cards.status, 200);
+    assert.doesNotMatch(JSON.stringify(cards.body), /Using the graph/);
+  } finally { await s.done(); clearDatasetCache(); }
+});
+
+test('WP-153b: the quiz screen draws a data question\'s graph under the prompt', () => {
+  const graph = { type: 'bar', title: 'Cliff retreat at four Holderness sites', description: 'Retreat is fastest at Mappleton.', xLabel: 'Site', yLabel: 'Retreat (m per year)', categories: ['Barmston', 'Mappleton'], series: [{ name: 'Retreat (m per year)', values: [1.4, 2.1] }], origin: 'library', datasetId: 'holderness-retreat-test', source: { title: 'Coastal monitoring', url: 'https://example.org/h', publisher: 'Test publisher', period: '2018–2021' } };
+  const page = createQuizPage({ doc, api: {}, now: () => 0 });
+  page.show({ quiz: { id: 'quiz_1', scope: 'topic', title: 'Coasts' }, items: [{ questionId: 'g1', topicId: 't', type: 'mcq', prompt: 'Using the graph, which site retreats fastest?', options: ['Barmston', 'Mappleton', 'Hornsea', 'Withernsea'], marks: 1, askConfidence: false, graph }] });
+  assert.match(page.element.textContent, /Using the graph, which site retreats fastest\?.*Cliff retreat at four Holderness sites/s);
+  assert.match(page.element.textContent, /Mappleton/);
+});
