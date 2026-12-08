@@ -49,7 +49,7 @@ export const EXAM_TEXT = Object.freeze({
   enlarge: "Enlarge the picture",
   // WP-153i (A-035): data-response questions; real data is drawn from the checked library with its source
   data: "Data question",
-  illustrative: "Illustrative data: the figures are made up for practice, not real",
+  illustrative: "Illustrative figures: simplified or made up for practice, not checked data",
   close: "Close",
   another: "Another question on this topic",
   back: "Back to Learn and Revise",
@@ -131,7 +131,8 @@ export function createExamPage({ api, doc = document, failed = () => "", onExit 
 
   function figure(f) {
     const box = make(doc, "figure", { className: "exam-figure" });
-    box.append(make(doc, "figcaption", { text: f.title }));
+    // a dataset graph carries its own title, so the caption isn't repeated
+    if (!f.graph) box.append(make(doc, "figcaption", { text: f.title }));
     if (f.illustrative) box.append(make(doc, "p", { className: "exam-past", text: EXAM_TEXT.illustrative }));
     if (f.graph) {
       const g = renderGraphs(doc, [f.graph]);
