@@ -541,6 +541,14 @@ Build spec generated from master specification **v3.7** (31 October 2026). Curre
 3. **Not in flashcards (3B):** a quiz question with a graph doesn't become a tutor's flashcard.
 4. **Drawings split out (4A):** the labelled-drawings trial (A-033 §5) moves to its own package with drawings in chats (WP-153j).
 
+### A-037: How quiz calculations are marked
+**Decided:** 8 December 2026 (owner: options 1A and 2A, after the WP-153b live check). **Changes:** A-028 (quiz marking in code).
+
+1. **His final answer:** the marker reads the number after his last "=" (or "≈", "→") and his last number, so working, spaces, words and % signs around it don't matter; the route he takes isn't checked.
+2. **Units (1A):** a right number keeps its mark when the unit is missing or different, with a reminder of the unit.
+3. **Fractions and decimals (2A):** a fraction of whole numbers given as his final answer counts as its value (1/2 = 0.5). A decimal given for a percentage (0.5 for 50%) is wrong, with the percentage shown.
+4. For a question about a fall, a negative change is also right.
+
 ## Folded into the build spec
 
 | Amendment | Decision | Now in |

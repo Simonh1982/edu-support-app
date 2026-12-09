@@ -10,7 +10,7 @@ import { makeEvent } from '../server/storage/records.js';
 import { createMockAi } from '../server/ai/mock.js';
 import { matchApiRoute, handleApi } from '../server/api.js';
 import { checkQuestion, loadBanks, clearBankCache } from '../server/domain/banks.js';
-import { shortCorrect, numberIn, pickFromTopic, pickMixed, MARK_SYSTEM } from '../server/domain/quiz.js';
+import { shortCorrect, numberIn, answerNumbers, answerParts, unitShown, CALC_MESSAGES, pickFromTopic, pickMixed, MARK_SYSTEM } from '../server/domain/quiz.js';
 import { createQuizPage, quizSummary, verdict, QUIZ_TEXT } from '../web/quiz.js';
 import { learnStart, LEARN_TEXT } from '../web/learn-parts.js';
 
@@ -379,4 +379,63 @@ test('WP-153b: the quiz screen draws a data question\'s graph under the prompt',
   page.show({ quiz: { id: 'quiz_1', scope: 'topic', title: 'Coasts' }, items: [{ questionId: 'g1', topicId: 't', type: 'mcq', prompt: 'Using the graph, which site retreats fastest?', options: ['Barmston', 'Mappleton', 'Hornsea', 'Withernsea'], marks: 1, askConfidence: false, graph }] });
   assert.match(page.element.textContent, /Using the graph, which site retreats fastest\?.*Cliff retreat at four Holderness sites/s);
   assert.match(page.element.textContent, /Mappleton/);
+});
+
+test('calculations (live check, 8 Dec): his final answer is found wherever he puts it, with or without working, spaces or commas; numbers in his working are not his answer', async () => {
+  const has = (text, n) => answerNumbers(text).includes(n);
+  for (const t of ['0.797-0.491=0.306', '0.797 − 0.491 = 0.306', '0.797-0.491 = 0.306', '0.306', 'about 0.306 (0.797 − 0.491)', 'In 2023 it had risen by 0.306', '= 0.306']) assert.ok(has(t, 0.306), t);
+  assert.ok(has('(27,772 − 4,571) ÷ 27,772 × 100 = 83.5%', 83.5));
+  assert.ok(has('64 x 0.4286 = 27.43 s; 240 / 27.43 = 8.75, so 8 complete plays', 8));
+  assert.ok(has('151,200samples', 151200));
+  assert.ok(has('−0.7 °C', -0.7));
+  assert.equal(numberIn('0.797-0.491'), 0.797);
+  assert.ok(!has('0.797 - 0.491', -0.491), 'a minus between numbers is a subtraction');
+  assert.ok(!has('0.797 − 0.491 = 0.306', 0.797) && !has('0.797 − 0.491 = 0.306', 0.491), 'working numbers are not his answer');
+  assert.deepEqual(answerNumbers('no idea'), []);
+  // end to end: working accepted; a fall given as a negative change is right; a wrong answer stays wrong
+  const s = await setup();
+  try {
+    const bank = JSON.parse(JSON.stringify(BANK));
+    bank.topics[1].questions = [
+      { id: 'geo-2b-6-c01', type: 'calculation', prompt: 'A cliff top was 0.797 km from a road in 1990 and 0.491 km in 2023. By how much did the distance fall?', answer: { value: 0.306, tolerance: 0.001, unit: 'km' }, working: '0.797 − 0.491 = 0.306', marks: 1, explanation: 'Subtract.' },
+      { id: 'geo-2b-6-c02', type: 'calculation', prompt: 'A cliff retreats 7.2 m in 4 years. Mean rate?', answer: { value: 1.8, tolerance: 0.05, unit: 'm per year' }, marks: 1, explanation: 'Divide.' },
+      { id: 'geo-2b-6-c03', type: 'calculation', prompt: 'A spit grows 7.2 m in 4 years. Mean rate?', answer: { value: 1.8, tolerance: 0.05, unit: 'm per year' }, marks: 1, explanation: 'Divide.' },
+    ];
+    await writeFile(path.join(s.dir, 'curriculum', 'geo', 'question-bank', 'geo-2b.json'), JSON.stringify(bank));
+    clearBankCache();
+    const { quiz, items } = (await s.call('POST', '/api/quizzes', { scope: 'topic', id: 'geo-2b-6' })).body;
+    const mark = async (id, answer) => (await s.call('POST', `/api/quizzes/${quiz.id}/answers`, { questionId: id, answer })).body.result.correct;
+    assert.equal(items.length, 3);
+    assert.equal(await mark('geo-2b-6-c01', '-0.306'), true, 'a fall as a negative change');
+    assert.equal(await mark('geo-2b-6-c02', '7.2/4=1.8'), true);
+    assert.equal(await mark('geo-2b-6-c03', '-1.8'), false, 'a negative rate is wrong when the question asks for no fall');
+  } finally { await s.done(); }
+});
+
+test('calculations (owner\'s choices 1A, 2A): a fraction as the final answer counts as its value; a missing or different unit keeps the mark with a reminder; a decimal for a percentage is wrong, with the percentage shown', async () => {
+  for (const t of ['1/2', '½', '300/600 = 1/2', '= 1 / 2']) assert.ok(answerNumbers(t).includes(0.5), t);
+  assert.ok(!answerNumbers('7.2/4').includes(1.8), 'only fractions of whole numbers');
+  assert.ok(!answerNumbers('300/600 x 100').includes(0.5), 'a fraction in his working is not his answer');
+  const shown = (unit, text) => unitShown(unit, answerParts(text).at(-1));
+  for (const [u, t] of [['%', '50%'], ['%', '= 50% decrease'], ['%', '50 per cent'], ['percentage points', '32.5 pp'], ['m per year', '1.8 metres a year'], ['m per year', '1.8m/yr'], ['US$ billion', '$69.8 billion'], ['US$ billion', '69.8 billion dollars'], ['£', '£12'], ['°C', '10.4 degrees'], ['% of GDP', '4.4%'], ['times', '33.3'], ['per 1,000', '20']]) assert.ok(shown(u, t), `${u}: ${t}`);
+  for (const [u, t] of [['%', '50'], ['percentage points', '32.5%'], ['m per year', '1.8 m'], ['°C', '10.4']]) assert.ok(!shown(u, t), `${u}: ${t}`);
+  const s = await setup();
+  try {
+    const bank = JSON.parse(JSON.stringify(BANK));
+    const pct = (id) => ({ id, type: 'calculation', prompt: 'A beach was 600 m wide and is now 300 m. What is the percentage decrease?', answer: { value: 50, tolerance: 0.5, unit: '%' }, marks: 1, explanation: 'Change ÷ start × 100.' });
+    bank.topics[1].questions = [pct('geo-2b-6-p01'), pct('geo-2b-6-p02'), pct('geo-2b-6-p03'),
+      { id: 'geo-2b-6-p04', type: 'calculation', prompt: 'What share of the beach is left, as a decimal?', answer: { value: 0.5, tolerance: 0.001 }, marks: 1, explanation: 'New ÷ old.' }];
+    await writeFile(path.join(s.dir, 'curriculum', 'geo', 'question-bank', 'geo-2b.json'), JSON.stringify(bank));
+    clearBankCache();
+    const { quiz } = (await s.call('POST', '/api/quizzes', { scope: 'topic', id: 'geo-2b-6' })).body;
+    const mark = async (id, answer) => (await s.call('POST', `/api/quizzes/${quiz.id}/answers`, { questionId: id, answer })).body.result;
+    let r = await mark('geo-2b-6-p01', '50');
+    assert.deepEqual([r.correct, r.feedback], [true, CALC_MESSAGES.unit('%')]);
+    r = await mark('geo-2b-6-p02', '(100/600)x300 = 50% decrease');
+    assert.deepEqual([r.correct, r.feedback], [true, undefined]);
+    r = await mark('geo-2b-6-p03', '0.5');
+    assert.deepEqual([r.correct, r.feedback], [false, 'As a percentage, that is 50%.']);
+    r = await mark('geo-2b-6-p04', '300/600 = 1/2');
+    assert.equal(r.correct, true);
+  } finally { await s.done(); }
 });
