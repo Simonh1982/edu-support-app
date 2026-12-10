@@ -549,6 +549,16 @@ Build spec generated from master specification **v3.7** (31 October 2026). Curre
 3. **Fractions and decimals (2A):** a fraction of whole numbers given as his final answer counts as its value (1/2 = 0.5). A decimal given for a percentage (0.5 for 50%) is wrong, with the percentage shown.
 4. For a question about a fall, a negative change is also right.
 
+### A-038: The checked picture library
+**Decided:** 9–10 December 2026 (owner: option 2, a checked library of openly licensed photos, instead of AI-generated drawings; rules reviewed 10 December). **Changes:** A-033 §5 and A-036 §4 (no AI-drawn pictures in chats). **Workplan:** WP-153j.
+
+1. **The library:** photos of real places and landforms, openly licensed (Creative Commons or public domain), mainly from Geograph and Wikimedia Commons. Each is chosen by Claude and approved by the owner from a contact sheet, and kept privately with the curriculum (`curriculum/<qual>/pictures/<id>.json` and the image, at most 1.5 MB) with its caption, place, topics, key words, photographer, source page and licence. A picture whose licence allows no changes (ND) is only ever shown as it is. It grows subject by subject as private packages, starting with Coasts.
+2. **The tutor's look-up:** a read-only tool, `find_pictures`, searches the library by place or feature words (at most three look-ups a reply). The tutor names a picture by its id; the app shows the library's own caption and credit, never the tutor's. Pictures from anywhere else are never shown or linked.
+3. **When:** in every chat route, at most two pictures a reply, only when seeing it helps (what a landform or place looks like, a case study); the reply says what to notice. Captions only name the place and feature; they never explain how it formed.
+4. **Not a leak in itself:** a photo can't answer his question, so the live check goes on judging only the tutor's words.
+5. **On the page:** each picture under the reply, with its caption, a credit line (photographer or "photographer not named", the site linked, the licence linked) and Enlarge, which opens it full size.
+6. Pictures are saved with the reply's AI turn (caption and credit only; none for a level 2 or 3 message or the fixed fallback reply) and are never in the snapshot.
+
 ## Folded into the build spec
 
 | Amendment | Decision | Now in |

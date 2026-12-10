@@ -139,6 +139,8 @@ export function parseTutorReply(text) {
     mark: parsed.mark && typeof parsed.mark === 'object' ? parsed.mark : null,
     // WP-153 (A-033): graphs for the page to draw, as the tutor describes them (checked by server/ai/graphs.js)
     graphs: Array.isArray(parsed.graphs) ? parsed.graphs.slice(0, 4) : [],
+    // WP-153j (A-038): library pictures to show, by id (checked by server/domain/pictures.js)
+    pictures: Array.isArray(parsed.pictures) ? parsed.pictures.slice(0, 4) : [],
   };
 }
 

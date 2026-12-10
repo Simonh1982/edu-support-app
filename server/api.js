@@ -23,6 +23,7 @@ import { deleteItem } from './domain/deletion.js';
 import { getSettings, updateSettings } from './domain/settings.js';
 import { startQuiz, getQuiz, answerQuiz, quizOptions } from './domain/quiz.js';
 import { examQuestions, startExam, getExam, answerExam, examFigure } from './domain/exam.js';
+import { pictureFile } from './domain/pictures.js';
 import { surpriseMe, mockTopics } from './domain/revision.js';
 import { listFlashcards, flashcardTopics, createFlashcard, updateFlashcard, reviewFlashcard } from './domain/flashcards.js';
 
@@ -91,6 +92,8 @@ export const API_ROUTES = Object.freeze([
   route('POST', `/api/exams/${ID}/answer`, 'answerExam'),
   // WP-157: a past-paper figure's picture, as base64 JSON (learner only)
   route('GET', `/api/exams/${ID}/figure`, 'examFigure'),
+  // WP-153j (A-038): a library picture shown in a chat, as base64 JSON (learner only)
+  route('GET', `/api/pictures/${ID}`, 'pictureFile'),
   // WP-155 (A-031): Surprise me, and the topics to tick for a mock (?qual= for a mock with no subject)
   route('GET', '/api/revision/surprise', 'surpriseMe'),
   route('GET', `/api/revision/mocks/${ID}`, 'mockTopics'),
@@ -298,6 +301,9 @@ const HANDLERS = {
   },
   async examFigure({ store, params: [id], ctx }) {
     return { status: 200, body: await examFigure(store, id, ctx) };
+  },
+  async pictureFile({ store, params: [id], ctx }) {
+    return { status: 200, body: await pictureFile(store, id, ctx) };
   },
   async answerExam({ store, params: [id], body, ctx }) {
     return { status: 200, body: await answerExam(store, id, object(body), ctx) };

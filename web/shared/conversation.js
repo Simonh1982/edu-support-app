@@ -163,6 +163,8 @@ export function turnFromReply(turn, { learnerText = null } = {}) {
     sources: cardsFrom(turn.sources),
     // WP-153a (A-033): the graphs drawn with the reply (web/graph.js checks each one before drawing it)
     graphs: graphsFrom(turn.graphs),
+    // WP-153j (A-038): library photos shown with the reply (caption and credit only)
+    pictures: picturesFrom(turn.pictures),
     planAdds: planAddsFrom(turn.planAdds),
     // WP-119b (A-023 §4): the question card this reply set, and the mark for the answer it replied to
     question: questionFrom(turn.question),
@@ -171,6 +173,10 @@ export function turnFromReply(turn, { learnerText = null } = {}) {
   };
 }
 
+const picturesFrom = (list) => (Array.isArray(list)
+  ? list.filter((p) => p && typeof p.id === "string" && typeof p.title === "string").slice(0, 2)
+    .map((p) => ({ id: p.id, title: p.title, credit: p.credit && typeof p.credit === "object" ? { ...p.credit } : null }))
+  : []);
 const graphsFrom = (list) => (Array.isArray(list) ? list.filter((g) => g && typeof g === "object").slice(0, 2) : []);
 
 function questionFrom(q) {
@@ -192,6 +198,7 @@ export function turnsFromServer(conversation) {
       wellbeingLevel: Number.isInteger(t.wellbeingLevel) ? t.wellbeingLevel : null,
       sources: cardsFrom(t.sources),
       graphs: graphsFrom(t.graphs),
+      pictures: picturesFrom(t.pictures),
       planAdds: planAddsFrom(t.planAdds),
       question: questionFrom(t.question),
       questionAnswered: t.questionAnswered === true,
