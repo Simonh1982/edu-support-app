@@ -5,10 +5,12 @@ import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { topicExtract, TOPIC_ID_PATTERN, stringList } from '../curriculum.js';
 import { findData } from '../domain/datasets.js';
+import { findPictures, PICTURE_ID_PATTERN } from '../domain/pictures.js';
 
 export const READ_CURRICULUM = 'read_curriculum';
 export const READ_NOTEBOOK = 'read_notebook';
 export const READ_DATA = 'read_data';
+export const FIND_PICTURES = 'find_pictures';
 export const NOTEBOOK_DIR = 'notebook';
 export const MAX_NOTEBOOK_ENTRIES = 20;
 export const MAX_NOTEBOOK_FILES = 500;
@@ -171,11 +173,50 @@ export function readDataTool({ getDatasets, scope = {} }) {
   };
 }
 
+/**
+ * WP-153j (A-038): find_pictures finds owner-approved photos in the picture library (getPictures() → Map, or null).
+ */
+export const FIND_PICTURES_LIMIT = 3;
+export const FIND_PICTURES_STOP = 'You have already looked in the picture library enough for this reply. Don\'t call find_pictures '
+  + 'again: write your reply now, with a picture id you have already seen (or none).';
+
+export function findPicturesTool({ getPictures, scope = {} }) {
+  let calls = 0;
+  return {
+    name: FIND_PICTURES,
+    description: 'Find checked photos in the app\'s picture library (for example a landform or a case-study place), to show '
+      + 'with your reply. Give a query (place or feature words) to search, an id to see one picture, or nothing for the '
+      + 'pictures on the current topics. Read-only.',
+    parameters: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'Optional: words to search for, for example "Durdle Door arch".' },
+        id: { type: 'string', description: 'Optional: one picture\'s id.' },
+      },
+      additionalProperties: false,
+    },
+    handler: async (args) => {
+      calls += 1;
+      if (calls > FIND_PICTURES_LIMIT) return { error: FIND_PICTURES_STOP };
+      const byId = await getPictures();
+      if (!byId) return { error: "The picture library isn't available yet." };
+      return findPictures(byId, args || {}, scope);
+    },
+    describe: (args, value) => {
+      const id = typeof args?.id === 'string' && PICTURE_ID_PATTERN.test(args.id.trim()) ? args.id.trim() : null;
+      const ask = id ? `id ${id}` : typeof args?.query === 'string' && args.query.trim() ? `query ${args.query.trim().split(/\s+/).length} words` : 'list';
+      const got = value?.error ? (value.error === FIND_PICTURES_STOP ? 'stopped' : 'error') : Array.isArray(value?.pictures) ? `${value.pictures.length} found` : 'picture';
+      return `${ask}: ${got}`;
+    },
+  };
+}
+
 /** The read tools for one request. scope: { taskId?, topicIds? }, set by the route. */
-export function createReadTools({ getCurriculum, getStorageDir, getDatasets = null, scope = {} }) {
+export function createReadTools({ getCurriculum, getStorageDir, getDatasets = null, getPictures = null, scope = {} }) {
   return [
     readCurriculumTool({ getCurriculum }),
     readNotebookTool({ getStorageDir, scope }),
     ...(getDatasets ? [readDataTool({ getDatasets, scope })] : []),
+    ...(getPictures ? [findPicturesTool({ getPictures, scope })] : []),
   ];
 }

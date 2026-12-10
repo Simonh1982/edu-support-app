@@ -223,7 +223,7 @@ export async function askChecker({
 }
 
 // WP-147: a planning reply's offers to add his own words travel with the reply that is shown
-const shown = (a) => ({ reply: a.reply, taskSpecific: a.taskSpecific === true, model: a.model, planAdds: Array.isArray(a.planAdds) ? a.planAdds : [], question: a.question ?? null, mark: a.mark ?? null, graphs: Array.isArray(a.graphs) ? a.graphs : [] });
+const shown = (a) => ({ reply: a.reply, taskSpecific: a.taskSpecific === true, model: a.model, planAdds: Array.isArray(a.planAdds) ? a.planAdds : [], question: a.question ?? null, mark: a.mark ?? null, graphs: Array.isArray(a.graphs) ? a.graphs : [], pictures: Array.isArray(a.pictures) ? a.pictures : [] });
 
 /**
  * Check a reply; write it again once if it fails; then fall back to fixed questions.
@@ -262,5 +262,5 @@ export async function liveCheck({
   }
   const reply = FALLBACK_REPLIES[ROUTES.includes(route) ? route : 'research'] ?? FALLBACK_REPLIES.research;
   log.log('[check] questions-only reply shown');
-  return { answer: { reply, taskSpecific: false, model: answer.model, ms, graphs: [] }, checkResult: 'fallback', checks };
+  return { answer: { reply, taskSpecific: false, model: answer.model, ms, graphs: [], pictures: [] }, checkResult: 'fallback', checks };
 }

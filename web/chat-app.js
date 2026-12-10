@@ -31,6 +31,7 @@ import { createTopicNotes, TOPIC_TEXT } from "./chat-topic.js";
 import { createCaptureScreen, resizeImage } from "./capture.js";
 import { createNotebook } from "./notebook.js";
 import { renderGraphs } from "./graph.js";
+import { createChatPictures } from "./chat-pictures.js";
 
 const ROLE = "learner";
 const READY_STATES = new Set(["ready", "readyNoAi"]);
@@ -151,6 +152,8 @@ export function initChat({ doc = document, win = window } = {}) {
     // WP-117b: the task panel's drafts list shows the new feedback too
     onReviewed: (taskId) => { if (panelTask === taskId) panel?.refreshDrafts?.(); loadMenu(); },
   });
+  // WP-153j (A-038): library photos under a reply
+  const pictures = createChatPictures({ doc, api, onChange: () => render() });
   const sources = createSourceCards({
     doc, api, isReady: () => ready, onChange: () => render(), onSignedOut: () => signedOut(), onUnreachable: () => wakeAgain(),
     onSaved: () => { loadMenu(); if (panelTask) panel?.refresh(); },
@@ -472,6 +475,8 @@ export function initChat({ doc = document, win = window } = {}) {
     // WP-153 (A-033): graphs the page draws from the reply's figures
     const graphs = renderGraphs(doc, turn.graphs);
     if (graphs) tutor.append(graphs);
+    const photos = pictures.render(turn);
+    if (photos) tutor.append(photos);
     // WP-119b (A-023 §4): the question card this reply set
     if (turn.question) {
       const q = turn.question;

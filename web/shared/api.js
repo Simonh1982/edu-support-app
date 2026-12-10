@@ -151,6 +151,7 @@ export function createApi({
     startExam: (body) => call("api/exams", { method: "POST", body }),
     getExam: (id) => call(`api/exams/${encodeURIComponent(id)}`),
     examFigure: (id) => call(`api/exams/${encodeURIComponent(id)}/figure`),
+    picture: (id) => call(`api/pictures/${encodeURIComponent(id)}`),
     // WP-154 (A-032): flashcards
     listFlashcards: (topicId) => call(`api/flashcards?topicId=${encodeURIComponent(topicId)}`),
     flashcardTopics: () => call("api/flashcards/topics"),

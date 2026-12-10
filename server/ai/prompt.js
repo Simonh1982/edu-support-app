@@ -66,7 +66,7 @@ export const PRESENTATION_WORDINGS = Object.freeze({
 
 export const REPLY_CONTRACT = 'Reply with a single JSON object and nothing else: '
   + '{"reply": "…", "replyType": "hint|breakdown|pointer|explanation|clarification|summary|feedback|other", '
-  + '"taskSpecific": true or false, "wellbeingLevel": 0 to 3, "sources": [], "graphs": []}';
+  + '"taskSpecific": true or false, "wellbeingLevel": 0 to 3, "sources": [], "graphs": [], "pictures": []}';
 
 const NOTE_AUTHORS = new Set(['learner', 'ai', 'source']);
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
