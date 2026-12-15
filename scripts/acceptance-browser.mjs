@@ -193,7 +193,7 @@ const MEASURE = (minTap) => {
       }
       return r.height < minTap - 0.5 || r.width < minTap - 0.5;
     }).map(name);
-  const tasksListed = document.querySelectorAll('.menu-item[data-kind="task"]').length;
+  const tasksListed = document.querySelectorAll('.task-card').length;
   const heading = [...document.querySelectorAll('h1')].filter(visible).map((h) => h.textContent.trim().slice(0, 40))[0] ?? null;
   const send = document.getElementById('send')?.getBoundingClientRect();
   return { tasksListed, send: send ? [Math.round(send.width), Math.round(send.height)] : null, heading, menuOpen: document.getElementById('menu-open')?.getAttribute('aria-expanded') === 'true', overflow: document.documentElement.scrollWidth > vw + 1, wide, small: [...new Set(small)].slice(0, 10), smallCount: small.length };
@@ -201,22 +201,19 @@ const MEASURE = (minTap) => {
 
 async function openScreen(page, screen, ids) {
   const foot = async (kind) => { await page.click('#menu-open'); await page.click(`[data-foot="${kind}"]`); };
-  if (screen === 'home') { await page.click('#menu-open'); await page.click('text=New chat').catch(() => {}); }
+  // WP-159 (A-039 §2): Today is home; the four places are the bottom bar; the menu holds the chats
+  const place = (p) => page.click(`#tabbar [data-place="${p}"]`);
   if (screen === 'menu') { await page.click('#menu-open'); }
-  if (screen === 'all-tasks') { await page.click('#menu-open'); await page.locator('.menu-more').first().click(); }
+  if (screen === 'all-tasks') await place('tasks');
+  if (screen === 'chat') { await page.click('#menu-open'); await page.locator('.menu-item[data-kind="chat"]').first().click(); }
+  if (screen === 'task') { await place('tasks'); await page.locator('.task-card').first().click(); }
   if (screen === 'chat' || screen === 'task') {
-    await page.click('#menu-open');
-    const kind = screen === 'chat' ? 'chat' : 'task';
-    const section = screen === 'chat' ? 'chats' : 'tasks';
-    const item = page.locator(`.menu-item[data-kind="${kind}"]`).first();
-    if (!(await item.isVisible().catch(() => false))) await page.click(`[data-section="${section}"]`).catch(() => {});
-    await item.click();
     // WP-153a: the sample reply's graph must be drawn (stops the check if it isn't)
     if (screen === 'chat') await page.waitForSelector('.graph svg rect', { timeout: 15000 });
   }
   if (screen === 'quiz' || screen === 'quiz-result') {
     // WP-151: a topic quiz from Revise this topic; then a written answer checked
-    await page.click('button.chip:has-text("Learn and revise")');
+    await place('learn');
     await page.click('.learn-choose summary');
     await page.selectOption('#learn-subject', 'geo');
     await page.waitForSelector('#learn-topic');
@@ -235,7 +232,7 @@ async function openScreen(page, screen, ids) {
   }
   if (screen === 'flashcards') {
     // WP-154: Flashcards from Revise this topic; a card with its answer showing
-    await page.click('button.chip:has-text("Learn and revise")');
+    await place('learn');
     await page.click('.learn-choose summary');
     await page.selectOption('#learn-subject', 'geo');
     await page.waitForSelector('#learn-topic');
@@ -249,7 +246,7 @@ async function openScreen(page, screen, ids) {
   }
   if (screen === 'exam' || screen === 'exam-result' || screen === 'exam-picture') {
     // WP-152: an exam question from Revise this topic (the one with a figure table); then marked
-    await page.click('button.chip:has-text("Learn and revise")');
+    await place('learn');
     await page.click('.learn-choose summary');
     await page.selectOption('#learn-subject', 'geo');
     await page.waitForSelector('#learn-topic');
@@ -268,7 +265,7 @@ async function openScreen(page, screen, ids) {
   }
   if (screen === 'learn-revise') {
     // WP-150: the Learn and Revise card, a topic, Revise this topic, Review the topic (the blurt card)
-    await page.click('button.chip:has-text("Learn and revise")');
+    await place('learn');
     await page.click('.learn-choose summary');
     await page.selectOption('#learn-subject', 'geo');
     await page.waitForSelector('#learn-topic');
@@ -277,7 +274,8 @@ async function openScreen(page, screen, ids) {
     await page.click('#learn-review');
     await page.waitForSelector('#learn-blurt');
   }
-  if (screen === 'notebook' || screen === 'files') await foot(screen);
+  if (screen === 'notebook') await place('notebook');
+  if (screen === 'files') await foot(screen);
   if (screen === 'settings') { await foot('settings'); await page.evaluate(() => document.querySelectorAll('details.settings-fold').forEach((d) => { d.open = true; })); }
   await page.waitForTimeout(700);
 }

@@ -130,6 +130,8 @@ test('chats are labelled Learn or Revise (C1); chat names on a task say revise',
   assert.equal(HELP_LABELS.learn, 'Learn');
   assert.equal(MENU_TEXT.chipLearn, 'Learn and revise');
   assert.deepEqual(MENU_TEXT.routeWord, { learn: 'Learn', revise: 'Revise' });
-  assert.match(read('web/side-menu.js'), /MENU_TEXT\.routeWord\[c\.route\] \?\? MENU_TEXT\.noTask/);
+  // WP-159: the menu names every chat's kind of help, Learn and Revise included
+  assert.equal(MENU_TEXT.kindWord.revise, 'Revise');
+  assert.match(read('web/side-menu.js'), /MENU_TEXT\.kindWord\[c\.route\] \?\? \(c\.taskId \? "" : MENU_TEXT\.noTask\)/);
   assert.equal(chatName({ route: 'revise' }, { title: 'Hazard profiles essay' }), 'Hazard profiles essay – revise');
 });

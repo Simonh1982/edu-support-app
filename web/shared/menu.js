@@ -22,6 +22,8 @@ export const MENU_TEXT = Object.freeze({
   noTask: "no task",
   // WP-150 (C1): Learn and Revise chats say which they are, instead of "no task"
   routeWord: Object.freeze({ learn: "Learn", revise: "Revise" }),
+  // WP-159: under a chat's name in the menu, the kind of help (the group heading already says when)
+  kindWord: Object.freeze({ research: "Research", plan: "Plan", review: "Review", learn: "Learn", revise: "Revise" }),
   noChats: "No chats yet",
   noTopics: "No topics yet",
   notLinked: "Not linked to a task",
@@ -45,7 +47,22 @@ export const MENU_TEXT = Object.freeze({
   menuEmpty: "Your chats, tasks and topics appear here.",
   // WP-122: the side menu's delete buttons ("Delete <name>")
   deleteLabel: "Delete",
+  // WP-159 (A-039 §2): the four places, chat groups, the Tasks page and the back arrow
+  places: "Main places",
+  today: "Today",
+  tasksPlace: "Tasks",
+  learnPlace: "Learn & revise",
+  back: "Back",
+  chatGroups: Object.freeze({ today: "Today", week: "This week", earlier: "Earlier" }),
+  taskGroups: Object.freeze({ overdue: "Overdue", week: "This week", later: "Later" }),
+  searchGroups: Object.freeze({ chats: "Chats", tasks: "Tasks", topics: "Topics" }),
+  noResults: "Nothing matches.",
 });
+
+// WP-159 (A-039 §2): the four places, in the bottom bar (phone) and at the top of the menu (laptop)
+export const PLACES = Object.freeze(["today", "tasks", "learn", "notebook"]);
+// where the back arrow goes when there is no earlier page in this visit
+export const BACK_TO = Object.freeze({ chat: "today", new: "today", task: "tasks", topic: "learn", quiz: "learn", exam: "learn", flashcards: "learn", files: "today", settings: "today" });
 
 // The tutor's state as a dot and a word (A-013 §2): green, amber or red, always with the word.
 export const STATUS = Object.freeze({
@@ -163,3 +180,34 @@ export function dueLabel(deadline, now = new Date()) {
 export function statusOf(panel) {
   return STATUS[panel] ?? STATUS.waking;
 }
+
+/** WP-159: chats grouped by when they were last used, in UK time: Today, This week (1–6 days), Earlier. */
+export function chatGroups(chats, now = new Date()) {
+  const today = ukDay(now);
+  const out = { today: [], week: [], earlier: [] };
+  for (const c of chats) {
+    const at = new Date(c.updatedAt ?? "");
+    const d = Number.isNaN(at.getTime()) ? Infinity : daysBetween(today, ukDay(at));
+    (d <= 0 ? out.today : d < 7 ? out.week : out.earlier).push(c);
+  }
+  return ["today", "week", "earlier"].map((key) => ({ key, label: MENU_TEXT.chatGroups[key], chats: out[key] })).filter((g) => g.chats.length);
+}
+
+/** WP-159: open tasks grouped by due date: Overdue, This week (today to 6 days), Later (or no date). */
+export function taskGroups(tasks, now = new Date()) {
+  const today = ukDay(now);
+  const out = { overdue: [], week: [], later: [] };
+  for (const t of tasks) {
+    const ok = typeof t.deadline === "string" && /^\d{4}-\d{2}-\d{2}$/.test(t.deadline);
+    const d = ok ? daysBetween(t.deadline, today) : Infinity;
+    (d < 0 ? out.overdue : d < 7 ? out.week : out.later).push(t);
+  }
+  return ["overdue", "week", "later"].map((key) => ({ key, label: MENU_TEXT.taskGroups[key], tasks: out[key] })).filter((g) => g.tasks.length);
+}
+
+/** WP-159: Today's cards: the open tasks due soonest (at most n) and the chat used most recently. */
+export function todayCards(menu, n = 3) {
+  const { chats, open } = menuLists(menu);
+  return { due: open.slice(0, n), last: chats[0] ?? null };
+}
+

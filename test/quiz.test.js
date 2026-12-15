@@ -309,7 +309,7 @@ test('live check fixes (3 Dec): sleep is noticed and every part of the page wake
   assert.match(app, /if \(els\.view\.scrollHeight - els\.view\.clientHeight <= 240 \|\| els\.view\.scrollTop < 24\) setTopAway\(false\);/);
   assert.ok(app.indexOf('let wakingNow') < app.indexOf('startSession(pass);'), 'declared before the session starts (no white screen)');
   assert.match(read('web/index.html'), /<button type="button" class="tutor-check" id="tutor-check"/);
-  assert.match(read('web/side-menu.js'), /make\(doc, "button", \{ className: "menu-brand"[\s\S]*?brand\.addEventListener\("click", \(\) => onNewChat\(\)\)/);
+  assert.match(read('web/side-menu.js'), /make\(doc, "button", \{ className: "menu-brand"[\s\S]*?brand\.addEventListener\("click", \(\) => onPlace\("today"\)\)/);
 });
 
 test('short answers (live check, 3 Dec): the right term with a word or two around it is right; a right term given with a wrong one is not, and he is told why', async () => {

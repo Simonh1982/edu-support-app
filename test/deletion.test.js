@@ -5,6 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, writeFile, unlink, readdir, rm } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { makeEvent } from '../server/storage/records.js';
@@ -157,13 +158,15 @@ test('the page: one dialog says what goes and what stays, focus starts on Keep i
   await els['delete-confirm'].listeners.click();
   assert.deepEqual(sent, [{ type: 'chat', id: 'conv_1' }]);
   assert.deepEqual(done, [{ type: 'chat', id: 'conv_1', taskId: null, message: 'Removed from the app.' }]);
-  // the side menu: a delete button beside each chat and task, never topics
+  // the side menu: a delete button beside each chat (WP-159: tasks have theirs on the Tasks page), never topics
   const root = new El('nav');
   const asked = [];
   const side = createSideMenu({ doc, root, onDelete: (kind, id, title) => asked.push([kind, id, title]), now: () => new Date('2026-12-01T12:00:00Z') });
   side.setMenu({ subjects: [], chats: [{ id: 'conv_1', name: 'Coasts', route: 'research', taskId: null, topicIds: [], updatedAt: '2026-12-01T10:00:00Z' }], tasks: [{ id: 't_1', title: 'Holderness coast essay', stage: 'planning', topicIds: [] }], topics: [] });
   const bins = root.all((e) => e.className === 'menu-delete');
-  assert.deepEqual(bins.map((b) => b.attributes['aria-label']), ['Delete Coasts', 'Delete Holderness coast essay']);
-  bins[1].listeners.click();
-  assert.deepEqual(asked, [['task', 't_1', 'Holderness coast essay']]);
+  assert.deepEqual(bins.map((b) => b.attributes['aria-label']), ['Delete Coasts']);
+  bins[0].listeners.click();
+  assert.deepEqual(asked, [['chat', 'conv_1', 'Coasts']]);
+  // WP-159 (owner's choice 4B): the Tasks page keeps a bin beside each task, through the same dialog
+  assert.match(readFileSync(new URL('../web/chat-app.js', import.meta.url), 'utf8'), /deleter\?\.ask\(\{ type: "task", id: t\.id, name: t\.title, opener: del \}\)/);
 });

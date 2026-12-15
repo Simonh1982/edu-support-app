@@ -82,6 +82,10 @@ test('chat names: from the task for a task chat; the AI\'s or his for others; a 
   assert.equal(chatName({ route: 'plan' }, { title: 'Invented coast essay' }), 'Invented coast essay – plan');
   assert.equal(chatName({ route: 'learn', name: { value: 'Osmosis', author: 'ai' } }), 'Osmosis');
   assert.match(chatName({ route: 'learn', createdAt: '2026-11-17T10:00:00Z' }), /^Chat, 17 Nov$/);
+  // WP-159: a Learn or Revise chat with no name is named after its topic; the date only as a last resort
+  assert.equal(chatName({ route: 'revise', createdAt: '2026-11-17T10:00:00Z' }, null, 'Coastal management'), 'Coastal management – revise');
+  assert.equal(chatName({ route: 'learn' }, null, 'Wave types'), 'Wave types – learn');
+  assert.match(chatName({ route: 'research', createdAt: '2026-11-17T10:00:00Z' }, null, 'Wave types'), /^Chat, 17 Nov$/, 'other routes keep the date');
   assert.equal(parseName('{"title": "“Longshore drift explained.”"}'), 'Longshore drift explained');
   assert.equal(parseName('nonsense'), null);
 });

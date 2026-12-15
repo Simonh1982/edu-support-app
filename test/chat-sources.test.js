@@ -126,7 +126,7 @@ test("the help chip is a menu of the kinds of help, and the page has no thumbs (
   }
   const app = read("web/chat-app.js");
   assert.match(app, /if \(pendingRoute\) return pendingRoute;\n    if \(view\.kind === "task"\)/, "a chosen kind wins over the task's stage");
-  assert.match(app, /if \(taskId\) \{ conv = null; side\.setFocus\(\{ kind: "task", id: taskId \}\); show\(\{ kind: "task", id: taskId \}\); \} else newChat\(\);/, "another kind starts a new chat on the same task");
+  assert.match(app, /if \(taskId\) \{ conv = null; show\(\{ kind: "task", id: taskId \}\); \} else newChat\(\);/, "another kind starts a new chat on the same task");
   for (const file of ["web/index.html", "web/chat-app.js", "web/chat-sources.js", "web/chat-cards.js"]) {
     assert.doesNotMatch(read(file), /thumb|rateTurn|helpful/i, file);
     assert.doesNotMatch(read(file), /innerHTML|\bconfirm\s*\(/, file);

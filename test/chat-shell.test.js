@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { MENU_SHOW, MENU_TEXT, cleanMenu, menuLists, focusLists, dueLabel, whenLabel, statusOf } from "../web/shared/menu.js";
+import { MENU_SHOW, MENU_TEXT, PLACES, BACK_TO, cleanMenu, menuLists, focusLists, dueLabel, whenLabel, statusOf, chatGroups, taskGroups, todayCards } from "../web/shared/menu.js";
 import { createSideMenu } from "../web/side-menu.js";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
@@ -99,52 +99,62 @@ test("a task shows its subject by the menu's name for it, else the name read fro
   assert.deepEqual(m.tasks.map((t) => t.subject), ["Geography", "Invented Music Technology", null]);
 });
 
-test("the side menu opens on All: the latest chat and task, Done and Topics closed, labelled sections", () => {
-  const { root, items, head } = menuOnPage();
-  const subjects = root.all((e) => e.className === "menu-subject");
-  assert.deepEqual(subjects.map((s) => [s.textContent, s.getAttribute("aria-pressed")]), [["All", "true"], ["Invented Geography", "false"], ["Invented History", "false"]]);
-  assert.deepEqual(items("chat"), ["c1"], "one chat until opened (WP-148)");
-  assert.deepEqual(items("task"), ["t1"], "one task until opened");
-  assert.deepEqual(items("topic"), [], "topics closed");
-  assert.equal(head("tasks").getAttribute("aria-expanded"), "false");
-  assert.equal(head("done"), undefined, "Done only once the task list is open");
-  assert.match(root.textContent, new RegExp(MENU_TEXT.showAll(4)));
-  assert.equal(MENU_SHOW, 1);
-  assert.deepEqual(root.all((e) => e.dataset.foot).map((e) => e.dataset.foot), ["notebook", "files", "settings", "sign-out"]);
+test("WP-159: chats grouped by when, tasks by due date, Today's cards and where Back goes", () => {
+  assert.deepEqual(chatGroups(MENU.chats, NOW).map((g) => [g.label, g.chats.map((c) => c.id)]), [["Today", ["c1"]], ["This week", ["c2", "c3"]], ["Earlier", ["c4"]]]);
+  const late = [...MENU.tasks, { id: "t6", title: "Invented late task", deadline: "2026-11-25", stage: "planning" }];
+  const { open } = menuLists({ ...MENU, tasks: late });
+  assert.deepEqual(taskGroups(open, NOW).map((g) => [g.label, g.tasks.map((t) => t.id)]), [["Overdue", ["t6"]], ["This week", ["t1", "t3"]], ["Later", ["t2", "t4"]]]);
+  const today = todayCards(MENU);
+  assert.deepEqual([today.due.map((t) => t.id), today.last.id], [["t1", "t3", "t2"], "c1"], "the three open tasks due soonest, and the last chat");
+  assert.deepEqual(todayCards({ subjects: [], chats: [], tasks: [], topics: [] }), { due: [], last: null });
+  assert.deepEqual(PLACES, ["today", "tasks", "learn", "notebook"]);
+  assert.deepEqual([BACK_TO.chat, BACK_TO.task, BACK_TO.topic, BACK_TO.quiz, BACK_TO.settings], ["today", "tasks", "learn", "learn", "today"]);
 });
 
-test("the side menu: arrows open lists, a subject filters, and a choice shows its focus level with a way back", () => {
-  const { root, side, opened, items, head } = menuOnPage();
-  head("tasks").listeners.click();
-  assert.deepEqual(items("task"), ["t1", "t3", "t2", "t4"]);
-  head("done").listeners.click();
-  assert.ok(items("task").includes("t5"), "Done opens");
-  head("topics").listeners.click();
-  assert.deepEqual(items("topic"), ["p1", "p2"]);
-  // WP-148 (owner's choice C): only one list open at a time
-  assert.equal(head("tasks").getAttribute("aria-expanded"), "false", "opening topics closed tasks");
-  assert.deepEqual(items("task"), ["t1"]);
-  head("chats").listeners.click();
-  assert.deepEqual([items("chat").length > 1, items("topic")], [true, []], "opening chats closed topics");
-  root.all((e) => e.className === "menu-more")[0].listeners.click();
-  assert.equal(head("chats").getAttribute("aria-expanded"), "false", "Show all on tasks closes chats");
-  assert.ok(items("task").length > 1);
+test("the side menu (WP-159): the four places, every chat grouped by when, a subject filter, and a search that finds tasks and topics", () => {
+  const doc = { createElement: (t) => new FakeElement(t), activeElement: null, querySelector: () => null };
+  const root = new FakeElement("nav");
+  const opened = [];
+  const places = [];
+  const side = createSideMenu({ doc, root, onOpen: (kind, id) => opened.push([kind, id]), onPlace: (p) => places.push(p), now: () => NOW });
+  side.setMenu(MENU);
+  const items = (kind) => root.all((e) => e.dataset.kind === kind).map((e) => e.dataset.id);
+  const subjects = root.all((e) => e.className === "menu-subject");
+  assert.deepEqual(subjects.map((x) => [x.textContent, x.getAttribute("aria-pressed")]), [["All", "true"], ["Invented Geography", "false"], ["Invented History", "false"]]);
+  assert.deepEqual(root.all((e) => e.dataset.place).map((e) => e.dataset.place), ["today", "tasks", "learn", "notebook"]);
+  root.all((e) => e.dataset.place === "tasks")[0].listeners.click();
+  assert.deepEqual(places, ["tasks"]);
+  assert.deepEqual(items("chat"), ["c1", "c2", "c3", "c4"], "every chat, at the menu's full height");
+  assert.deepEqual([items("task"), items("topic")], [[], []], "tasks and topics have their own places now");
+  assert.deepEqual(root.all((e) => e.className === "menu-label").map((e) => e.textContent), ["Today", "This week", "Earlier"]);
+  assert.deepEqual(root.all((e) => e.dataset.foot).map((e) => e.dataset.foot), ["files", "settings", "sign-out"], "owner's choice 4B: Sign out stays");
+  side.setCurrent({ kind: "chat", id: "c2" });
+  side.setPlace("tasks");
+  assert.equal(root.all((e) => e.dataset.id === "c2")[0].getAttribute("aria-current"), "page");
+  assert.equal(root.all((e) => e.dataset.place === "tasks")[0].getAttribute("aria-current"), "page");
   root.all((e) => e.textContent === "Invented History" && e.className === "menu-subject")[0].listeners.click();
   assert.deepEqual([items("chat"), side.state().subject], [["c4"], "h"]);
   root.all((e) => e.dataset.id === "c4")[0].listeners.click();
   assert.deepEqual(opened, [["chat", "c4"]]);
-  side.setFocus({ kind: "task", id: "t1" });
-  assert.match(root.textContent, /All tasks/);
-  assert.deepEqual(items("chat"), ["c1", "c2"]);
-  root.all((e) => e.className === "menu-back")[0].listeners.click();
-  assert.equal(side.state().focus, null);
+  root.all((e) => e.textContent === "All" && e.className === "menu-subject")[0].listeners.click();
+  const find = root.all((e) => e.className === "menu-search")[0];
+  find.value = "coast";
+  find.listeners.input();
+  assert.deepEqual([items("chat"), items("task"), items("topic")], [["c1", "c2"], ["t1"], ["p1"]], "a search finds chats, tasks and topics");
+  find.value = "nothing like this";
+  find.listeners.input();
+  assert.match(root.textContent, /Nothing matches\./);
 });
 
 test("the new page: labelled controls, the status dot, a sign-out dialog, and a way back to sign in", () => {
   const html = readFileSync(path.join(WEB, "index.html"), "utf8");
   assert.match(html, /<html lang="en-GB">/);
   assert.match(html, /<link rel="stylesheet" href="app.css">\s*<link rel="stylesheet" href="chat.css">/, "the learner's accessibility settings apply");
-  assert.match(html, /<nav class="side" id="side" aria-label="Your chats, tasks and topics">/);
+  assert.match(html, /<nav class="side" id="side" aria-label="Your chats">/);
+  // WP-159 (A-039 §2): the bottom bar's four places and the back arrow, each labelled
+  assert.match(html, /<nav class="tabbar" id="tabbar" aria-label="Main places" hidden>/);
+  for (const p of ["today", "tasks", "learn", "notebook"]) assert.match(html, new RegExp(`<button type="button" data-place="${p}"><svg [^>]*aria-hidden="true"`));
+  assert.match(html, /id="top-back" aria-label="Back" hidden>/);
   assert.match(html, /id="menu-open" aria-controls="side" aria-expanded="false" aria-label="Open the menu"/);
   assert.match(html, /<label for="message" class="visually-hidden">Your message<\/label>/);
   assert.match(html, /<p class="tutor-dot" id="tutor-dot" role="status"/);
@@ -208,14 +218,22 @@ test("the menu shows the display name from private settings once the snapshot gi
   assert.match(app, /side\?\.setAppName\?\.\(r\.body\?\.appName\)/);
 });
 
-test("the app's name in the menu goes back to a new chat (owner's request, 3 Dec)", () => {
+test("the app's name in the menu goes home: Today since WP-159 (owner's request, 3 Dec)", () => {
   const doc = { createElement: (t) => new FakeElement(t), activeElement: null, querySelector: () => null };
   const root = new FakeElement("nav");
   let home = 0;
-  const side = createSideMenu({ doc, root, onNewChat: () => { home += 1; } });
+  const side = createSideMenu({ doc, root, onPlace: (p) => { if (p === "today") home += 1; } });
   side.setMenu(MENU_SHOW ? { subjects: [], chats: [], tasks: [], topics: [] } : {});
   const brand = root.all((e) => e.className === "menu-brand")[0];
   assert.equal(brand.tagName, "BUTTON");
   brand.listeners.click();
   assert.equal(home, 1);
+});
+
+test("WP-159 (owner's choice 1A): each page is a step in the browser's history, so the phone's back gesture stays in the app", () => {
+  const app = readFileSync(path.join(WEB, "chat-app.js"), "utf8");
+  assert.match(app, /win\.history\?\.pushState\?\.\(\{ appStep: step \}, ""\)/);
+  assert.match(app, /win\.addEventListener\?\.\("popstate", \(e\) => \{\s*const at = e\.state\?\.appStep \?\? 0;/);
+  assert.match(app, /function goBack\(\) \{\s*if \(step > 0\) \{ win\.history\?\.back\?\.\(\); return; \}\s*goPlace\(BACK_TO\[view\.kind\] \?\? "today"\);/, "Back with nothing earlier goes to the page above");
+  assert.match(app, /if \(view\.kind === "new" && view\.home && !pasteMode\) return \[todayPage\(\)\];/, "Today is home");
 });
