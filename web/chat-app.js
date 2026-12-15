@@ -18,7 +18,7 @@ import {
   HELPLINES, ROUTE_LABELS, TALK_MESSAGES, checkMessage, learnerLine, routeForStage, showsCare,
   talkErrorMessage, turnFromReply, turnsFromServer, PLAN_ADD_TEXT,
 } from "./shared/conversation.js";
-import { MENU_TEXT, cleanMenu, dueLabel, focusLists, statusOf, whenLabel } from "./shared/menu.js";
+import { MENU_TEXT, BACK_TO, cleanMenu, dueLabel, focusLists, statusOf, whenLabel, taskGroups, todayCards, menuLists, DONE_STAGES } from "./shared/menu.js";
 import { createSideMenu, make } from "./side-menu.js";
 import { STAGE_LABELS } from "./shared/upcoming.js";
 import { createChatCards, CARD_TEXT } from "./chat-cards.js";
@@ -69,6 +69,16 @@ export const CHAT_TEXT = Object.freeze({
   deleteChat: "Delete this chat",
   deleteTask: "Delete this task",
   moreHeading: "More",
+  // WP-159 (A-039 §2): Today, the Tasks page and Your topics on Learn and revise
+  addTaskTitle: "Add a task",
+  dueNext: "Due next",
+  carryOn: "Carry on",
+  nothingDue: "Nothing due. Add a task from the Tasks page, or ask anything below.",
+  tasksHeading: "Your tasks",
+  addTask: "+ Add a task",
+  noTasks: "No tasks yet.",
+  doneTasks: (n) => `Done (${n})`,
+  yourTopics: "Your topics",
   sourceNeedsTask: "A source belongs to a task. Open the task (or add one with Paste a task) first.",
   draftNeedsTask: "A draft belongs to a task. Open the task (or add one with Paste a task) first.",
   placeholderKind: (label) => `Start a new chat: ${label}…`,
@@ -94,6 +104,7 @@ export function initChat({ doc = document, win = window } = {}) {
     panel: byId("task-panel"),
     plus: byId("plus"), plusMenu: byId("plus-menu"), cameraInput: byId("camera-input"), galleryInput: byId("gallery-input"),
     fileInput: byId("file-input"), pasteExtra: byId("paste-extra"), pasteDue: byId("paste-due"), pasteCancel: byId("paste-cancel"),
+    topBack: byId("top-back"), tabbar: byId("tabbar"),
   };
   if (Object.values(els).some((el) => !el)) return null;
 
@@ -104,7 +115,7 @@ export function initChat({ doc = document, win = window } = {}) {
   let ready = false;
   let waker = null;
   let menuData = cleanMenu(null);
-  let view = { kind: "new" };
+  let view = { kind: "new", home: true }; // WP-159: Today is home
   let conv = null; // { id, route, taskId, name, turns, loaded }
   let pendingRoute = null;
   // WP-119b (A-023 §2, §4): the Learn start card's choices, and what he is typing in each question card (memory only)
@@ -114,6 +125,8 @@ export function initChat({ doc = document, win = window } = {}) {
   let renaming = false;
   let pasteMode = false;
   let taskPage = null; // WP-133: { id, col, head } for the open task page
+  let taskSubject = null; // WP-159: the Tasks page's subject filter (null: All)
+  let doneOpen = false; // WP-159: whether the Tasks page's Done fold is open
   let sharedComputer = false; // WP-132a: the message box takes a task to add
 
   const api = createApi({ getBackendUrl: () => backendUrl, getToken: () => token });
@@ -128,17 +141,17 @@ export function initChat({ doc = document, win = window } = {}) {
     // after a quiz, weak spots may have changed, so the options are asked for again
     onRevise: (t) => { quizInfo = undefined; newChat(); pendingRoute = "learn"; learn = { ...learn, topic: { id: t.id, title: t.title }, mode: "revise", blurt: false }; render(); focusLearn(); },
     onAgain: (scope, id) => beginQuiz(scope, id),
-    onExit: () => { quizInfo = undefined; newChat(); pendingRoute = "learn"; render(); },
+    onExit: () => { quizInfo = undefined; goLearn(); },
   });
   // WP-152 (A-029): the exam-question screen, for one topic's questions
   const examPage = createExamPage({
     api, doc, failed: pageFailed,
-    onExit: () => { quizInfo = undefined; newChat(); pendingRoute = "learn"; render(); },
+    onExit: () => { quizInfo = undefined; goLearn(); },
   });
   // WP-154 (A-032): the flashcards screen, for one topic (or a card from a note with no topic)
   const flashPage = createFlashcardsPage({
     api, doc, failed: pageFailed,
-    onExit: () => { quizInfo = undefined; newChat(); pendingRoute = "learn"; render(); },
+    onExit: () => { quizInfo = undefined; goLearn(); },
   });
   const unitsPage = createUnitsPage({ api, doc, onSaved: () => { loadMenu(); learn.incomplete = undefined; }, failed: pageFailed });
   const accessibility = createAccessibility({ workerUrl: config.workerUrl, root: doc.documentElement, local });
@@ -193,6 +206,7 @@ export function initChat({ doc = document, win = window } = {}) {
     root: els.side,
     onOpen: (kind, id) => openItem(kind, id),
     onNewChat: () => newChat(),
+    onPlace: (p) => goPlace(p),
     onFoot: (kind) => (kind === "sign-out" ? askSignOut() : show({ kind })),
     // WP-122 (owner's choice C2): chats and tasks can be deleted from the menu; the dialog asks first
     onDelete: (kind, id, title, opener) => deleter?.ask({ type: kind, id, name: title, opener }),
@@ -285,6 +299,7 @@ export function initChat({ doc = document, win = window } = {}) {
 
   // ---------- navigation ----------
   function show(next) {
+    const moved = next.kind !== view.kind || next.id !== view.id || Boolean(next.home) !== Boolean(view.home);
     if (next.kind !== view.kind || next.id !== view.id) { cards.clear(); sources.clear(); pasteMode = false; closeSide(); }
     // WP-122: a delete's notice clears when he moves on
     const notice = doc.getElementById("app-notice");
@@ -298,6 +313,7 @@ export function initChat({ doc = document, win = window } = {}) {
     renaming = false;
     setText(els.note, "");
     side.setCurrent(next.kind === "chat" || next.kind === "task" || next.kind === "topic" ? next : null);
+    if (moved) remember();
     closeDrawer();
     render();
     jumpTo(next.kind === "chat" ? els.view.scrollHeight : 0);
@@ -305,17 +321,97 @@ export function initChat({ doc = document, win = window } = {}) {
     if (!["new", "chat"].includes(next.kind)) els.view.querySelector("h1")?.focus?.({ preventScroll: true });
   }
 
-  function newChat() {
+  function newChat({ home = false } = {}) {
     conv = null;
     pendingRoute = null;
     learn = { topic: null, mode: null, blurt: false, subject: null, topics: null, loading: false };
-    side.setFocus(null);
-    show({ kind: "new" });
-    els.message.focus();
+    show({ kind: "new", home });
+    if (!home || !phone()) els.message.focus();
+  }
+
+  // ---------- WP-159 (A-039 §2): the four places, the back arrow and the phone's back gesture ----------
+  function goLearn() {
+    newChat();
+    pendingRoute = "learn";
+    render();
+  }
+  function goPlace(p) {
+    if (p === "today") newChat({ home: true });
+    else if (p === "learn") goLearn();
+    else show({ kind: p });
+  }
+  /** Which of the four places is open, or null for anything below them. */
+  function placeOf() {
+    if (view.kind === "tasks" || view.kind === "notebook") return view.kind;
+    if (view.kind !== "new") return null;
+    if (pendingRoute === "learn") return "learn";
+    return view.home ? "today" : null;
+  }
+  // Each page he moves to is one step in the browser's history (owner's choice 1A, 15 Dec 2026), so
+  // the phone's back gesture goes back one page inside the app instead of leaving it. trail[i] is what
+  // step i showed, kept up to date as the page changes; quizzes, exams and flashcards come back as
+  // Learn and revise.
+  const trail = [];
+  let step = 0;
+  let restoring = false;
+  const snap = () => ({ kind: view.kind, id: view.id ?? null, home: Boolean(view.home), route: pendingRoute, topic: learn.topic, mode: learn.mode });
+  function remember() {
+    if (restoring) return;
+    step = trail.length ? step + 1 : 0;
+    trail.length = step;
+    trail.push(snap());
+    if (step === 0) win.history?.replaceState?.({ appStep: 0 }, "");
+    else win.history?.pushState?.({ appStep: step }, "");
+  }
+  function restore(at) {
+    const t = trail[at];
+    if (!t) return;
+    restoring = true;
+    step = at;
+    try {
+      if (t.kind === "chat") openChat(t.id);
+      else if (t.kind === "task" || t.kind === "topic") openItem(t.kind, t.id);
+      else if (t.kind === "new" || ["quiz", "exam", "flashcards"].includes(t.kind)) {
+        newChat({ home: t.kind === "new" && t.home });
+        if (t.route === "learn" || t.kind !== "new") { pendingRoute = "learn"; learn = { ...learn, topic: t.topic, mode: t.mode }; }
+        else pendingRoute = t.route;
+        render();
+      } else show({ kind: t.kind });
+    } finally {
+      restoring = false;
+    }
+  }
+  win.addEventListener?.("popstate", (e) => {
+    const at = e.state?.appStep ?? 0;
+    if (!Number.isInteger(at) || at === step) return;
+    closeDrawer();
+    restore(at);
+  });
+  function goBack() {
+    if (step > 0) { win.history?.back?.(); return; }
+    goPlace(BACK_TO[view.kind] ?? "today");
+  }
+  els.topBack?.addEventListener("click", () => goBack());
+  els.tabbar?.addEventListener("click", (e) => {
+    const p = e.target?.closest?.("[data-place]")?.dataset?.place;
+    if (p) goPlace(p);
+  });
+  function renderPlaces() {
+    const p = placeOf();
+    if (side.state().place !== p) side.setPlace(p);
+    if (els.tabbar) {
+      els.tabbar.hidden = !p;
+      for (const b of els.tabbar.querySelectorAll?.("[data-place]") ?? []) {
+        if (b.dataset.place === p) b.setAttribute("aria-current", "page");
+        else b.removeAttribute("aria-current");
+      }
+    }
+    els.shell.classList.toggle("at-place", Boolean(p));
+    if (els.topBack) els.topBack.hidden = Boolean(p);
+    if (trail[step]) trail[step] = snap();
   }
 
   function openItem(kind, id) {
-    side.setFocus({ kind, id });
     if (kind === "chat") return openChat(id);
     conv = null;
     show({ kind, id });
@@ -393,7 +489,8 @@ export function initChat({ doc = document, win = window } = {}) {
       }
     } else {
       // WP-158: every page has a title; a new chat on the Learn and revise card says so
-      const titles = { new: pendingRoute === "learn" ? MENU_TEXT.chipLearn : MENU_TEXT.newChat, task: MENU_TEXT.task, topic: "Topic", notebook: MENU_TEXT.notebook, files: MENU_TEXT.files, settings: MENU_TEXT.settings, quiz: "Quiz", exam: "Exam question", flashcards: "Flashcards" };
+      const newTitle = pendingRoute === "learn" ? MENU_TEXT.chipLearn : pasteMode ? CHAT_TEXT.addTaskTitle : view.home ? MENU_TEXT.today : MENU_TEXT.newChat;
+      const titles = { new: newTitle, tasks: MENU_TEXT.tasksPlace, task: MENU_TEXT.task, topic: "Topic", notebook: MENU_TEXT.notebook, files: MENU_TEXT.files, settings: MENU_TEXT.settings, quiz: "Quiz", exam: "Exam question", flashcards: "Flashcards" };
       els.title.replaceChildren(make(doc, "span", { text: titles[view.kind] ?? "" }));
     }
   }
@@ -546,6 +643,91 @@ export function initChat({ doc = document, win = window } = {}) {
     return li;
   }
 
+  const subjectName = (qualId) => menuData.subjects.find((s) => s.id === qualId)?.label ?? "";
+
+  /** WP-159: a task as a card: title, subject and stage, and the due date as a pill. */
+  function taskCard(t) {
+    const due = dueLabel(t.deadline);
+    const b = make(doc, "button", { className: "task-card", attrs: { type: "button" } });
+    const words = make(doc, "span", { className: "task-card-words" });
+    words.append(make(doc, "span", { className: "task-card-title", text: t.title }), make(doc, "span", { className: "task-card-sub", text: [t.subject, STAGE_LABELS[t.stage] ?? t.stage].filter(Boolean).join(" · ") }));
+    b.append(words, make(doc, "span", { className: "pill", text: due.text, attrs: { "data-due": DONE_STAGES.includes(t.stage) ? "later" : due.late ? "late" : due.soon ? "soon" : "later" } }));
+    b.addEventListener("click", () => openItem("task", t.id));
+    return b;
+  }
+
+  /** WP-159 (A-039 §2): Today, the home page: what's due next and the chat to carry on; the box below asks anything. */
+  function todayPage() {
+    const col = make(doc, "div", { className: "column page today" });
+    col.append(make(doc, "h1", { text: MENU_TEXT.greeting, attrs: { tabindex: "-1" } }));
+    if (sharedComputer) col.append(make(doc, "p", { className: "hint", text: CHAT_TEXT.sharedNote }));
+    const { due, last } = todayCards(menuData);
+    col.append(make(doc, "h2", { className: "today-head", text: CHAT_TEXT.dueNext }));
+    if (due.length) {
+      const ul = make(doc, "ul", { className: "card-list" });
+      for (const t of due) { const li = make(doc, "li"); li.append(taskCard(t)); ul.append(li); }
+      col.append(ul);
+    } else col.append(make(doc, "p", { className: "hint", text: CHAT_TEXT.nothingDue }));
+    if (last) {
+      col.append(make(doc, "h2", { className: "today-head", text: CHAT_TEXT.carryOn }));
+      const b = make(doc, "button", { className: "task-card carry-on", attrs: { type: "button" } });
+      const words = make(doc, "span", { className: "task-card-words" });
+      words.append(make(doc, "span", { className: "task-card-title", text: last.name }), make(doc, "span", { className: "task-card-sub", text: [whenLabel(last.updatedAt), MENU_TEXT.kindWord[last.route] ?? ""].filter(Boolean).join(" · ") }));
+      b.append(words, make(doc, "span", { className: "task-card-go", text: "›", attrs: { "aria-hidden": "true" } }));
+      b.addEventListener("click", () => openItem("chat", last.id));
+      col.append(b);
+    }
+    return col;
+  }
+
+  /** WP-159 (A-039 §2): the Tasks page: a subject filter; open tasks by due date (Overdue, This week, Later); Done folded. */
+  function tasksPage() {
+    const col = make(doc, "div", { className: "column page tasks-page" });
+    col.append(make(doc, "h1", { text: CHAT_TEXT.tasksHeading, attrs: { tabindex: "-1" } }));
+    if (menuData.subjects.length > 1) {
+      const row = make(doc, "div", { className: "menu-subjects page-subjects", attrs: { role: "group", "aria-label": MENU_TEXT.subjectsLabel } });
+      for (const sub of [{ id: null, label: MENU_TEXT.allSubjects }, ...menuData.subjects]) {
+        const b = make(doc, "button", { className: "menu-subject", text: sub.label, attrs: { type: "button", "aria-pressed": String(taskSubject === sub.id) } });
+        b.addEventListener("click", () => { taskSubject = sub.id; render(); });
+        row.append(b);
+      }
+      col.append(row);
+    }
+    const add = make(doc, "button", { className: "primary", text: CHAT_TEXT.addTask, attrs: { type: "button" } });
+    add.addEventListener("click", () => { newChat(); startPaste(); render(); });
+    const { open, done } = menuLists(menuData, { subject: taskSubject });
+    // owner's choice 4B (15 Dec 2026): a bin beside each task, as in the menu; the dialog asks first
+    const row = (t) => {
+      const li = make(doc, "li", { className: "task-row" });
+      const del = make(doc, "button", { className: "menu-delete", attrs: { type: "button", "aria-label": `${MENU_TEXT.deleteLabel} ${t.title}` } });
+      del.append(make(doc, "span", { text: "🗑\uFE0E", attrs: { "aria-hidden": "true" } }));
+      del.addEventListener("click", () => deleter?.ask({ type: "task", id: t.id, name: t.title, opener: del }));
+      li.append(taskCard(t), del);
+      return li;
+    };
+    for (const g of taskGroups(open)) {
+      col.append(make(doc, "h2", { className: "today-head", text: g.label }));
+      const ul = make(doc, "ul", { className: "card-list" });
+      ul.append(...g.tasks.map(row));
+      col.append(ul);
+    }
+    if (!open.length) col.append(make(doc, "p", { className: "hint", text: CHAT_TEXT.noTasks }));
+    if (done.length) {
+      const fold = make(doc, "details", { className: "more" });
+      fold.open = doneOpen;
+      fold.addEventListener("toggle", () => { doneOpen = fold.open; });
+      fold.append(make(doc, "summary", { text: CHAT_TEXT.doneTasks(done.length) }));
+      const ul = make(doc, "ul", { className: "card-list" });
+      ul.append(...done.map(row));
+      fold.append(ul);
+      col.append(fold);
+    }
+    const actions = make(doc, "div", { className: "actions" });
+    actions.append(add);
+    col.append(actions);
+    return col;
+  }
+
   function pageList(heading, items, empty = null) {
     const box = make(doc, "div", { className: "page-list" });
     box.append(make(doc, "h2", { text: heading }));
@@ -597,20 +779,21 @@ export function initChat({ doc = document, win = window } = {}) {
           chooseUnits: () => { folds.units.open = true; show({ kind: "settings" }); folds.units.scrollIntoView?.({ block: "start" }); },
         },
       }));
+      // WP-159 (owner's choice 2A): the topics he has worked on, most recent first, under the card
+      if (!learn.topic && menuData.topics.length) {
+        const topics = [...menuData.topics].sort((a, b) => String(b.lastWorked ?? "").localeCompare(String(a.lastWorked ?? "")));
+        col.append(pageList(CHAT_TEXT.yourTopics, topics.map((t) => listButton(t.title, [subjectName(t.qualId), whenLabel(t.lastWorked)].filter(Boolean).join(" · "), () => openItem("topic", t.id)))));
+      }
       return [col];
     }
+    if (view.kind === "new" && view.home && !pasteMode) return [todayPage()];
     if (view.kind === "new") {
       const box = make(doc, "div", { className: "welcome" });
       box.append(make(doc, "h1", { text: MENU_TEXT.greeting, attrs: { tabindex: "-1" } }));
-      const chips = make(doc, "div", { className: "chips" });
-      const chip = (label, fn) => { const b = make(doc, "button", { className: "chip", text: label, attrs: { type: "button" } }); b.addEventListener("click", fn); chips.append(b); };
-      chip(MENU_TEXT.chipTask, () => startPaste());
-      chip(MENU_TEXT.chipLearn, () => { pendingRoute = "learn"; render(); els.message.focus(); });
-      chip(MENU_TEXT.chipDue, () => { side.showTasks(); if (phone()) openDrawer(); });
-      box.append(chips);
       if (sharedComputer) box.append(make(doc, "p", { className: "hint", text: CHAT_TEXT.sharedNote }));
       return [box];
     }
+    if (view.kind === "tasks") return [tasksPage()];
     if (view.kind === "chat") {
       const col = make(doc, "div", { className: "column" });
       // WP-122: Delete this chat (a saved chat only)
@@ -714,6 +897,7 @@ export function initChat({ doc = document, win = window } = {}) {
   }
 
   function render() {
+    renderPlaces();
     renderTop();
     const nodes = renderView();
     // the task page keeps its element between redraws (see renderView)
@@ -786,9 +970,9 @@ export function initChat({ doc = document, win = window } = {}) {
       conv = { id, route, taskId: body.taskId ?? null, name: null, turns: [], loaded: true };
       pendingRoute = null;
       learn = { topic: null, mode: null, blurt: false, subject: null, topics: null, loading: false };
-      side.setFocus({ kind: "chat", id });
       view = { kind: "chat", id };
       side.setCurrent(view);
+      remember();
     }
     const mine = conv;
     const sentAt = Date.now();
@@ -959,7 +1143,7 @@ export function initChat({ doc = document, win = window } = {}) {
     const route = choice === "auto" ? null : choice;
     if (view.kind === "chat" && conv?.turns?.length && route !== conv.route) {
       const taskId = conv.taskId;
-      if (taskId) { conv = null; side.setFocus({ kind: "task", id: taskId }); show({ kind: "task", id: taskId }); } else newChat();
+      if (taskId) { conv = null; show({ kind: "task", id: taskId }); } else newChat();
       pendingRoute = route;
       renderComposer();
     } else if (view.kind !== "chat") {
@@ -1045,7 +1229,6 @@ export function initChat({ doc = document, win = window } = {}) {
       const id = started.body.conversation.id;
       conv = { id, route: "review", taskId, name: null, turns: [], loaded: true };
       pendingRoute = null;
-      side.setFocus({ kind: "chat", id });
       show({ kind: "chat", id });
     }
     const card = cards.addDraft(taskId);
@@ -1095,8 +1278,8 @@ export function initChat({ doc = document, win = window } = {}) {
       const keep = cards.list().slice();
       conv = { id: started.body.conversation.id, route: started.body.conversation.route, taskId: task.id, name: null, turns: [], loaded: true };
       view = { kind: "chat", id: conv.id };
-      side.setFocus({ kind: "chat", id: conv.id });
       side.setCurrent(view);
+      remember();
       cards.list().splice(0, cards.list().length, ...keep);
     }
     if (conv) conv.turns.push({ id: `local-${Date.now()}`, at: Date.now(), local: true, reply: CARD_TEXT.prompt, sources: [] });
@@ -1139,7 +1322,9 @@ export function initChat({ doc = document, win = window } = {}) {
     pendingRoute = null;
     menuData = cleanMenu(null);
     side.setMenu(menuData);
-    view = { kind: "new" };
+    view = { kind: "new", home: true };
+    trail.length = 0;
+    step = 0;
     if (els.dialog.open) els.dialog.close();
   }
   function showSignIn(code, { focus = false } = {}) {
@@ -1269,6 +1454,8 @@ export function initChat({ doc = document, win = window } = {}) {
     sharedComputer = pass.payload?.shared === true;
     els.signIn.hidden = true;
     els.shell.hidden = false;
+    // WP-159: Today is the first step of this visit's history
+    if (!trail.length) remember();
     accessibility.start({ token, shared: sharedComputer }).catch(() => {});
     // the display name he chose shows in the menu; the tab title and icon stay "Study" (public)
     workerRequest({ workerUrl: config.workerUrl, path: "snapshot", token })

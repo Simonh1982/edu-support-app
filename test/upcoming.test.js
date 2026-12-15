@@ -171,8 +171,9 @@ test("web/shared/upcoming.js uses no DOM-only or Node-only APIs and imports noth
   assert.doesNotMatch(source, /^\s*import\b/m);
 });
 
-test("the Coming up page is retired: the side menu's task list replaces it (A-013 §3)", () => {
+test("the Coming up page is retired: the Tasks page replaces it (A-013 §3; WP-159)", () => {
   const html = readFileSync(join(WEB, "index.html"), "utf8");
   assert.doesNotMatch(html, /id="upcoming"/);
-  assert.match(readFileSync(join(WEB, "side-menu.js"), "utf8"), /showTasks/);
+  assert.match(html, /data-place="tasks"/);
+  assert.match(readFileSync(join(WEB, "chat-app.js"), "utf8"), /function tasksPage\(\)/);
 });

@@ -15,10 +15,12 @@
      happens here. -->
 <body class="chat-page">
   <div class="shell" id="shell" hidden>
-    <nav class="side" id="side" aria-label="Your chats, tasks and topics"></nav>
+    <nav class="side" id="side" aria-label="Your chats"></nav>
     <div class="scrim" id="scrim" hidden></div>
     <div class="main">
       <header class="top">
+        <!-- WP-159 (A-039 §2): below the four places, a back arrow (the phone's back gesture does the same) -->
+        <button type="button" class="icon-button top-back" id="top-back" aria-label="Back" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7"/></svg></button>
         <button type="button" class="icon-button menu-button" id="menu-open" aria-controls="side" aria-expanded="false" aria-label="Open the menu"><span aria-hidden="true">☰</span></button>
         <div class="top-title" id="top-title"></div>
         <button type="button" class="task-chip" id="task-chip" aria-controls="task-side" aria-expanded="false" hidden></button>
@@ -66,6 +68,13 @@
         <p class="composer-note" id="composer-note" role="status" aria-live="polite"></p>
         <p class="composer-hint">The tutor helps you think. It won't write your answers.</p>
       </form>
+      <!-- WP-159 (A-039 §2): the four places, as a bar at the foot of a phone's screen (on a laptop they head the menu) -->
+      <nav class="tabbar" id="tabbar" aria-label="Main places" hidden>
+        <button type="button" data-place="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-5h4v5"/></svg><span>Today</span></button>
+        <button type="button" data-place="tasks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17"/></svg><span>Tasks</span></button>
+        <button type="button" data-place="learn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2.5 9 2.5 12 0v-5"/></svg><span>Learn &amp; revise</span></button>
+        <button type="button" data-place="notebook"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 3h11a1 1 0 011 1v16a1 1 0 01-1 1H6z"/><path d="M9 8h6M9 12h6"/></svg><span>Notebook</span></button>
+      </nav>
       <!-- WP-134a: pages that keep their own state; each moves into the main view while open -->
       <div class="page-store" id="page-store" hidden>
         <section class="column page" id="notebook-page" aria-labelledby="notebook-heading">

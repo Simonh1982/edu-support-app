@@ -77,11 +77,16 @@ export async function subjectsFor(store, curriculum) {
     .map(({ id, label }) => ({ id, label }));
 }
 
-/** A chat's name: from its task and route; or the name the AI gave (or he chose); or a dated fallback. */
-export function chatName(conv, task = null) {
+/**
+ * A chat's name: from its task and route; or the name the AI gave (or he chose); for a Learn or
+ * Revise chat on a topic, the topic and route (WP-159, owner's choice, 15 Dec 2026); or a dated fallback.
+ */
+export function chatName(conv, task = null, topicTitle = null) {
   if (task) return `${tidy(task.title, MENU_LIMITS.name - 12)} – ${ROUTE_WORDS[conv.route] ?? 'chat'}`;
   const named = tidy(conv?.name?.value, MENU_LIMITS.name);
   if (named) return named;
+  const topic = tidy(topicTitle, MENU_LIMITS.name - 12);
+  if (topic && (conv?.route === 'learn' || conv?.route === 'revise')) return `${topic} – ${ROUTE_WORDS[conv.route]}`;
   const at = new Date(conv?.createdAt ?? Date.now());
   return `Chat, ${at.toLocaleDateString('en-GB', { timeZone: 'Europe/London', day: 'numeric', month: 'short' })}`;
 }
@@ -115,7 +120,7 @@ export async function buildMenu(store, { curriculum = null, limit = null } = {})
       const topicIds = [...new Set([conv.topicId, ...(task?.topicIds ?? [])].filter(Boolean))];
       chats.push({
         id: conv.id,
-        name: chatName(conv, task),
+        name: chatName(conv, task, conv.topicId ? curriculum?.topics?.get?.(conv.topicId)?.title ?? null : null),
         route: conv.route,
         taskId: task ? task.id : null,
         topicIds,
