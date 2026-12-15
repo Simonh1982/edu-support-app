@@ -121,7 +121,7 @@ test("leaving the chat forgets the cards, and a late answer doesn't come back", 
 test("the help chip is a menu of the kinds of help, and the page has no thumbs (A-014)", () => {
   const html = read("web/index.html");
   assert.match(html, /<button type="button" class="type-chip" id="type-chip" aria-haspopup="menu" aria-expanded="false" aria-controls="help-menu">/);
-  for (const [kind, label] of [["auto", "Help: automatic"], ["research", "Understand and research it"], ["plan", "Plan my answer"], ["review", "Review my work"], ["learn", "Learn something"]]) {
+  for (const [kind, label] of [["auto", "Help: automatic"], ["research", "Understand and research it"], ["plan", "Plan my answer"], ["review", "Review my work"], ["learn", "Learn and revise"]]) {
     assert.match(html, new RegExp(`role="menuitemradio" aria-checked="(true|false)" data-help="${kind}">${label}<`), kind);
   }
   const app = read("web/chat-app.js");

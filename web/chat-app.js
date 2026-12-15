@@ -68,6 +68,7 @@ export const CHAT_TEXT = Object.freeze({
   placeholderPaste: "Paste or type the task here: the whole thing, with any instructions…",
   deleteChat: "Delete this chat",
   deleteTask: "Delete this task",
+  moreHeading: "More",
   sourceNeedsTask: "A source belongs to a task. Open the task (or add one with Paste a task) first.",
   draftNeedsTask: "A draft belongs to a task. Open the task (or add one with Paste a task) first.",
   placeholderKind: (label) => `Start a new chat: ${label}…`,
@@ -391,7 +392,8 @@ export function initChat({ doc = document, win = window } = {}) {
         els.taskChip.setAttribute("aria-label", `The task: ${task.title}`);
       }
     } else {
-      const titles = { new: MENU_TEXT.newChat, task: MENU_TEXT.task, topic: "Topic", notebook: MENU_TEXT.notebook, files: MENU_TEXT.files, settings: MENU_TEXT.settings, quiz: "Quiz", exam: "Exam question" };
+      // WP-158: every page has a title; a new chat on the Learn and revise card says so
+      const titles = { new: pendingRoute === "learn" ? MENU_TEXT.chipLearn : MENU_TEXT.newChat, task: MENU_TEXT.task, topic: "Topic", notebook: MENU_TEXT.notebook, files: MENU_TEXT.files, settings: MENU_TEXT.settings, quiz: "Quiz", exam: "Exam question", flashcards: "Flashcards" };
       els.title.replaceChildren(make(doc, "span", { text: titles[view.kind] ?? "" }));
     }
   }
@@ -635,19 +637,21 @@ export function initChat({ doc = document, win = window } = {}) {
       if (taskPage?.id !== view.id) {
         const col = make(doc, "div", { className: "column page task-page" });
         const head = make(doc, "div", { className: "task-page-head" });
+        // WP-158: Delete sits at the foot of the page, after the task's question and folds
+        const foot = make(doc, "div", { className: "task-page-foot" });
         col.append(head);
-        taskPage = { id: view.id, col, head };
+        taskPage = { id: view.id, col, head, foot };
       }
-      if (!t) { taskPage.head.replaceChildren(); return [taskPage.col]; }
-      const due = dueLabel(t.deadline);
+      if (!t) { taskPage.head.replaceChildren(); taskPage.foot.replaceChildren(); return [taskPage.col]; }
       taskPage.head.replaceChildren(
         make(doc, "h1", { text: t.title, attrs: { tabindex: "-1" } }),
-        make(doc, "p", { className: "meta", text: [t.subject, due.text, STAGE_LABELS[t.stage] ?? t.stage].filter(Boolean).join(" · ") }),
+        taskPills(t),
         pageList(CHAT_TEXT.chatsAbout(f.chats.length), f.chats.map((c) => listButton(c.name, whenLabel(c.updatedAt), () => openItem("chat", c.id))), CHAT_TEXT.noChatsYet),
         ...(f.topics.length ? [pageList(MENU_TEXT.topicsLabel, f.topics.map((p) => listButton(p.title, whenLabel(p.lastWorked), () => openItem("topic", p.id))))] : []),
-        deleteTaskButton(t),
       );
       if (panel) placePanel(taskPage.col);
+      taskPage.foot.replaceChildren(make(doc, "h2", { text: CHAT_TEXT.moreHeading }), deleteTaskButton(t));
+      taskPage.col.append(taskPage.foot);
       return [taskPage.col];
     }
     if (view.kind === "topic") {
@@ -659,7 +663,7 @@ export function initChat({ doc = document, win = window } = {}) {
       // WP-150 (A-027 §2): Learn this topic or Revise this topic starts the Learn and Revise card on it
       const learnRow = make(doc, "div", { className: "actions" });
       for (const [mode, label] of [["learn", LEARN_TEXT.learnTopic], ["revise", LEARN_TEXT.reviseTopic]]) {
-        const b = make(doc, "button", { className: "primary", text: label, attrs: { type: "button" } });
+        const b = make(doc, "button", { className: "secondary", text: label, attrs: { type: "button" } });
         b.addEventListener("click", () => { const t = f.topic; newChat(); pendingRoute = "learn"; learn = { ...learn, topic: { id: t.id, title: t.title }, mode, blurt: false }; render(); focusLearn(); });
         learnRow.append(b);
       }
@@ -827,10 +831,21 @@ export function initChat({ doc = document, win = window } = {}) {
       .sort((a, b) => String(b.updatedAt ?? "").localeCompare(String(a.updatedAt ?? "")))[0] ?? null;
   }
 
-  // WP-122: Delete task, at the foot of the task page's top part
+  // WP-158: the subject, due date and stage as small pills; the due pill says late or soon in words too
+  function taskPills(t) {
+    const due = dueLabel(t.deadline);
+    const row = make(doc, "p", { className: "meta pills" });
+    if (t.subject) row.append(make(doc, "span", { text: t.subject }));
+    row.append(make(doc, "span", { className: "pill", text: due.text, attrs: { "data-due": due.late ? "late" : due.soon ? "soon" : "later" } }));
+    const stage = STAGE_LABELS[t.stage] ?? t.stage;
+    if (stage) row.append(make(doc, "span", { className: "pill", text: stage }));
+    return row;
+  }
+
+  // WP-122: Delete task; WP-158: at the very foot of the task page, as a smaller outlined button
   function deleteTaskButton(t) {
     const row = make(doc, "div", { className: "actions" });
-    const del = make(doc, "button", { className: "secondary danger", text: CHAT_TEXT.deleteTask, attrs: { type: "button" } });
+    const del = make(doc, "button", { className: "quiet danger", text: CHAT_TEXT.deleteTask, attrs: { type: "button" } });
     del.addEventListener("click", () => deleter?.ask({ type: "task", id: t.id, name: t.title, opener: del }));
     row.append(del);
     return row;

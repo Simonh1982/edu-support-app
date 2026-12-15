@@ -1886,3 +1886,157 @@ button.danger {
 .graph-table thead th:first-child {
   text-align: left;
 }
+
+/* ---------- WP-158: quick fixes from the UX review (14 Dec 2026) ----------
+   Two surfaces (app.css --page and --card), sections drawn as cards, quieter secondary actions,
+   status pills, Delete at the foot of the task page, and exam tables that never break words. */
+.main,
+.task-side {
+  background: var(--page);
+}
+.composer,
+.quiz-card,
+.settings-fold,
+.chat-card .card {
+  background: var(--card);
+}
+.quiz-card,
+.settings-fold {
+  border-color: var(--card-line);
+}
+.message-you p {
+  background: color-mix(in srgb, var(--accent) 12%, var(--card));
+}
+/* the task's question, the course outline's words and the lists on a task or topic page are cards */
+.task-question,
+.topic-about,
+.page-list {
+  margin: 0.75rem 0;
+  padding: 0.6rem 1rem;
+  border: var(--border-width) solid var(--card-line);
+  border-radius: 0.8rem;
+  background: var(--card);
+}
+.page-list h2 {
+  margin: 0.2rem 0 0.4rem;
+}
+.page-list li:first-child button {
+  border-top: 0;
+}
+.task-question h3 {
+  margin-top: 0.2rem;
+}
+.task-question .read-text {
+  padding: 0;
+  border: 0;
+}
+/* minor actions (change the topic or due date, go back): small outlined buttons, not underlined text */
+.quiet {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  min-height: 2.75rem;
+  margin: 0.25rem 0.5rem 0.25rem 0;
+  padding: 0.35rem 1rem;
+  border: var(--border-width) solid var(--card-line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.95em;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.quiet:hover {
+  border-color: var(--accent);
+}
+.quiet.danger {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+/* status and due date as small pills; they keep their words, so colour is never the only signal */
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.pill {
+  display: inline-block;
+  padding: 0.1rem 0.65rem;
+  border: var(--border-width) solid var(--card-line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--fg);
+  font-size: 0.9em;
+  font-weight: 600;
+}
+.pill[data-due="late"] {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+.pill[data-due="soon"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+/* Delete sits at the foot of the task page, after everything else */
+.task-page-foot {
+  margin-top: 2rem;
+  padding-top: 0.75rem;
+  border-top: var(--border-width) solid var(--card-line);
+}
+.task-page-foot h2 {
+  margin: 0 0 0.3rem;
+  color: var(--muted);
+  font-size: 0.95em;
+}
+/* exam figures: a table never breaks a word or number; it scrolls inside its own box if it must */
+.exam-table th,
+.exam-table td,
+.graph-table th,
+.graph-table td {
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: none;
+}
+.exam-past {
+  max-width: 100%;
+  border-radius: 0.75rem;
+}
+.actions .quiet {
+  flex: 0 0 auto;
+  width: auto;
+}
+/* graphs, exam figures and their small folds: on a card, with the same turning arrow as other folds */
+.graph,
+.exam-figure {
+  border-color: var(--card-line);
+  border-radius: 0.8rem;
+  background: var(--card);
+}
+.graph-table > summary,
+.exam-desc > summary {
+  gap: 0.6rem;
+  font-weight: 600;
+  list-style: none;
+}
+.graph-table > summary::-webkit-details-marker,
+.exam-desc > summary::-webkit-details-marker {
+  display: none;
+}
+.graph-table > summary::before,
+.exam-desc > summary::before {
+  content: "";
+  flex: none;
+  width: 0.5em;
+  height: 0.5em;
+  margin: 0 0.15em;
+  border-right: 0.15em solid currentColor;
+  border-bottom: 0.15em solid currentColor;
+  transform: rotate(-45deg);
+}
+.graph-table[open] > summary::before,
+.exam-desc[open] > summary::before {
+  transform: rotate(45deg);
+}

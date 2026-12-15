@@ -559,6 +559,14 @@ Build spec generated from master specification **v3.7** (31 October 2026). Curre
 5. **On the page:** each picture under the reply, with its caption, a credit line (photographer or "photographer not named", the site linked, the licence linked) and Enlarge, which opens it full size.
 6. Pictures are saved with the reply's AI turn (caption and credit only; none for a level 2 or 3 message or the fixed fallback reply) and are never in the snapshot.
 
+### A-039: The interface after the UX review
+**Decided:** 14–15 December 2026 (owner, after the UX review of every screen except Settings and phone mock-ups at the learner's phone size). **Changes:** A-013 §1–§5 (the chat-first layout: the menu holds every list; Home is a new chat) and A-027 §2 (how Learn and Revise starts). **Workplan:** WP-158 to WP-161.
+
+1. **Look (WP-158):** pages sit on a lightly tinted background and each section is a card; every fold shows an arrow; one filled button per screen, with outlined buttons for the alternatives and small outlined buttons for minor actions; status and due date as pills; Delete at the foot of the task page; exam tables never break a word; every page has a title; one name, "Learn and revise".
+2. **Navigation (WP-159; owner's choice A):** on a phone, a bottom bar with four places: Today, Tasks, Learn and revise, Notebook. Today is home: what's due next, the last chat to carry on, a revision suggestion and the message box. The ☰ menu holds only chats, at full height. Inside a chat or an activity the bar hides and the top bar has a back arrow. On a laptop the same four places sit at the top of the menu.
+3. **Learn and revise (WP-160; owner's choice A):** subject, unit and topic first, then Learn or Revise, then the activities as cards with a line on each and a "Suggested" tag. The unit can be "Whole subject" and the topic "All topics in this unit": that offers a quiz and flashcards across them, replacing the separate Mixed quiz; Review the topic and Exam question need one topic.
+4. **Task panel on a laptop (WP-161; owner's choice A):** the chat and the panel split the space evenly, with a drag handle to change it (remembered on that device); the menu shrinks to icons while the panel is open.
+
 ## Folded into the build spec
 
 | Amendment | Decision | Now in |

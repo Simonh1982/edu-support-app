@@ -40,7 +40,7 @@ export const MENU_TEXT = Object.freeze({
   closeMenu: "Close the menu",
   greeting: "What do you need help with today?",
   chipTask: "Start a new task",
-  chipLearn: "Learn and Revise",
+  chipLearn: "Learn and revise",
   chipDue: "What's due?",
   menuEmpty: "Your chats, tasks and topics appear here.",
   // WP-122: the side menu's delete buttons ("Delete <name>")
@@ -147,7 +147,7 @@ export function whenLabel(iso, now = new Date()) {
 
 /** "due today", "due tomorrow", "due Friday", "due 4 Dec", or "no due date"; soon: within 3 days. */
 export function dueLabel(deadline, now = new Date()) {
-  if (typeof deadline !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(deadline)) return { text: "no due date", soon: false };
+  if (typeof deadline !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(deadline)) return { text: "no due date", soon: false, late: false };
   const d = daysBetween(deadline, ukDay(now));
   const at = new Date(`${deadline}T12:00:00Z`);
   let text;
@@ -156,7 +156,7 @@ export function dueLabel(deadline, now = new Date()) {
   else if (d === 1) text = "due tomorrow";
   else if (d < 7) text = `due ${new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "long" }).format(at)}`;
   else text = `due ${new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short" }).format(at)}`;
-  return { text, soon: d <= DUE_SOON_DAYS };
+  return { text, soon: d <= DUE_SOON_DAYS, late: d < 0 };
 }
 
 /** The tutor's wake state as the dot's colour and word. */

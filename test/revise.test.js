@@ -128,7 +128,7 @@ test('the revise skill: blurt first and mark what was missed, an exam-focused ov
 test('chats are labelled Learn or Revise (C1); chat names on a task say revise', () => {
   assert.equal(HELP_LABELS.revise, 'Revise');
   assert.equal(HELP_LABELS.learn, 'Learn');
-  assert.equal(MENU_TEXT.chipLearn, 'Learn and Revise');
+  assert.equal(MENU_TEXT.chipLearn, 'Learn and revise');
   assert.deepEqual(MENU_TEXT.routeWord, { learn: 'Learn', revise: 'Revise' });
   assert.match(read('web/side-menu.js'), /MENU_TEXT\.routeWord\[c\.route\] \?\? MENU_TEXT\.noTask/);
   assert.equal(chatName({ route: 'revise' }, { title: 'Hazard profiles essay' }), 'Hazard profiles essay – revise');

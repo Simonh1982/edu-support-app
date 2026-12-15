@@ -216,7 +216,7 @@ async function openScreen(page, screen, ids) {
   }
   if (screen === 'quiz' || screen === 'quiz-result') {
     // WP-151: a topic quiz from Revise this topic; then a written answer checked
-    await page.click('button.chip:has-text("Learn and Revise")');
+    await page.click('button.chip:has-text("Learn and revise")');
     await page.click('.learn-choose summary');
     await page.selectOption('#learn-subject', 'geo');
     await page.waitForSelector('#learn-topic');
@@ -235,7 +235,7 @@ async function openScreen(page, screen, ids) {
   }
   if (screen === 'flashcards') {
     // WP-154: Flashcards from Revise this topic; a card with its answer showing
-    await page.click('button.chip:has-text("Learn and Revise")');
+    await page.click('button.chip:has-text("Learn and revise")');
     await page.click('.learn-choose summary');
     await page.selectOption('#learn-subject', 'geo');
     await page.waitForSelector('#learn-topic');
@@ -249,7 +249,7 @@ async function openScreen(page, screen, ids) {
   }
   if (screen === 'exam' || screen === 'exam-result' || screen === 'exam-picture') {
     // WP-152: an exam question from Revise this topic (the one with a figure table); then marked
-    await page.click('button.chip:has-text("Learn and Revise")');
+    await page.click('button.chip:has-text("Learn and revise")');
     await page.click('.learn-choose summary');
     await page.selectOption('#learn-subject', 'geo');
     await page.waitForSelector('#learn-topic');
@@ -268,7 +268,7 @@ async function openScreen(page, screen, ids) {
   }
   if (screen === 'learn-revise') {
     // WP-150: the Learn and Revise card, a topic, Revise this topic, Review the topic (the blurt card)
-    await page.click('button.chip:has-text("Learn and Revise")');
+    await page.click('button.chip:has-text("Learn and revise")');
     await page.click('.learn-choose summary');
     await page.selectOption('#learn-subject', 'geo');
     await page.waitForSelector('#learn-topic');
