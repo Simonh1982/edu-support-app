@@ -53,10 +53,12 @@ test("labels in UK time: when a chat was used, when a task is due, and the tutor
   assert.equal(whenLabel("2026-11-27T08:00:00Z", NOW), "Today");
   assert.equal(whenLabel("2026-11-26T08:00:00Z", NOW), "Yesterday");
   assert.equal(whenLabel("2026-11-01T08:00:00Z", NOW), "1 Nov");
-  assert.deepEqual(dueLabel("2026-11-29", NOW), { text: "due Sunday", soon: true });
-  assert.deepEqual(dueLabel("2026-11-28", NOW), { text: "due tomorrow", soon: true });
-  assert.deepEqual(dueLabel("2026-12-20", NOW), { text: "due 20 Dec", soon: false });
+  assert.deepEqual(dueLabel("2026-11-29", NOW), { text: "due Sunday", soon: true, late: false });
+  assert.deepEqual(dueLabel("2026-11-28", NOW), { text: "due tomorrow", soon: true, late: false });
+  assert.deepEqual(dueLabel("2026-12-20", NOW), { text: "due 20 Dec", soon: false, late: false });
   assert.equal(dueLabel(null, NOW).text, "no due date");
+  // WP-158: a late task says so, for its red pill on the task page
+  assert.deepEqual(dueLabel("2026-11-25", NOW), { text: "due 2 days ago", soon: true, late: true });
   assert.deepEqual([statusOf("ready").word, statusOf("offline").word, statusOf("anything").word], ["Ready", "Resting", "Waking"]);
 });
 

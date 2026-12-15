@@ -17,7 +17,7 @@ export const FLASH_TEXT = Object.freeze({
   nothing: "Nothing to practise today. Come back tomorrow, or add a card of your own.",
   add: "Add a card",
   all: "See all cards",
-  back: "Back to Learn and Revise",
+  back: "Back to Learn and revise",
   backToStart: "Back to the start",
   progress: (n, of) => `Card ${n} of ${of}`,
   show: "Show the answer",
@@ -195,7 +195,7 @@ export function createFlashcardsPage({ api, doc = document, failed = () => "", o
     else if (mode === "form") parts.push(...formView());
     else parts.push(...startView());
     if (note) parts.push(make(doc, "p", { className: "card-error", text: note, attrs: { role: "alert" } }));
-    if (mode !== "done" && mode !== "form") parts.push(btn(FLASH_TEXT.back, () => onExit(), { className: "link-button" }));
+    if (mode !== "done" && mode !== "form") parts.push(btn(FLASH_TEXT.back, () => onExit(), { className: "quiet" }));
     element.replaceChildren(...parts);
   }
 

@@ -109,6 +109,33 @@
   --muted: #000000;
 }
 
+/* WP-158: two surfaces. Pages sit on a lightly tinted background and each section is a card with the
+   same edge and rounding. In dark themes the cards are the lighter surface; in high contrast both are
+   the theme's background and the stronger borders separate them. */
+:root {
+  --page: color-mix(in srgb, var(--fg) 4%, var(--bg));
+  --card: var(--bg);
+  --card-line: color-mix(in srgb, var(--muted) 40%, transparent);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="cream"]) {
+    --page: var(--bg);
+    --card: color-mix(in srgb, var(--fg) 7%, var(--bg));
+  }
+}
+
+:root[data-theme="dark"] {
+  --page: var(--bg);
+  --card: color-mix(in srgb, var(--fg) 7%, var(--bg));
+}
+
+:root[data-contrast="high"] {
+  --page: var(--bg) !important;
+  --card: var(--bg) !important;
+  --card-line: var(--muted) !important;
+}
+
 *,
 *::before,
 *::after {
@@ -353,16 +380,74 @@ button.secondary[disabled] {
   width: auto;
 }
 
+/* WP-158: every fold is a card with a drawn arrow that turns when open, so it never looks like a plain
+   heading. (display: flex on the summary hides the browser's own arrow.) The arrow is decoration: the
+   browser announces whether the fold is open. */
 details.more {
-  margin: 1rem 0;
+  margin: 0.75rem 0;
+  padding: 0 1rem;
+  border: var(--border-width) solid var(--card-line);
+  border-radius: 0.8rem;
+  background: var(--card);
+}
+
+details.more[open] {
+  padding-bottom: 0.75rem;
 }
 
 details.more > summary {
   display: flex;
   align-items: center;
+  gap: 0.6rem;
   min-height: var(--tap);
+  margin: 0 -1rem;
+  padding: 0.4rem 1rem;
   font-weight: 600;
   cursor: pointer;
+  list-style: none;
+}
+
+details.more > summary::-webkit-details-marker {
+  display: none;
+}
+
+details.more > summary::before {
+  content: "";
+  flex: none;
+  width: 0.55em;
+  height: 0.55em;
+  margin: 0 0.15em;
+  border-right: 0.15em solid currentColor;
+  border-bottom: 0.15em solid currentColor;
+  transform: rotate(-45deg);
+}
+
+details.more[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+details.more[open] > summary {
+  margin-bottom: 0.5rem;
+  border-bottom: var(--border-width) solid var(--card-line);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) details.more > summary::before {
+    transition: transform 0.15s ease;
+  }
+}
+
+/* a fold inside a fold is a row in its card, not a second card */
+details.more details.more {
+  margin: 0.75rem -1rem 0;
+  border: 0;
+  border-top: var(--border-width) solid var(--card-line);
+  border-radius: 0;
+  background: transparent;
+}
+
+details.more details.more:last-child {
+  margin-bottom: -0.75rem;
 }
 
 .read-text {

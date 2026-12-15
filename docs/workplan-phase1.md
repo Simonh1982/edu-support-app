@@ -172,6 +172,14 @@
 | 156 | both | Real past papers and mark schemes (**A-030**) | Private: Pearson papers, mark schemes and examiners' reports (2018–2025); mark schemes checked, skills tariffs, examiners' advice; Cowork kit for past-paper banks (one paper a run). Public: past-paper questions in each topic's Exam question list, labelled; examiners' advice in the marker | 152 | Done (STATE v104); banks to come |
 | 157 | both | Figure pictures in exam questions (**A-030 §7**) | Private: photos and charts cropped from each past paper, named in `figure.image`. Public: the loader checks the names and files; `GET /api/exams/:id/figure`; the exam screen shows the picture, its description folded underneath, and Enlarge | 156 | Done (STATE v106) |
 
+### Interface (A-039; UX review, 14 Dec 2026)
+| WP | Repo | Title | Scope | Depends on | Status |
+|---|---|---|---|---|---|
+| 158 | public | Quick fixes: look and clarity (**A-039 §1**) | Tinted page with cards; arrows on every fold; button hierarchy; quiet buttons for minor actions; due and stage pills; Delete at the foot of the task page; exam tables and past-paper label; page titles; "Learn and revise" | — | **Done** (STATE v129; PR open) |
+| 159 | public | Navigation: bottom bar and Today (**A-039 §2**) | Rules first, then: bottom bar (phone), Today home, chats-only menu, back arrow in the top bar; the same four places on a laptop; new chats named after the first message or topic | 158 | To do |
+| 160 | public | Learn and revise picker (**A-039 §3**) | Rules first, then: subject, unit and topic first; Learn or Revise; activity cards; whole unit or subject replaces Mixed quiz; no chat box during structured activities | 158 | To do |
+| 161 | public | Task panel on a laptop (**A-039 §4**) | Even split with a drag handle; menu as icons while open; tabs inside the panel; close button on a laptop | 158 | To do |
+
 ### WP-114f live check (17 Nov 2026, laptop; Simon short of time)
 | Step | Result |
 |---|---|

@@ -40,7 +40,7 @@ export const QUIZ_TEXT = Object.freeze({
   topicLine: (t) => `${t.title}: ${t.got} of ${t.of} marks`,
   reviseTopic: "Revise this topic",
   again: "Another quiz like this",
-  back: "Back to Learn and Revise",
+  back: "Back to Learn and revise",
   none: "There are no questions in this quiz.",
 });
 

@@ -116,8 +116,9 @@ export function learnStart(doc, { state, recent = [], subjects = [], canCarryOn 
     const row = make(doc, "div", { className: "learn-options" });
     if (!state.mode) {
       // WP-150 (A-027 §2): learn it, or revise it
-      row.append(button(doc, LEARN_TEXT.learnTopic, { className: "primary", onClick: () => on.chooseMode("learn"), attrs: { id: "learn-learn" } }));
-      row.append(button(doc, LEARN_TEXT.reviseTopic, { className: "primary", onClick: () => on.chooseMode("revise"), attrs: { id: "learn-revise" } }));
+      // WP-158: two equal choices, so neither is the filled button
+      row.append(button(doc, LEARN_TEXT.learnTopic, { className: "secondary", onClick: () => on.chooseMode("learn"), attrs: { id: "learn-learn" } }));
+      row.append(button(doc, LEARN_TEXT.reviseTopic, { className: "secondary", onClick: () => on.chooseMode("revise"), attrs: { id: "learn-revise" } }));
     } else if (state.mode === "learn") {
       row.append(button(doc, LEARN_TEXT.quick, { className: "primary", onClick: on.quick, attrs: { id: "learn-quick" } }));
       row.append(button(doc, LEARN_TEXT.sources, { onClick: on.sources }));
@@ -140,8 +141,8 @@ export function learnStart(doc, { state, recent = [], subjects = [], canCarryOn 
     if (row.children.length) box.append(row);
     if (state.mode === "revise" && state.blurt) box.append(blurtCard(doc, t, { ready, on }));
     const links = make(doc, "div", { className: "learn-links" });
-    if (state.mode) links.append(button(doc, LEARN_TEXT.backToChoice, { className: "link-button", onClick: () => on.chooseMode(null) }));
-    links.append(button(doc, LEARN_TEXT.change, { className: "link-button", onClick: on.clearTopic }));
+    if (state.mode) links.append(button(doc, LEARN_TEXT.backToChoice, { className: "quiet", onClick: () => on.chooseMode(null) }));
+    links.append(button(doc, LEARN_TEXT.change, { className: "quiet", onClick: on.clearTopic }));
     box.append(links);
   } else {
     const extra = revisionStart(doc, { state, quiz, ready, on });
@@ -189,8 +190,8 @@ export function learnStart(doc, { state, recent = [], subjects = [], canCarryOn 
         // WP-150 (A-027 §2): "Use this topic" becomes Learn this topic and Revise this topic
         const both = make(doc, "div", { className: "learn-options" });
         const go = (mode) => { const t = state.topics.find((x) => x.id === topic.value); if (t) on.pickTopic(t, mode); };
-        const learnB = button(doc, LEARN_TEXT.learnTopic, { className: "primary", onClick: () => go("learn") });
-        const reviseB = button(doc, LEARN_TEXT.reviseTopic, { className: "primary", onClick: () => go("revise") });
+        const learnB = button(doc, LEARN_TEXT.learnTopic, { className: "secondary", onClick: () => go("learn") });
+        const reviseB = button(doc, LEARN_TEXT.reviseTopic, { className: "secondary", onClick: () => go("revise") });
         learnB.disabled = true;
         reviseB.disabled = true;
         topic.addEventListener("change", () => { learnB.disabled = !topic.value; reviseB.disabled = !topic.value; });

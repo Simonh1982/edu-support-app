@@ -52,7 +52,7 @@ export const EXAM_TEXT = Object.freeze({
   illustrative: "Illustrative figures: simplified or made up for practice, not checked data",
   close: "Close",
   another: "Another question on this topic",
-  back: "Back to Learn and Revise",
+  back: "Back to Learn and revise",
 });
 
 /** A figure's text: rows written "a | b | c" become a table; other lines are paragraphs. */
