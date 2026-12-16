@@ -996,15 +996,24 @@ html[style*="--text-scale"] .menu-body {
   cursor: col-resize;
   user-select: none;
 }
-.panel-x {
+.task-side .panel-x {
   display: inline-grid;
-  margin-left: auto;
+  place-items: center;
+  width: 2.75rem;
+  margin: 0.25rem 0 0.25rem auto;
+  padding: 0;
 }
-@media (min-width: 1100px) {
-  .task-side-top {
-    justify-content: flex-start;
-    align-items: center;
-  }
+.panel-x svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+/* the buttons sit at the left, the close button at the right */
+.task-side .task-side-top {
+  justify-content: flex-start;
+  align-items: center;
+}
+.task-side-top .quiet {
+  margin-block: 0.15rem;
 }
 .task-side-top #task-side-close {
   display: none;
@@ -1077,11 +1086,11 @@ html[style*="--text-scale"] .menu-body {
   }
   .shell.panel-open .rail,
   .panel-handle,
-  .panel-x {
+  .task-side .panel-x {
     display: none;
   }
   .task-side-top #task-side-close {
-    display: inline;
+    display: inline-flex;
   }
   .task-side {
     position: fixed;

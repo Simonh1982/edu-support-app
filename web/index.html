@@ -128,9 +128,10 @@
       <!-- WP-161 (owner's choice 3A): drag (or arrow keys) to share the space; double-click for half and half -->
       <div class="panel-handle" id="panel-handle" role="separator" aria-orientation="vertical" aria-controls="task-side" aria-label="Resize the task panel" aria-valuemin="30" aria-valuemax="70" aria-valuenow="50" tabindex="0"></div>
       <div class="task-side-top">
-        <button type="button" class="link-button" id="task-side-close">Back to the chat</button>
-        <button type="button" class="link-button" id="task-side-page">Open the task page</button>
-        <button type="button" class="icon-button panel-x" id="task-side-x" aria-label="Close the task panel"><span aria-hidden="true">×</span></button>
+        <!-- owner's request (16 Dec 2026): buttons that match the rest of the app, and a clearer close button -->
+        <button type="button" class="quiet" id="task-side-close">Back to the chat</button>
+        <button type="button" class="quiet" id="task-side-page">Open the task page</button>
+        <button type="button" class="quiet panel-x" id="task-side-x" aria-label="Close the task panel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
       <!-- WP-161 (owner's choice 1A): four tabs; the task page itself still shows every part -->
       <div class="panel-tabs" id="panel-tabs" role="tablist" aria-label="Parts of this task">
