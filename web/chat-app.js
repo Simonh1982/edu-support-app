@@ -226,11 +226,14 @@ export function initChat({ doc = document, win = window } = {}) {
     els.side.classList.remove("open");
     els.scrim.hidden = true;
     els.menuOpen.setAttribute("aria-expanded", "false");
+    doc.getElementById("rail-menu")?.setAttribute("aria-expanded", "false");
   }
   els.menuOpen.addEventListener("click", openDrawer);
-  els.scrim.addEventListener("click", () => { closeDrawer(); els.menuOpen.focus(); });
+  // WP-161: on a laptop with the task panel open, ☰ is on the menu strip
+  const drawerOpener = () => (els.shell.classList.contains("panel-open") && doc.getElementById("rail-menu")?.offsetParent ? doc.getElementById("rail-menu") : els.menuOpen);
+  els.scrim.addEventListener("click", () => { closeDrawer(); drawerOpener().focus(); });
   doc.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && els.side.classList.contains("open")) { closeDrawer(); els.menuOpen.focus(); }
+    if (e.key === "Escape" && els.side.classList.contains("open")) { closeDrawer(); drawerOpener().focus(); }
   });
 
   // ---------- more room on a phone (live check, 29 Nov) ----------
@@ -541,6 +544,8 @@ export function initChat({ doc = document, win = window } = {}) {
     if (!panel || view.kind !== "chat" || !conv?.taskId) return;
     panelFor(conv.taskId, { openPlan: conv.route === "plan" && !attachSource });
     placePanel(els.taskSideBody);
+    // WP-161 (1A): Plan my answer opens on Plan, attaching a source on Sources, otherwise on Task
+    setPanelTab(attachSource ? "sources" : conv.route === "plan" ? "plan" : "task");
     sideOpen = true;
     els.taskSide.hidden = false;
     els.shell.classList.add("panel-open");
@@ -551,12 +556,112 @@ export function initChat({ doc = document, win = window } = {}) {
   function closeSide({ focus = false } = {}) {
     if (!sideOpen) return;
     sideOpen = false;
+    closeDrawer();
     els.taskSide.hidden = true;
     els.shell.classList.remove("panel-open");
     els.taskChip.setAttribute("aria-expanded", "false");
     if (focus) els.taskChip.focus();
   }
   els.taskSideClose.addEventListener("click", () => closeSide({ focus: true }));
+
+  // ---------- WP-161 (A-039 §4; owner's choices 1A, 2A, 3A, 4A): the task panel on a laptop ----------
+  const panelX = byId("task-side-x");
+  const panelTabs = byId("panel-tabs");
+  const handle = byId("panel-handle");
+  const rail = byId("rail");
+  const railMenu = byId("rail-menu");
+  panelX?.addEventListener("click", () => closeSide({ focus: true }));
+  // which tab each of the panel's parts belongs to
+  const PANEL_TABS = Object.freeze({
+    task: ["task-panel-title", "task-panel-meta", "task-panel-due", "task-panel-due-change", "task-panel-question", "task-panel-stage", "task-panel-details", "task-panel-mock"],
+    plan: ["task-panel-plan", "task-panel-drafts"],
+    sources: ["task-panel-sources", "task-panel-earlier"],
+    notes: ["task-panel-notes"],
+  });
+  for (const [tab, ids] of Object.entries(PANEL_TABS)) for (const id of ids) byId(id)?.setAttribute("data-tab", tab);
+  /** 1A: Task, Plan, Sources or Notes. The parts on that tab open, so each has the panel's full height. */
+  function setPanelTab(tab) {
+    if (!panelTabs) return;
+    els.taskSide.dataset.tab = tab;
+    for (const b of panelTabs.querySelectorAll?.("[role=tab]") ?? []) {
+      const on = b.dataset.tab === tab;
+      b.setAttribute("aria-selected", String(on));
+      b.tabIndex = on ? 0 : -1;
+      if (on) els.taskSideBody.setAttribute("aria-labelledby", b.id);
+    }
+    if (tab !== "task") for (const d of els.panel.querySelectorAll?.(`details[data-tab="${tab}"]`) ?? []) d.open = true;
+    els.taskSideBody.scrollTop = 0;
+  }
+  panelTabs?.addEventListener("click", (e) => {
+    const b = e.target?.closest?.("[role=tab]");
+    if (b) { setPanelTab(b.dataset.tab); b.focus(); }
+  });
+  // the usual keys for tabs: left and right arrows, Home and End
+  panelTabs?.addEventListener("keydown", (e) => {
+    const tabs = [...(panelTabs.querySelectorAll?.("[role=tab]") ?? [])];
+    const at = tabs.findIndex((b) => b.getAttribute("aria-selected") === "true");
+    const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: tabs.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    const b = tabs[(to + tabs.length) % tabs.length];
+    setPanelTab(b.dataset.tab);
+    b.focus();
+  });
+  /** 3A: the panel's share of the space beside the menu strip, 30% to 70%, remembered on this device. */
+  const SHARE_KEY = "edu-support.panel.share";
+  const SHARE = Object.freeze({ min: 30, max: 70, start: 50, step: 5 });
+  let share = SHARE.start;
+  try { const n = Number(local.getItem(SHARE_KEY)); if (n >= SHARE.min && n <= SHARE.max) share = n; } catch { /* the start value */ }
+  function setShare(n, { save = true } = {}) {
+    share = Math.round(Math.min(SHARE.max, Math.max(SHARE.min, n)));
+    els.shell.style?.setProperty?.("--chat-share", `${100 - share}fr`);
+    els.shell.style?.setProperty?.("--panel-share", `${share}fr`);
+    handle?.setAttribute("aria-valuenow", String(share));
+    handle?.setAttribute("aria-valuetext", `Task panel ${share}%`);
+    if (save) { try { local.setItem(SHARE_KEY, String(share)); } catch { /* memory only */ } }
+  }
+  setShare(share, { save: false });
+  if (handle) {
+    let dragging = false;
+    const shareAt = (x) => {
+      const main = els.shell.querySelector?.(".main")?.getBoundingClientRect?.();
+      const box = els.shell.getBoundingClientRect?.();
+      if (!main || !box || box.right <= main.left) return share;
+      return ((box.right - x) / (box.right - main.left)) * 100;
+    };
+    handle.addEventListener("pointerdown", (e) => {
+      dragging = true;
+      handle.setPointerCapture?.(e.pointerId);
+      els.shell.classList.add("resizing");
+      e.preventDefault?.();
+    });
+    handle.addEventListener("pointermove", (e) => { if (dragging) setShare(shareAt(e.clientX), { save: false }); });
+    const stop = () => { if (!dragging) return; dragging = false; els.shell.classList.remove("resizing"); setShare(share); };
+    handle.addEventListener("pointerup", stop);
+    handle.addEventListener("pointercancel", stop);
+    handle.addEventListener("dblclick", () => setShare(SHARE.start));
+    // arrow keys: left gives the panel more room, right gives the chat more
+    handle.addEventListener("keydown", (e) => {
+      const to = { ArrowLeft: share + SHARE.step, ArrowRight: share - SHARE.step, Home: SHARE.max, End: SHARE.min, Enter: SHARE.start }[e.key];
+      if (to === undefined) return;
+      e.preventDefault();
+      setShare(to);
+    });
+  }
+  /** 4A: the strip of places (the bottom bar's buttons, copied) and ☰, which opens the chats over it. */
+  if (rail) {
+    for (const b of els.tabbar.querySelectorAll?.("[data-place]") ?? []) {
+      const c = b.cloneNode?.(true);
+      if (!c) continue;
+      c.className = "rail-place";
+      rail.append(c);
+    }
+    rail.addEventListener("click", (e) => {
+      const p = e.target?.closest?.("[data-place]")?.dataset?.place;
+      if (p) goPlace(p);
+    });
+  }
+  railMenu?.addEventListener("click", (e) => { e.stopPropagation?.(); openDrawer(); railMenu.setAttribute("aria-expanded", "true"); });
   els.taskSidePage.addEventListener("click", () => { if (conv?.taskId) openItem("task", conv.taskId); });
   els.taskSide.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !e.defaultPrevented) { e.preventDefault(); closeSide({ focus: true }); }

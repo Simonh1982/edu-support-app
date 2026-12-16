@@ -17,6 +17,11 @@
   <div class="shell" id="shell" hidden>
     <nav class="side" id="side" aria-label="Your chats"></nav>
     <div class="scrim" id="scrim" hidden></div>
+    <!-- WP-161 (A-039 §4, owner's choice 4A): on a laptop with the task panel open, the menu becomes a
+         strip of the four places (copied from the bottom bar by the page script) and ☰ for the chats -->
+    <nav class="rail" id="rail" aria-label="Main places">
+      <button type="button" class="rail-menu" id="rail-menu" aria-controls="side" aria-expanded="false" aria-label="Open the menu"><span aria-hidden="true">☰</span></button>
+    </nav>
     <div class="main">
       <header class="top">
         <!-- WP-159 (A-039 §2): below the four places, a back arrow (the phone's back gesture does the same) -->
@@ -120,11 +125,21 @@
     <!-- WP-133 (A-013 §5): the task panel beside a chat (monitor: a third column; tablet and phone:
          over the chat). The same panel moves onto the task page when that is open. -->
     <aside class="task-side" id="task-side" aria-label="This task" hidden>
+      <!-- WP-161 (owner's choice 3A): drag (or arrow keys) to share the space; double-click for half and half -->
+      <div class="panel-handle" id="panel-handle" role="separator" aria-orientation="vertical" aria-controls="task-side" aria-label="Resize the task panel" aria-valuemin="30" aria-valuemax="70" aria-valuenow="50" tabindex="0"></div>
       <div class="task-side-top">
         <button type="button" class="link-button" id="task-side-close">Back to the chat</button>
         <button type="button" class="link-button" id="task-side-page">Open the task page</button>
+        <button type="button" class="icon-button panel-x" id="task-side-x" aria-label="Close the task panel"><span aria-hidden="true">×</span></button>
       </div>
-      <div class="task-side-body" id="task-side-body">
+      <!-- WP-161 (owner's choice 1A): four tabs; the task page itself still shows every part -->
+      <div class="panel-tabs" id="panel-tabs" role="tablist" aria-label="Parts of this task">
+        <button type="button" role="tab" id="panel-tab-task" data-tab="task" aria-controls="task-side-body" aria-selected="true">Task</button>
+        <button type="button" role="tab" id="panel-tab-plan" data-tab="plan" aria-controls="task-side-body" aria-selected="false" tabindex="-1">Plan</button>
+        <button type="button" role="tab" id="panel-tab-sources" data-tab="sources" aria-controls="task-side-body" aria-selected="false" tabindex="-1">Sources</button>
+        <button type="button" role="tab" id="panel-tab-notes" data-tab="notes" aria-controls="task-side-body" aria-selected="false" tabindex="-1">Notes</button>
+      </div>
+      <div class="task-side-body" id="task-side-body" role="tabpanel" aria-labelledby="panel-tab-task">
         <section id="task-panel" class="task-panel" aria-labelledby="task-panel-title" hidden>
           <h2 id="task-panel-title" tabindex="-1"></h2>
           <p id="task-panel-meta" class="hint"></p>

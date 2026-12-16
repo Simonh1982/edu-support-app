@@ -894,11 +894,150 @@ html[style*="--text-scale"] .menu-body {
 }
 
 /* ---------- WP-133 (A-013 §5): task panel and task and topic pages ---------- */
-/* monitor: a third column beside the chat */
+/* monitor: WP-161 (A-039 §4; owner's choices 2A, 3A, 4A): from 1,100 px the menu becomes a strip of
+   places and the chat and panel share the rest (half each to start; 30% to 70% with the handle) */
 .shell.panel-open {
-  grid-template-columns: 17.5rem minmax(0, 1fr) minmax(20rem, 26rem);
+  grid-template-columns: 4.75rem minmax(0, var(--chat-share, 1fr)) minmax(0, var(--panel-share, 1fr));
+}
+.rail {
+  display: none;
+}
+.shell.panel-open .rail {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.2rem;
+  height: 100%;
+  overflow-y: auto;
+  padding: 0.6rem 0.3rem;
+  border-right: var(--border-width) solid color-mix(in srgb, var(--muted) 35%, transparent);
+  background: color-mix(in srgb, var(--fg) 4%, var(--bg));
+}
+.rail-menu,
+.rail-place {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  min-height: 3.5rem;
+  padding: 0.3rem 0.1rem;
+  border: 0;
+  border-radius: 0.6rem;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.72em;
+  line-height: 1.15;
+  text-align: center;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.rail-menu {
+  min-height: var(--tap);
+  font-size: 1.25em;
+}
+.rail-menu:hover,
+.rail-place:hover {
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+}
+.rail-place svg {
+  width: 1.6rem;
+  height: 1.6rem;
+}
+/* the chats come over the strip, as on a phone */
+@media (min-width: 1100px) {
+  .shell.panel-open .side {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 20;
+    width: min(20rem, 86vw);
+    transform: translateX(-105%);
+  }
+  .shell.panel-open .side.open {
+    transform: none;
+    box-shadow: 8px 0 24px color-mix(in srgb, #000 18%, transparent);
+  }
+}
+@media (min-width: 1100px) and (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .shell.panel-open .side {
+    transition: transform 0.2s;
+  }
+}
+.panel-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -0.5rem;
+  z-index: 2;
+  width: 1rem;
+  cursor: col-resize;
+  touch-action: none;
+}
+.panel-handle::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: calc(50% - 0.15rem);
+  width: 0.3rem;
+  height: 3rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--muted) 55%, transparent);
+  transform: translateY(-50%);
+}
+.panel-handle:hover::after,
+.panel-handle:focus-visible::after,
+.shell.resizing .panel-handle::after {
+  background: var(--accent);
+}
+.shell.resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+.panel-x {
+  display: inline-grid;
+  margin-left: auto;
+}
+@media (min-width: 1100px) {
+  .task-side-top {
+    justify-content: flex-start;
+    align-items: center;
+  }
+}
+.task-side-top #task-side-close {
+  display: none;
+}
+/* 1A: four tabs; only the chosen tab's parts show (the task page still shows them all) */
+.panel-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-bottom: var(--border-width) solid color-mix(in srgb, var(--muted) 35%, transparent);
+}
+.panel-tabs [role="tab"] {
+  min-height: var(--tap);
+  padding: 0.3rem 0.2rem;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.panel-tabs [role="tab"][aria-selected="true"] {
+  border-bottom-color: var(--accent);
+  color: var(--accent);
+}
+.task-side[data-tab="task"] .task-panel > [data-tab]:not([data-tab="task"]),
+.task-side[data-tab="plan"] .task-panel > [data-tab]:not([data-tab="plan"]),
+.task-side[data-tab="sources"] .task-panel > [data-tab]:not([data-tab="sources"]),
+.task-side[data-tab="notes"] .task-panel > [data-tab]:not([data-tab="notes"]) {
+  display: none;
 }
 .task-side {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -931,10 +1070,18 @@ html[style*="--text-scale"] .menu-body {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
-/* tablet: over the chat from the right */
+/* tablet: over the chat from the right (2A), with the full menu, no handle and Back to the chat */
 @media (max-width: 1099px) {
   .shell.panel-open {
     grid-template-columns: 16rem minmax(0, 1fr);
+  }
+  .shell.panel-open .rail,
+  .panel-handle,
+  .panel-x {
+    display: none;
+  }
+  .task-side-top #task-side-close {
+    display: inline;
   }
   .task-side {
     position: fixed;
