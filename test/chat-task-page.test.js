@@ -123,7 +123,7 @@ test("the page has the classic task panel's parts, in a labelled panel the task 
   for (const id of panelIds) assert.match(chat, new RegExp(`id="${id}"`), id);
   assert.match(chat, /<aside class="task-side" id="task-side" aria-label="This task" hidden>/);
   assert.match(chat, /id="task-chip" aria-controls="task-side" aria-expanded="false"/);
-  assert.match(chat, /<button type="button" class="link-button" id="task-side-close">Back to the chat<\/button>/);
+  assert.match(chat, /<button type="button" class="quiet" id="task-side-close">Back to the chat<\/button>/);
   const app = read("web/chat-app.js");
   assert.match(app, /const inCard = \(el\) => Boolean\(el\?\.closest\?\.\("\.chat-card, \.task-panel"\)\)/, "typing in the panel keeps the message box aside");
   assert.match(app, /if \(!\(nodes\.length === 1 && els\.view\.childNodes\.length === 1 && els\.view\.firstChild === nodes\[0\]\)\)/, "the task page isn't rebuilt under his typing");

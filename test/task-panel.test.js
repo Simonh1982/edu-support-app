@@ -404,7 +404,7 @@ test("WP-161 (A-039 §4; 1A, 2A, 3A, 4A): tabs, an even split with a handle, the
   assert.match(app, /handle\.addEventListener\("dblclick", \(\) => setShare\(SHARE\.start\)\);/);
   // 2A and 4A: from 1,100 px the menu strip and the shared space; below it, the slide-over panel as before
   assert.match(css, /\.shell\.panel-open \{\s*grid-template-columns: 4\.75rem minmax\(0, var\(--chat-share, 1fr\)\) minmax\(0, var\(--panel-share, 1fr\)\);/);
-  assert.match(css, /@media \(max-width: 1099px\) \{\s*\.shell\.panel-open \{\s*grid-template-columns: 16rem minmax\(0, 1fr\);\s*\}\s*\.shell\.panel-open \.rail,\s*\.panel-handle,\s*\.panel-x \{\s*display: none;/);
+  assert.match(css, /@media \(max-width: 1099px\) \{\s*\.shell\.panel-open \{\s*grid-template-columns: 16rem minmax\(0, 1fr\);\s*\}\s*\.shell\.panel-open \.rail,\s*\.panel-handle,\s*\.task-side \.panel-x \{\s*display: none;/);
   assert.match(html, /id="rail-menu" aria-controls="side" aria-expanded="false" aria-label="Open the menu"/);
   // a close button on a laptop
   assert.match(html, /id="task-side-x" aria-label="Close the task panel"/);
