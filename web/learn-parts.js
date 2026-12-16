@@ -113,12 +113,6 @@ export function learnStart(doc, { state, subjects = [], canCarryOn = () => false
   box.append(make(doc, "h1", { text: LEARN_TEXT.heading, attrs: { id: "learn-start-h", tabindex: "-1" } }));
   // WP-155 (A-031 §1, §4): his label for a topic (Not started when the server has none for it)
   const labelOf = (id) => (quiz?.labels ? masteryLabel(quiz.labels[id] ?? "not-started") : "");
-  // WP-120 (owner's choice B1): while his options aren't all chosen, a short prompt to choose them
-  if (nudge?.text) {
-    const n = make(doc, "div", { className: "learn-nudge" });
-    n.append(make(doc, "p", { text: nudge.text }), button(doc, nudge.button, { className: "link-button", onClick: on.chooseUnits }));
-    box.append(n);
-  }
   const picker = make(doc, "div", { className: "learn-picker" });
   if (subjects.length) {
     const fs = make(doc, "fieldset", { className: "learn-subjects", attrs: { id: "learn-subject" } });
@@ -180,6 +174,13 @@ export function learnStart(doc, { state, subjects = [], canCarryOn = () => false
   const more = revisionStart(doc, { state, quiz, ready, on });
   if (more) box.append(more);
   box.append(make(doc, "p", { className: "hint", text: LEARN_TEXT.orType }));
+  // WP-120 (owner's choice B1): while his options aren't all chosen, a short prompt to choose them
+  // (WP-160b, owner's request: at the foot of the card, just above his topics)
+  if (nudge?.text) {
+    const n = make(doc, "div", { className: "learn-nudge" });
+    n.append(make(doc, "p", { text: nudge.text }), button(doc, nudge.button, { className: "link-button", onClick: on.chooseUnits }));
+    box.append(n);
+  }
   return box;
 }
 

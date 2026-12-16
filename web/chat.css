@@ -2001,6 +2001,23 @@ button.danger {
 .page-list li:first-child button {
   border-top: 0;
 }
+/* WP-160b: Your topics folded by unit or subject: each fold is a row in the card */
+.topic-groups details.more {
+  margin: 0 -1rem;
+  border: 0;
+  border-top: var(--border-width) solid var(--card-line);
+  border-radius: 0;
+  background: transparent;
+}
+.topic-groups details.more:last-child {
+  margin-bottom: -0.6rem;
+}
+.topic-groups details.more > summary {
+  border-bottom: 0;
+}
+.topic-groups li:first-child button {
+  border-top: var(--border-width) solid color-mix(in srgb, var(--muted) 35%, transparent);
+}
 .task-question h3 {
   margin-top: 0.2rem;
 }
@@ -2203,6 +2220,10 @@ button.danger {
   }
   .tabbar button[aria-current="page"] svg {
     background: color-mix(in srgb, var(--accent) 14%, transparent);
+  }
+  /* WP-160b: while he types the bar steps aside, unless he scrolls up for it */
+  .shell.typing:not(.bar-peek) .tabbar {
+    display: none;
   }
   /* the bar is there, so the reminder under the message box gives way */
   .shell.at-place .composer-hint {

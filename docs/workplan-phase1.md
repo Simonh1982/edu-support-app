@@ -177,7 +177,7 @@
 |---|---|---|---|---|---|
 | 158 | public | Quick fixes: look and clarity (**A-039 §1**) | Tinted page with cards; arrows on every fold; button hierarchy; quiet buttons for minor actions; due and stage pills; Delete at the foot of the task page; exam tables and past-paper label; page titles; "Learn and revise" | — | **Done** (STATE v129, PR #136); deployed 15 Dec 2026 (fresh Pages run after GitHub's artifact error); owner saw the new look |
 | 159 | public | Navigation: bottom bar and Today (**A-039 §2**) | Rules reviewed 15 Dec (choices 1A, 2A, 3B, 4B, 5 yes): bottom bar (phone), Today home, chats-only menu grouped by when, back arrow and back gesture, Tasks page, Your topics on Learn and revise; the same four places on a laptop; Learn and Revise chats named after their topic | 158 | **Done** (STATE v130; PR open) |
-| 160 | public | Learn and revise picker (**A-039 §3**) | Rules first, then: subject, unit and topic first; Learn or Revise; activity cards; whole unit or subject replaces Mixed quiz; no chat box during structured activities | 158 | Done (PR open) |
+| 160 | public | Learn and revise picker (**A-039 §3**) | Rules first, then: subject, unit and topic first; Learn or Revise; activity cards; whole unit or subject replaces Mixed quiz; no chat box during structured activities | 158 | Done; 160b (owner's live-check tweaks) PR open |
 | 161 | public | Task panel on a laptop (**A-039 §4**) | Even split with a drag handle; menu as icons while open; tabs inside the panel; close button on a laptop | 158 | To do |
 
 ### WP-114f live check (17 Nov 2026, laptop; Simon short of time)

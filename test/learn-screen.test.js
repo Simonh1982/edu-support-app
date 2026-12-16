@@ -155,3 +155,14 @@ test('the topics route lists a subject\'s topics from the course outline; the pa
   assert.match(app, /if \(pendingRoute === "learn" && learn\.mode === "revise"\) return "revise";/);
   assert.doesNotMatch(read('web/learn-parts.js'), /innerHTML|confirm\(/);
 });
+
+test('WP-160b (owner\'s requests): the options prompt at the foot; Your topics folded and filtered; the bar steps aside while typing', () => {
+  const card = learnStart(doc, { state: { topic: null, subject: null }, subjects: [{ id: 'geo', label: 'Geography' }], nudge: { text: 'Choose your options', button: 'Choose' }, on: {} });
+  assert.equal(card.children.at(-1).className, 'learn-nudge', 'the prompt is last on the card, just above his topics');
+  const app = read('web/chat-app.js');
+  assert.match(app, /menuData\.topics\.filter\(\(t\) => !learn\.subject \|\| t\.qualId === learn\.subject\)/, 'only the chosen subject\'s topics');
+  assert.match(app, /const d = make\(doc, "details", \{ className: "more" \}\);/, 'each unit or subject is a fold');
+  assert.match(app, /const on = phone\(\) && typingField\(doc\.activeElement\) && keyboardUp\(\);/, 'only with the keyboard really up');
+  assert.match(app, /const peek = dy < -12 \? true : dy > 12 \? false : null;/, 'scrolling up brings the bar back');
+  assert.match(read('web/chat.css'), /\.shell\.typing:not\(\.bar-peek\) \.tabbar \{\s*display: none;/);
+});
