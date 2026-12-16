@@ -14,6 +14,8 @@ export const notFound = (what) => new DomainError(404, `${what} not found.`);
 
 export const TEXT_AUTHORS = Object.freeze(['learner', 'ai', 'source']);
 // Used only when the curriculum isn't loaded; real IDs are checked against the outlines.
+/** WP-162a: a project topic's id ("pt_<base36>_<hex>", from newId('pt')). */
+export const PROJECT_TOPIC_PATTERN = /^pt_[0-9a-z]{1,12}_[0-9a-f]{8}$/;
 export const TOPIC_ID_FALLBACK = /^[a-z0-9][a-z0-9-]{0,79}$/;
 export const QUAL_ID_FALLBACK = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const FIELD_NAME = /^[A-Za-z][A-Za-z0-9]{0,39}$/;
@@ -101,6 +103,9 @@ export function recordId(value, name, { required = false } = {}) {
 export function topicId(value, name, curriculum) {
   if (isBlank(value)) return null;
   if (typeof value !== 'string') throw bad(`${name} is not a valid topic`);
+  // WP-162a (A-040 §1): his own project topics can be carried like curriculum topics; the caller
+  // checks that one exists (checkProjectTopics in server/domain/projects.js)
+  if (PROJECT_TOPIC_PATTERN.test(value)) return value;
   const known = curriculum?.topics instanceof Map ? curriculum.topics.has(value) : TOPIC_ID_FALLBACK.test(value);
   if (!known) throw bad(`${name} is not a known topic`);
   return value;

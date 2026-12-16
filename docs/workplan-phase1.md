@@ -184,7 +184,7 @@
 Rules set out and choices made 16 Dec 2026. Each package sets out its detailed rules first.
 | WP | Repo | Title | Scope | Depends on | Status |
 |---|---|---|---|---|---|
-| 162a | public | Project page and log: server | Project record for an extended project; his project topics; log entries (dated, his words, one heading each); the project's tasks; snapshot titles only | A-040 approved | To do |
+| 162a | public | Project page and log: server | Project record for an extended project; his project topics; log entries (dated, his words, one heading each); the project's tasks; snapshot titles only. Rules agreed 16 Dec (1A, 2A, 3A, 4A, 6A): questions on an entry and the Word download built here too | A-040 approved | Done (STATE v136); private: `"project": true` on the EPQ |
 | 162b | public | Project page and log: screens | The project page (stages, topics, tasks, log); add and edit log entries with the heading prompts; tutor questions on an entry; Word download of the log | 162a | To do |
 | 163 | public | Feedback pinned to his text | Highlighted, numbered quotes in a reviewed draft, linked both ways; Word download with the improvements as comments | A-040 approved | To do |
 | 164 | public | Comparing drafts | Addressed, Partly or Not yet for each earlier improvement, with a line on why; the model's comment on what changed where sensible; word counts by code (given to the model and shown against the limit); no code-worked sentence changes | 163 | To do |

@@ -8,6 +8,7 @@ import { ukIso } from './records.js';
 import { canReadItem } from '../auth.js';
 import { ITEM_ID_PATTERN } from './items.js';
 import { buildMenu, folderReader, MENU_LIMITS } from '../domain/menu.js';
+import { projectsForSnapshot } from '../domain/projects.js';
 
 export const UPCOMING_LIMIT = 20;
 export const RECENT_LIMIT = 10;
@@ -161,6 +162,14 @@ function unitSettings(curriculum) {
   return out;
 }
 
+async function projectsFor(dir, curriculum) {
+  try {
+    return await projectsForSnapshot({ dir, read: (rel) => readJson(dir, rel) }, curriculum);
+  } catch {
+    return []; // never fatal: the snapshot is built without them
+  }
+}
+
 export async function buildSnapshot({ dir, now = new Date(), curriculum = null }) {
   const { tasks, items } = await collect(dir);
   const app = await readJson(dir, 'profile/app.json');
@@ -221,6 +230,8 @@ export async function buildSnapshot({ dir, now = new Date(), curriculum = null }
       notebook,
       // WP-131a (A-013): the side menu while the tutor rests: names and titles only, never text
       menu: await menuFor(dir, curriculum),
+      // WP-162a (A-040 §1): each project's stage, his topic titles, and the log's headings and dates (never its text)
+      projects: await projectsFor(dir, curriculum),
       inboxPending,
     },
     parent: {
