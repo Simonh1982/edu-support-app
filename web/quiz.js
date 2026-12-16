@@ -124,8 +124,9 @@ export function createQuizPage({ api, doc = document, failed = () => "", onRevis
     const fs = make(doc, "fieldset", { className: "quiz-sure" });
     fs.append(make(doc, "legend", { text: QUIZ_TEXT.sure }));
     for (const [value, label] of CONFIDENCE_CHOICES) {
-      const b = make(doc, "button", { className: "chip", text: label, attrs: { type: "button", "aria-pressed": String(form.confidence === value) } });
-      b.addEventListener("click", () => { form.confidence = form.confidence === value ? null : value; draw(); });
+      const b = make(doc, "button", { className: "chip", text: label, attrs: { type: "button", "aria-pressed": String(form.confidence === value), "data-confidence": value } });
+      // WP-160: keep the keyboard on the button just pressed after the redraw
+      b.addEventListener("click", () => { form.confidence = form.confidence === value ? null : value; draw(); element.querySelector?.(`[data-confidence="${value}"]`)?.focus?.(); });
       fs.append(b);
     }
     return fs;

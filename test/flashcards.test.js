@@ -11,7 +11,7 @@ import { makeEvent, newRecord } from '../server/storage/records.js';
 import { matchApiRoute, handleApi } from '../server/api.js';
 import { clearBankCache } from '../server/domain/banks.js';
 import {
-  FLASH_INTERVALS, FLASH_SESSION, cardFromQuestion, schedule, listFlashcards, reviewFlashcard,
+  FLASH_INTERVALS, FLASH_SESSION, cardFromQuestion, schedule, listFlashcards, listFlashcardSet, reviewFlashcard,
 } from '../server/domain/flashcards.js';
 import { DELETE_TYPES } from '../server/domain/deletion.js';
 import { createFlashcardsPage, authorLabel, whenText, FLASH_TEXT } from '../web/flashcards.js';
@@ -164,6 +164,48 @@ const doc = { createElement: (t) => new El(t) };
 const buttons = (el) => el.all((e) => e.tagName === 'BUTTON');
 const press = (el, text) => buttons(el).find((b) => b.textContent === text).listeners.click();
 const flush = async () => { for (let i = 0; i < 5; i += 1) await new Promise((r) => setImmediate(r)); };
+
+test('WP-160 (owner\'s choice 1A): one session across a whole unit or subject, by the same rules', async () => {
+  const s = await setup();
+  try {
+    // a card of his own on a topic in another unit, already due
+    const own = await s.call('POST', '/api/flashcards', { topicId: 'geo-1-5', front: 'What is the Hazard Management Cycle?', back: 'Response, recovery, mitigation and preparedness.' });
+    await reviewFlashcard(s.store, own.body.card.id, { result: 'not-yet' }, { ...s.ctx, now: new Date('2026-12-01T12:00:00Z') });
+    let set = (await s.call('GET', '/api/flashcards?unitId=geo-2b')).body;
+    assert.deepEqual(set.set, { scope: 'unit', id: 'geo-2b', title: 'Topic 2B: Coastal Landscapes and Change' });
+    assert.equal(set.cards.length, 4);
+    assert.ok(set.cards.every((c) => c.topicTitle === 'Sediment transport and deposition'), 'each card says its topic');
+    set = await listFlashcardSet(s.store, 'subject', 'geo', s.ctx);
+    assert.equal(set.set.title, 'Geography', 'his subject label');
+    assert.equal(set.session[0], own.body.card.id, 'due cards first');
+    assert.deepEqual(set.counts, { due: 1, new: 4, later: 0 });
+    assert.equal(set.session.length, 5);
+    assert.ok(set.session.length <= FLASH_SESSION);
+    assert.equal((await s.call('GET', '/api/flashcards?unitId=nope')).status, 404);
+    assert.equal((await s.call('GET', '/api/flashcards?qualId=bad id')).status, 400);
+    // new cards are taken from each topic in turn
+    assert.ok(read('server/domain/flashcards.js').includes('for (const list of freshByTopic) if (i < list.length) fresh.push(list[i]);'));
+  } finally { await s.done(); }
+});
+
+test('WP-160: the flashcards screen for a whole unit: no adding or listing, each card says its topic', async () => {
+  const api = {
+    listFlashcardSet: async (scope, id) => ({ kind: 'ok', body: { set: { scope, id, title: 'Topic 2B: Coastal Landscapes and Change' }, cards: [{ id: 'bank-q1', kind: 'tutor', front: 'F', back: 'B', isNew: true, topicTitle: 'Sediment transport' }], session: ['bank-q1'], counts: { due: 0, new: 1, later: 0 } } }),
+    reviewFlashcard: async (id) => ({ kind: 'ok', body: { card: { id: 'fc_9' } } }),
+  };
+  const page = createFlashcardsPage({ api, doc, onExit: () => {} });
+  await page.open({ scope: 'unit', id: 'geo-2b' });
+  const el = page.element;
+  assert.match(el.textContent, /Flashcards: Topic 2B: Coastal Landscapes and Change/);
+  assert.ok(!el.all((e) => e.tagName === 'BUTTON').some((b) => b.textContent === FLASH_TEXT.add || b.textContent === FLASH_TEXT.all));
+  press(el, FLASH_TEXT.start(1));
+  assert.match(el.textContent, /Card 1 of 1 · Sediment transport · Tutor's card/);
+  press(el, FLASH_TEXT.show);
+  press(el, FLASH_TEXT.got);
+  await flush();
+  assert.match(el.textContent, /Done: 1 got it, 0 not yet\./);
+  assert.ok(!el.all((e) => e.tagName === 'BUTTON').some((b) => b.textContent === FLASH_TEXT.all));
+});
 
 test('the flashcards screen: start, show the answer, Got it / Not yet (Not yet once more), done', async () => {
   const card = (id, kind, extra = {}) => ({ id, kind, front: `Front ${id}`, back: `Back ${id}`, isNew: true, due: false, nextDate: null, edited: false, fromNote: false, ...extra });

@@ -10,7 +10,7 @@ import { turnFromReply, turnsFromServer } from '../web/shared/conversation.js';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 class El {
-  constructor(tag) { Object.assign(this, { tagName: tag.toUpperCase(), children: [], attributes: {}, dataset: {}, listeners: {}, value: '', ownText: '', disabled: false, open: false }); }
+  constructor(tag) { Object.assign(this, { tagName: tag.toUpperCase(), children: [], attributes: {}, dataset: {}, listeners: {}, value: '', ownText: '', disabled: false, open: false, className: '' }); }
   set textContent(v) { this.ownText = String(v); this.children = []; }
   get textContent() { return this.ownText + this.children.map((c) => c.textContent).join(''); }
   setAttribute(n, v) { this.attributes[n] = String(v); }
@@ -21,46 +21,76 @@ class El {
 const doc = { createElement: (t) => new El(t) };
 const buttons = (el) => el.all((e) => e.tagName === 'BUTTON');
 
-test('the start card (WP-150, A-027): a topic, then Learn this topic or Revise this topic, then their options', () => {
+test('the Learn and revise picker (WP-160, A-039 §3): subject chips, unit, topic, Learn | Revise, activity cards', () => {
   const calls = [];
   const on = new Proxy({}, { get: (_, k) => (...a) => calls.push([k, ...a]) });
+  const byId = (c, id) => c.all((e) => e.attributes.id === id)[0];
   const t5 = { id: 'geo-1-5', title: 'Tectonic hazard profiles' };
-  let card = learnStart(doc, { state: { topic: null, subject: 'geo', topics: [t5] }, recent: [{ id: 'geo-1-4', title: 'Hazards, vulnerability, resilience and disaster' }], subjects: [{ id: 'geo', label: 'Geography' }], on });
+  const units = [
+    { id: 'geo-1', code: 'Topic 1', title: 'Tectonic Processes and Hazards', current: true, topics: [t5, { id: 'geo-1-6', title: 'Disaster management' }] },
+    { id: 'geo-2b', code: 'Topic 2B', title: 'Coastal Landscapes and Change', current: false, topics: [{ id: 'geo-2b-5', title: 'Sediment transport' }] },
+  ];
+  const subjects = [{ id: 'geo', label: 'Geography' }, { id: 'eng', label: 'English Literature' }];
+  // nothing chosen: the subject chips, and no recent-topic chips (owner's choice 5)
+  let card = learnStart(doc, { state: { topic: null, subject: null }, subjects, on });
   assert.equal(card.all((e) => e.tagName === 'H1')[0].textContent, 'What would you like to learn or revise?');
-  buttons(card).find((b) => b.textContent === 'Hazards, vulnerability, resilience and disaster').listeners.click();
-  assert.deepEqual(calls.at(-1), ['pickTopic', { id: 'geo-1-4', title: 'Hazards, vulnerability, resilience and disaster' }]);
-  // the topic list's "Use this topic" is now two buttons
-  const topic = card.all((e) => e.attributes.id === 'learn-topic')[0];
-  const learnB = buttons(card).find((b) => b.textContent === LEARN_TEXT.learnTopic);
-  const reviseB = buttons(card).find((b) => b.textContent === LEARN_TEXT.reviseTopic);
-  assert.ok(learnB.disabled && reviseB.disabled);
-  assert.ok(!buttons(card).some((b) => b.textContent === 'Use this topic'));
+  const chips = card.all((e) => e.attributes['data-subject']);
+  assert.deepEqual(chips.map((c) => [c.textContent, c.attributes['aria-pressed']]), [['Geography', 'false'], ['English Literature', 'false']]);
+  assert.ok(!byId(card, 'learn-topic'), 'no topic list until a subject is chosen');
+  chips[0].listeners.click();
+  assert.deepEqual(calls.at(-1), ['pickSubject', 'geo']);
+  // a subject: Unit (Whole subject first), then Topic (all of them first, under unit headings)
+  card = learnStart(doc, { state: { topic: null, subject: 'geo', topics: [], units, unit: null }, subjects, on });
+  assert.equal(card.all((e) => e.attributes['data-subject'] === 'geo')[0].attributes['aria-pressed'], 'true');
+  const unit = byId(card, 'learn-unit');
+  assert.deepEqual(unit.children.map((o) => o.textContent), ['Whole subject', 'Topic 1: Tectonic Processes and Hazards (studying now)', 'Topic 2B: Coastal Landscapes and Change']);
+  unit.value = 'geo-2b';
+  unit.listeners.change();
+  assert.deepEqual(calls.at(-1), ['pickUnit', 'geo-2b']);
+  let topic = byId(card, 'learn-topic');
+  assert.equal(topic.children[0].textContent, 'All topics in this subject');
+  assert.equal(topic.all((e) => e.tagName === 'OPTGROUP').length, 2);
   topic.value = 'geo-1-5';
   topic.listeners.change();
-  reviseB.listeners.click();
-  assert.deepEqual(calls.at(-1), ['pickTopic', t5, 'revise']);
-  learnB.listeners.click();
-  assert.deepEqual(calls.at(-1), ['pickTopic', t5, 'learn']);
-  // a recent topic: choose how
-  card = learnStart(doc, { state: { topic: t5, mode: null }, on });
-  assert.deepEqual(buttons(card).map((b) => b.textContent), [LEARN_TEXT.learnTopic, LEARN_TEXT.reviseTopic, LEARN_TEXT.change]);
-  buttons(card)[1].listeners.click();
+  assert.deepEqual(calls.at(-1), ['pickTopic', t5]);
+  topic.value = '';
+  topic.listeners.change();
+  assert.deepEqual(calls.at(-1), ['pickTopic', null]);
+  // one unit: its topics only
+  card = learnStart(doc, { state: { topic: null, subject: 'geo', topics: [], units, unit: 'geo-1' }, subjects, on });
+  topic = byId(card, 'learn-topic');
+  assert.deepEqual(topic.children.map((o) => o.textContent), ['All topics in this unit', 'Tectonic hazard profiles', 'Disaster management']);
+  // a topic, on Learn: the switch, then the Learn activities (Test my knowledge, A1)
+  card = learnStart(doc, { state: { topic: t5, mode: 'learn', subject: 'geo', topics: [], units, unit: 'geo-1' }, subjects, canCarryOn: () => false, on });
+  assert.equal(byId(card, 'learn-topic').value, 'geo-1-5');
+  assert.deepEqual([byId(card, 'learn-learn').attributes['aria-pressed'], byId(card, 'learn-revise').attributes['aria-pressed']], ['true', 'false']);
+  assert.deepEqual(card.all((e) => e.className?.startsWith?.('activity') && e.tagName === 'BUTTON').map((b) => b.attributes.id), ['learn-quick', 'learn-sources', 'learn-test'], 'no Continue without an earlier Learn chat');
+  assert.match(byId(card, 'learn-quick').textContent, /^Quick introductionA short explanation/);
+  byId(card, 'learn-revise').listeners.click();
   assert.deepEqual(calls.at(-1), ['chooseMode', 'revise']);
-  // Learn this topic: the options, with Test my knowledge (A1)
-  card = learnStart(doc, { state: { topic: t5, mode: 'learn' }, canCarryOn: () => false, on });
-  assert.deepEqual(buttons(card).map((b) => b.textContent), [LEARN_TEXT.quick, LEARN_TEXT.sources, LEARN_TEXT.test, LEARN_TEXT.backToChoice, LEARN_TEXT.change], 'no Continue without an earlier Learn chat');
+  const before = calls.length;
+  byId(card, 'learn-learn').listeners.click();
+  assert.equal(calls.length, before, 'the chosen side does nothing');
   card = learnStart(doc, { state: { topic: t5, mode: 'learn' }, canCarryOn: (id, route) => route === 'learn', on });
-  assert.ok(buttons(card).some((b) => b.textContent === LEARN_TEXT.carryOn));
+  byId(card, 'learn-carry-on').listeners.click();
+  assert.deepEqual(calls.at(-1), ['carryOn', 'learn']);
   assert.equal(LEARN_TEXT.quickText('Tectonic hazard profiles'), 'Give me a quick introduction to Tectonic hazard profiles.');
   assert.equal(LEARN_TEXT.testText('Tectonic hazard profiles'), 'Test my knowledge of Tectonic hazard profiles.');
-  // Revise this topic: Review the topic (B1: nothing that isn't built yet)
+  // Revise: Review the topic leads; Flashcards always; Continue previous revision when there is one
   card = learnStart(doc, { state: { topic: t5, mode: 'revise' }, canCarryOn: (id, route) => route === 'revise', on });
-  assert.match(card.textContent, /Revise: Tectonic hazard profiles/);
-  assert.deepEqual(buttons(card).map((b) => b.textContent), [LEARN_TEXT.review, LEARN_TEXT.flashcards, LEARN_TEXT.carryOnRevise, LEARN_TEXT.backToChoice, LEARN_TEXT.change]);
-  buttons(card)[2].listeners.click();
+  assert.deepEqual(card.all((e) => e.tagName === 'BUTTON' && /\bactivity\b/.test(e.className)).map((b) => b.attributes.id), ['learn-review', 'learn-flashcards', 'learn-carry-on']);
+  assert.match(byId(card, 'learn-review').className, /\blead\b/);
+  byId(card, 'learn-carry-on').listeners.click();
   assert.deepEqual(calls.at(-1), ['carryOn', 'revise']);
-  buttons(card)[0].listeners.click();
+  byId(card, 'learn-review').listeners.click();
   assert.deepEqual(calls.at(-1), ['review']);
+  // the page: the remembered subject (3A), Revise when he has met the topic (4A), no composer while he blurts
+  const app = read('web/chat-app.js');
+  assert.match(app, /const SUBJECT_KEY = "edu-support\.learn\.subject";/);
+  assert.match(app, /local\.setItem\(SUBJECT_KEY, id\)/);
+  assert.match(app, /return \(label && label !== "not-started"\) \|\| menuData\.topics\.some\(\(x\) => x\.id === topicId\) \? "revise" : "learn";/);
+  assert.match(app, /pickTopic: \(t\) => \{ learn = \{ \.\.\.learn, topic: t \? \{ id: t\.id, title: t\.title \} : null, mode: t \? defaultMode\(t\.id\) : null/);
+  assert.match(app, /!\(view\.kind === "new" && pendingRoute === "learn" && learn\.blurt\)/);
 });
 
 test('Review the topic (A-027 §3): blurt first, or skip; what is sent', () => {

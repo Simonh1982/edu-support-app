@@ -119,6 +119,7 @@ export function initChat({ doc = document, win = window } = {}) {
   let conv = null; // { id, route, taskId, name, turns, loaded }
   let pendingRoute = null;
   // WP-119b (A-023 §2, §4): the Learn start card's choices, and what he is typing in each question card (memory only)
+  // WP-160: plus unit (null = the whole subject) and autoSubject (the remembered subject has been tried)
   let learn = { topic: null, mode: null, blurt: false, subject: null, topics: null, loading: false };
   const qForms = new Map();
   let busy = false;
@@ -139,7 +140,7 @@ export function initChat({ doc = document, win = window } = {}) {
   const quizPage = createQuizPage({
     api, doc, failed: pageFailed,
     // after a quiz, weak spots may have changed, so the options are asked for again
-    onRevise: (t) => { quizInfo = undefined; newChat(); pendingRoute = "learn"; learn = { ...learn, topic: { id: t.id, title: t.title }, mode: "revise", blurt: false }; render(); focusLearn(); },
+    onRevise: (t) => { quizInfo = undefined; openLearnOn(t, "revise"); },
     onAgain: (scope, id) => beginQuiz(scope, id),
     onExit: () => { quizInfo = undefined; goLearn(); },
   });
@@ -354,7 +355,7 @@ export function initChat({ doc = document, win = window } = {}) {
   const trail = [];
   let step = 0;
   let restoring = false;
-  const snap = () => ({ kind: view.kind, id: view.id ?? null, home: Boolean(view.home), route: pendingRoute, topic: learn.topic, mode: learn.mode });
+  const snap = () => ({ kind: view.kind, id: view.id ?? null, home: Boolean(view.home), route: pendingRoute, topic: learn.topic, mode: learn.mode, subject: learn.subject, unit: learn.unit ?? null });
   function remember() {
     if (restoring) return;
     step = trail.length ? step + 1 : 0;
@@ -373,7 +374,7 @@ export function initChat({ doc = document, win = window } = {}) {
       else if (t.kind === "task" || t.kind === "topic") openItem(t.kind, t.id);
       else if (t.kind === "new" || ["quiz", "exam", "flashcards"].includes(t.kind)) {
         newChat({ home: t.kind === "new" && t.home });
-        if (t.route === "learn" || t.kind !== "new") { pendingRoute = "learn"; learn = { ...learn, topic: t.topic, mode: t.mode }; }
+        if (t.route === "learn" || t.kind !== "new") { pendingRoute = "learn"; learn = { ...learn, topic: t.topic, mode: t.mode, subject: t.subject ?? null, unit: t.unit ?? null, autoSubject: true }; }
         else pendingRoute = t.route;
         render();
       } else show({ kind: t.kind });
@@ -584,7 +585,7 @@ export function initChat({ doc = document, win = window } = {}) {
       tutor.append(questionCard(doc, q, {
         done: turn.questionAnswered === true, form, ready, busy,
         on: {
-          change: (changes) => { Object.assign(form, changes, { message: "" }); if ("confidence" in changes) render(); },
+          change: (changes) => { Object.assign(form, changes, { message: "" }); if ("confidence" in changes) { render(); if (changes.confidence) doc.getElementById(`q-${q.id}-sure-${changes.confidence}`)?.focus?.(); } },
           submit: () => answerQuestion(turn),
         },
       }));
@@ -747,21 +748,27 @@ export function initChat({ doc = document, win = window } = {}) {
     }
     if (view.kind === "new" && pendingRoute === "learn") {
       const col = make(doc, "div", { className: "column" });
-      const recent = [...menuData.topics].sort((a, b) => String(b.lastWorked ?? "").localeCompare(String(a.lastWorked ?? ""))).slice(0, 3);
+      // WP-160 (owner's choice 3A): the subject he last used on this device, then its units and topics
+      if (!learn.subject && !learn.autoSubject) {
+        learn.autoSubject = true;
+        const last = rememberedSubject();
+        if (last) learn.subject = last;
+      }
+      if (learn.subject && learn.topics == null && !learn.loading && ready) { learn.loading = true; Promise.resolve().then(() => loadTopics(learn.subject)); }
       if (learn.incomplete === undefined && ready) loadIncomplete();
       if (quizInfo === undefined && ready) loadQuizInfo();
       const hasBank = (id) => Boolean(quizInfo?.topics?.includes(id));
       col.append(learnStart(doc, {
-        state: learn, recent, subjects: menuData.subjects, ready,
+        state: learn, subjects: menuData.subjects, ready,
         nudge: learn.incomplete?.length ? { text: UNITS_TEXT.nudge(learn.incomplete), button: UNITS_TEXT.nudgeButton } : null,
         canCarryOn: (topicId, route) => Boolean(lastLearnChat(topicId, route)),
         quiz: quizInfo ? { has: hasBank, hasExam: (id) => Boolean(quizInfo?.examTopics?.includes(id)), subjects: quizInfo.subjects, labels: quizInfo.labels ?? null, mocks: quizInfo.mocks ?? [] } : null,
         on: {
-          // WP-150 (A-027 §2): a topic, then Learn this topic or Revise this topic
-          pickTopic: (t, mode = null) => { learn = { ...learn, topic: { id: t.id, title: t.title }, mode, blurt: false }; render(); focusLearn(); },
-          chooseMode: (mode) => { learn = { ...learn, mode, blurt: false }; render(); focusLearn(); },
+          // WP-160 (A-039 §3): Subject, Unit, Topic, then Learn | Revise (4A: Revise when he has met the topic)
           pickSubject: (id) => pickSubject(id),
-          clearTopic: () => { learn = { ...learn, topic: null, mode: null, blurt: false }; render(); },
+          pickUnit: (id) => { learn = { ...learn, unit: id, topic: null, mode: null, blurt: false, suggest: null }; render(); doc.getElementById("learn-unit")?.focus(); },
+          pickTopic: (t) => { learn = { ...learn, topic: t ? { id: t.id, title: t.title } : null, mode: t ? defaultMode(t.id) : null, blurt: false, suggest: null }; render(); doc.getElementById("learn-topic")?.focus(); },
+          chooseMode: (mode) => { learn = { ...learn, mode, blurt: false }; render(); doc.getElementById(`learn-${mode}`)?.focus(); },
           quick: () => sendText(LEARN_TEXT.quickText(learn.topic.title), { topicId: learn.topic.id, route: "learn" }),
           sources: () => sendText(LEARN_TEXT.sourcesText(learn.topic.title), { topicId: learn.topic.id, route: "learn" }),
           // WP-151: Test my knowledge is the bank quiz when the topic has one, else the tutor's check in a chat
@@ -769,8 +776,9 @@ export function initChat({ doc = document, win = window } = {}) {
           quiz: () => beginQuiz("topic", learn.topic.id),
           exam: () => beginExam(learn.topic),
           flashcards: () => beginFlashcards(learn.topic),
-          mixed: (m) => { learn = { ...learn, mixed: m }; render(); },
           startMixed: (scope, id) => beginQuiz(scope, id),
+          // WP-160 (owner's choice 1A): flashcards across a whole unit or subject
+          flashSet: (scope, id, title) => beginFlashcards({ scope, id, title }),
           // WP-155 (A-031 §3): Surprise me opens the chosen topic in Revise, its suggested activity first
           surprise: () => surpriseMe(),
           carryOn: (route = "learn") => { const c = lastLearnChat(learn.topic.id, route); if (c) openItem("chat", c.id); },
@@ -847,7 +855,7 @@ export function initChat({ doc = document, win = window } = {}) {
       const learnRow = make(doc, "div", { className: "actions" });
       for (const [mode, label] of [["learn", LEARN_TEXT.learnTopic], ["revise", LEARN_TEXT.reviseTopic]]) {
         const b = make(doc, "button", { className: "secondary", text: label, attrs: { type: "button" } });
-        b.addEventListener("click", () => { const t = f.topic; newChat(); pendingRoute = "learn"; learn = { ...learn, topic: { id: t.id, title: t.title }, mode, blurt: false }; render(); focusLearn(); });
+        b.addEventListener("click", () => openLearnOn(f.topic, mode));
         learnRow.append(b);
       }
       col.append(learnRow);
@@ -879,7 +887,8 @@ export function initChat({ doc = document, win = window } = {}) {
   }
 
   function renderComposer() {
-    const shown = view.kind === "new" || view.kind === "chat" || view.kind === "task";
+    // WP-160: hidden while he writes what he remembers (the blurt card has its own box)
+    const shown = (view.kind === "new" || view.kind === "chat" || view.kind === "task") && !(view.kind === "new" && pendingRoute === "learn" && learn.blurt);
     els.composer.hidden = !shown;
     // WP-150: on the Learn and Revise card, the chip follows the choice (Learn, or Revise once chosen)
     const route = view.kind === "chat" ? conv?.route : pendingRoute === "learn" && learn.mode === "revise" ? "revise" : pendingRoute;
@@ -1078,7 +1087,11 @@ export function initChat({ doc = document, win = window } = {}) {
     if (r.kind === "auth") { signedOut(); return; }
     if (r.kind === "ok" && r.body?.topic?.id) {
       const s = r.body;
-      learn = { ...learn, surprise: {}, topic: { id: s.topic.id, title: s.topic.title }, mode: "revise", blurt: false, suggest: { topicId: s.topic.id, activity: s.activity, reason: s.reason } };
+      const subject = s.topic.qualId ?? qualOf(s.topic.id) ?? learn.subject;
+      const sameSubject = subject === learn.subject;
+      learn = { ...learn, surprise: {}, topic: { id: s.topic.id, title: s.topic.title }, mode: "revise", blurt: false, suggest: { topicId: s.topic.id, activity: s.activity, reason: s.reason },
+        subject, unit: null, ...(sameSubject ? {} : { topics: null, units: null }) };
+      if (sameSubject) learn.unit = unitOf(s.topic.id);
       render();
       focusLearn();
       return;
@@ -1111,15 +1124,42 @@ export function initChat({ doc = document, win = window } = {}) {
     if (pendingRoute === "learn" && view.kind === "new") render();
   }
 
-  async function pickSubject(id) {
-    learn = { ...learn, subject: id, topics: null, loading: Boolean(id) };
+  // ---------- WP-160 (A-039 §3): the Learn and revise picker ----------
+  const SUBJECT_KEY = "edu-support.learn.subject";
+  function rememberedSubject() {
+    let id = null;
+    try { id = local.getItem(SUBJECT_KEY); } catch { id = null; }
+    return menuData.subjects.some((x) => x.id === id) ? id : null;
+  }
+  const qualOf = (topicId) => menuData.topics.find((x) => x.id === topicId)?.qualId ?? null;
+  const unitOf = (topicId) => (learn.units ?? []).find((u) => u.id && u.topics.some((t) => t.id === topicId))?.id ?? null;
+  /** Owner's choice 4A: Revise when he has met the topic before (a label, or he has worked on it), else Learn. */
+  function defaultMode(topicId) {
+    const label = quizInfo?.labels?.[topicId];
+    return (label && label !== "not-started") || menuData.topics.some((x) => x.id === topicId) ? "revise" : "learn";
+  }
+  /** Learn and revise, opened on one topic (from its page, the quiz page or the history). */
+  function openLearnOn(t, mode = null) {
+    newChat();
+    pendingRoute = "learn";
+    const subject = t.qualId ?? qualOf(t.id);
+    learn = { ...learn, topic: { id: t.id, title: t.title }, mode: mode ?? defaultMode(t.id), blurt: false, subject, autoSubject: true };
     render();
-    if (!id) return;
+    focusLearn();
+  }
+  function pickSubject(id) {
+    try { if (id) local.setItem(SUBJECT_KEY, id); } catch { /* memory only */ }
+    learn = { ...learn, subject: id, topics: null, units: null, unit: null, topic: null, mode: null, blurt: false, suggest: null, loading: false };
+    render();
+    if (id) doc.querySelector?.(`[data-subject="${id}"]`)?.focus?.();
+  }
+  async function loadTopics(id) {
     const r = await api.listTopics(id);
     if (learn.subject !== id) return;
     learn = { ...learn, loading: false, topics: r.kind === "ok" && Array.isArray(r.body?.topics) ? r.body.topics : [], units: r.kind === "ok" && Array.isArray(r.body?.units) ? r.body.units : null };
-    render();
-    doc.getElementById("learn-topic")?.focus();
+    // a topic chosen elsewhere: show its unit
+    if (learn.topic && !learn.unit) learn.unit = unitOf(learn.topic.id);
+    if (pendingRoute === "learn" && view.kind === "new") render();
   }
 
   // ---------- the help-type menu (WP-132b, A-013 §6) ----------

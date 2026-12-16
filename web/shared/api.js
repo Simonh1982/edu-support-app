@@ -154,6 +154,8 @@ export function createApi({
     picture: (id) => call(`api/pictures/${encodeURIComponent(id)}`),
     // WP-154 (A-032): flashcards
     listFlashcards: (topicId) => call(`api/flashcards?topicId=${encodeURIComponent(topicId)}`),
+    // WP-160: one session across a whole unit (scope "unit") or subject (scope "subject")
+    listFlashcardSet: (scope, id) => call(`api/flashcards?${scope === "unit" ? "unitId" : "qualId"}=${encodeURIComponent(id)}`),
     flashcardTopics: () => call("api/flashcards/topics"),
     createFlashcard: (body) => call("api/flashcards", { method: "POST", body }),
     updateFlashcard: (id, body) => call(`api/flashcards/${encodeURIComponent(id)}`, { method: "PATCH", body }),

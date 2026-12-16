@@ -1,18 +1,22 @@
-// WP-119b (A-023 §2, §4): the Learn something parts of the chat page. The start card (recent topics,
-// choose a subject and topic, or just type; then Quick introduction, Find useful sources or Continue
-// previous work) and the question card (his answer, one tap for how sure he is, Check my answer).
+// WP-119b (A-023 §2, §4): the Learn something parts of the chat page. The start card (WP-160: the Learn
+// and revise picker) and the question card (his answer, one tap for how sure he is, Check my answer).
 // Built with textContent only; nothing is kept on the device.
 import { make } from "./notebook-parts.js";
 import { masteryLabel } from "./shared/revision.js";
 
 export const LEARN_TEXT = Object.freeze({
   heading: "What would you like to learn or revise?",
-  recent: "Recent topics",
-  choose: "Choose a subject and topic",
   subject: "Subject",
+  // WP-160 (A-039 §3): Unit, then Topic, each with a "the lot" choice
+  unit: "Unit",
   topic: "Topic",
-  pickSubject: "Choose a subject",
-  pickTopic: "Choose a topic",
+  wholeSubject: "Whole subject",
+  allInUnit: "All topics in this unit",
+  allInSubject: "All topics in this subject",
+  reviseAll: (name) => `Revise all of ${name}`,
+  oneTopicFor: "To learn something new, review a topic or try an exam question, choose one topic.",
+  switchLabel: "Learn or revise",
+  suggestedTag: "Suggested",
   loadingTopics: "Loading the topics…",
   // WP-150 (A-027 §2): the two ways into a topic
   learnTopic: "Learn this topic",
@@ -20,41 +24,41 @@ export const LEARN_TEXT = Object.freeze({
   learnMode: "Learn",
   reviseMode: "Revise",
   orType: "Or just type what you'd like to learn below.",
-  chosen: (t, mode) => (mode === "revise" ? `Revise: ${t}` : mode === "learn" ? `Learn: ${t}` : `Topic: ${t}`),
-  change: "Change topic",
   quick: "Quick introduction",
+  quickDesc: "A short explanation to get you started.",
   sources: "Find useful sources",
+  sourcesDesc: "Good places to read or watch more.",
   carryOn: "Continue previous work",
+  carryOnDesc: "Pick up your last chat on this topic.",
   test: "Test my knowledge",
+  testDesc: "A few questions to see what you know already.",
   testText: (t) => `Test my knowledge of ${t}.`,
   // Revise this topic (A-027 §3): Review the topic, blurt first
   review: "Review the topic",
+  reviewDesc: "Write down what you remember, then see an overview that shows the gaps.",
+  blurtBack: "Back to the choices",
   carryOnRevise: "Continue previous revision",
   blurtLabel: (t) => `Write down everything you remember about ${t}. Rough notes are fine.`,
   blurtHint: "Recalling it first is what makes it stick. The overview will show what you missed.",
   blurtSend: "Show me the overview",
   blurtSkip: "Skip, just show it",
   reviewText: (t, blurt) => (blurt ? `Help me revise ${t}. Here's what I remember:\n\n${blurt}` : `Help me revise ${t}: give me an overview.`),
-  backToChoice: "Learn or revise instead",
   // WP-151 (A-027 §4): quizzes from the question banks
   quiz: "Quiz",
+  quizDesc: "Short questions, marked straight away.",
+  setQuizDesc: "Questions from across these topics, leaning towards the ones you find hardest.",
+  allTopics: "All topics",
   // WP-152 (A-029 §2): exam-style questions from the reviewed exam banks
   exam: "Exam question",
+  examDesc: "A longer exam-style question, marked against the mark scheme.",
   // WP-154 (A-032): flashcards, his own and the tutor's
   flashcards: "Flashcards",
-  mixed: "Mixed quiz",
-  mixedIntro: "Questions from across a unit or a whole subject, leaning towards the topics you find hardest.",
-  mixedSubject: "Subject",
-  mixedWhat: "Questions from",
-  mixedUnit: "One unit",
-  mixedWhole: "The whole subject",
+  flashDesc: "Cards that come back just as you're about to forget them.",
+  flashSetDesc: "Today's cards from every topic here, mixed together.",
   mixedWeak: "My weak spots",
-  mixedWeakNone: "My weak spots (after a few quizzes)",
-  mixedPickUnit: "Unit",
-  mixedStart: "Start the quiz",
+  weakLater: "Your weak spots show up here after a few quizzes.",
   quickText: (t) => `Give me a quick introduction to ${t}.`,
   sourcesText: (t) => `Find me some good sources to learn about ${t}.`,
-  learnThis: "Learn this topic",
   studyingNow: "(studying now)",
   // question cards
   question: (n, of, marks) => [n && of ? `Question ${n} of ${of}` : "Question", `${marks} mark${marks === 1 ? "" : "s"}`].join(" · "),
@@ -73,7 +77,9 @@ export const LEARN_TEXT = Object.freeze({
   surprising: "Choosing a topic…",
   suggested: (activity, reason) => `${reason} Suggested: ${activity}.`,
   activity: { quiz: "a quiz", exam: "an exam question", review: "Review the topic" },
-  mocks: "Your mocks",
+  moreWays: "More ways to revise",
+  // WP-160 (owner's request): exams and mocks are prepared for in the same way
+  mocks: "Exams and mocks",
   mockQuiz: (title) => `Quiz on my mock topics: ${title}`,
   mockCheck: (title) => `Check the topics for “${title}” on its task to get a quiz on them.`,
 });
@@ -90,12 +96,19 @@ function button(doc, text, { className = "secondary", onClick, attrs = {} } = {}
 }
 
 /**
- * The start card. state: { topic: { id, title } | null, mode: null | "learn" | "revise", blurt: boolean,
- * subject, topics: [..] | null, units, loading }. recent: [{ id, title }]; subjects: [{ id, label }];
- * canCarryOn(topicId, route) → boolean. on: { pickTopic(topic, mode?), chooseMode(mode), pickSubject(id),
- * clearTopic(), quick(), sources(), test(), carryOn(route), review(), sendReview(text), chooseUnits() }.
+ * WP-160 (A-039 §3): the Learn and revise picker. One card: Subject (chips; the last one he used comes
+ * back on this device), Unit (or the whole subject), Topic (or all of them), then what to do.
+ * - One topic: a Learn | Revise switch (owner's choice 4A: it opens on Revise when he has met the
+ *   topic before, otherwise Learn), then activity cards.
+ * - A whole unit or subject (1A, 2A): Quiz (All topics or My weak spots) and Flashcards across it.
+ * - Lower down: Surprise me, and Exams and mocks (a quiz on each upcoming mock's confirmed topics).
+ * state: { subject, units, topics, loading, unit, topic, mode, blurt, suggest, surprise }.
+ * subjects: [{ id, label }]; canCarryOn(topicId, route) → boolean.
+ * on: { pickSubject(id), pickUnit(id|null), pickTopic(topic|null), chooseMode(mode), quick(), sources(),
+ * test(), carryOn(route), review(), sendReview(text), quiz(), exam(), flashcards(), startMixed(scope, id),
+ * flashSet(scope, id), surprise(), chooseUnits() }.
  */
-export function learnStart(doc, { state, recent = [], subjects = [], canCarryOn = () => false, ready = true, nudge = null, quiz = null, on }) {
+export function learnStart(doc, { state, subjects = [], canCarryOn = () => false, ready = true, nudge = null, quiz = null, on }) {
   const box = make(doc, "section", { className: "learn-start", attrs: { "aria-labelledby": "learn-start-h" } });
   box.append(make(doc, "h1", { text: LEARN_TEXT.heading, attrs: { id: "learn-start-h", tabindex: "-1" } }));
   // WP-155 (A-031 §1, §4): his label for a topic (Not started when the server has none for it)
@@ -106,191 +119,190 @@ export function learnStart(doc, { state, recent = [], subjects = [], canCarryOn 
     n.append(make(doc, "p", { text: nudge.text }), button(doc, nudge.button, { className: "link-button", onClick: on.chooseUnits }));
     box.append(n);
   }
-  if (state.topic) {
-    const t = state.topic;
-    box.append(make(doc, "p", { className: "learn-chosen", text: LEARN_TEXT.withLabel(LEARN_TEXT.chosen(t.title, state.mode), labelOf(t.id)) }));
-    // WP-155 (A-031 §3): what Surprise me suggested, and why
-    if (state.suggest?.topicId === t.id && state.mode === "revise") {
-      box.append(make(doc, "p", { className: "learn-suggest", text: LEARN_TEXT.suggested(LEARN_TEXT.activity[state.suggest.activity] ?? "", state.suggest.reason), attrs: { role: "status" } }));
+  const picker = make(doc, "div", { className: "learn-picker" });
+  if (subjects.length) {
+    const fs = make(doc, "fieldset", { className: "learn-subjects", attrs: { id: "learn-subject" } });
+    fs.append(make(doc, "legend", { text: LEARN_TEXT.subject }));
+    for (const s of subjects) {
+      const b = button(doc, s.label, { className: "chip", onClick: () => on.pickSubject(state.subject === s.id ? null : s.id), attrs: { "aria-pressed": String(state.subject === s.id), "data-subject": s.id } });
+      fs.append(b);
     }
-    const row = make(doc, "div", { className: "learn-options" });
-    if (!state.mode) {
-      // WP-150 (A-027 §2): learn it, or revise it
-      // WP-158: two equal choices, so neither is the filled button
-      row.append(button(doc, LEARN_TEXT.learnTopic, { className: "secondary", onClick: () => on.chooseMode("learn"), attrs: { id: "learn-learn" } }));
-      row.append(button(doc, LEARN_TEXT.reviseTopic, { className: "secondary", onClick: () => on.chooseMode("revise"), attrs: { id: "learn-revise" } }));
-    } else if (state.mode === "learn") {
-      row.append(button(doc, LEARN_TEXT.quick, { className: "primary", onClick: on.quick, attrs: { id: "learn-quick" } }));
-      row.append(button(doc, LEARN_TEXT.sources, { onClick: on.sources }));
-      row.append(button(doc, LEARN_TEXT.test, { onClick: on.test, attrs: { id: "learn-test" } }));
-      if (canCarryOn(t.id, "learn")) row.append(button(doc, LEARN_TEXT.carryOn, { onClick: () => on.carryOn("learn") }));
-    } else if (!state.blurt) {
-      // WP-155: Surprise me's suggestion leads; otherwise Review the topic does
-      const lead = state.suggest?.topicId === t.id ? state.suggest.activity : "review";
-      const cls = (activity) => (activity === lead ? "primary" : "secondary");
-      row.append(button(doc, LEARN_TEXT.review, { className: cls("review"), onClick: on.review, attrs: { id: "learn-review" } }));
-      // WP-151 (B1: only what works): a quiz when the topic has bank questions
-      if (quiz?.has?.(t.id)) row.append(button(doc, LEARN_TEXT.quiz, { className: cls("quiz"), onClick: on.quiz, attrs: { id: "learn-quiz" } }));
-      // WP-152 (A-029 §2): an exam question when the topic has some in a reviewed bank
-      if (quiz?.hasExam?.(t.id)) row.append(button(doc, LEARN_TEXT.exam, { className: cls("exam"), onClick: on.exam, attrs: { id: "learn-exam" } }));
-      // WP-154 (A-027 §2): always offered, since he can add his own cards
-      if (on.flashcards) row.append(button(doc, LEARN_TEXT.flashcards, { className: cls("flashcards"), onClick: on.flashcards, attrs: { id: "learn-flashcards" } }));
-      if (canCarryOn(t.id, "revise")) row.append(button(doc, LEARN_TEXT.carryOnRevise, { onClick: () => on.carryOn("revise") }));
-    }
-    for (const b of row.children) b.disabled = !ready;
-    if (row.children.length) box.append(row);
-    if (state.mode === "revise" && state.blurt) box.append(blurtCard(doc, t, { ready, on }));
-    const links = make(doc, "div", { className: "learn-links" });
-    if (state.mode) links.append(button(doc, LEARN_TEXT.backToChoice, { className: "quiet", onClick: () => on.chooseMode(null) }));
-    links.append(button(doc, LEARN_TEXT.change, { className: "quiet", onClick: on.clearTopic }));
-    box.append(links);
-  } else {
-    const extra = revisionStart(doc, { state, quiz, ready, on });
-    if (extra) box.append(extra);
-    if (recent.length) {
-      box.append(make(doc, "p", { className: "card-sub", text: LEARN_TEXT.recent }));
-      const ul = make(doc, "ul", { className: "learn-recent" });
-      for (const t of recent) {
-        const li = make(doc, "li");
-        li.append(button(doc, t.title, { className: "chip", onClick: () => on.pickTopic(t) }));
-        ul.append(li);
-      }
-      box.append(ul);
-    }
-    if (subjects.length) {
-      const pick = make(doc, "details", { className: "more learn-choose" });
-      if (state.subject) { pick.setAttribute("open", ""); pick.open = true; }
-      pick.append(make(doc, "summary", { text: LEARN_TEXT.choose }));
-      pick.append(make(doc, "label", { text: LEARN_TEXT.subject, attrs: { for: "learn-subject" } }));
-      const subject = make(doc, "select", { attrs: { id: "learn-subject" } });
-      for (const s of [{ id: "", label: LEARN_TEXT.pickSubject }, ...subjects]) {
-        const o = make(doc, "option", { text: s.label, attrs: { value: s.id } });
-        if ((state.subject ?? "") === s.id) o.setAttribute("selected", "");
-        subject.append(o);
-      }
-      subject.value = state.subject ?? "";
-      subject.addEventListener("change", () => on.pickSubject(subject.value || null));
-      pick.append(subject);
-      if (state.loading) pick.append(make(doc, "p", { className: "hint", text: LEARN_TEXT.loadingTopics, attrs: { role: "status" } }));
-      if (state.subject && Array.isArray(state.topics) && state.topics.length) {
-        pick.append(make(doc, "label", { text: LEARN_TEXT.topic, attrs: { for: "learn-topic" } }));
-        const topic = make(doc, "select", { attrs: { id: "learn-topic" } });
-        topic.append(make(doc, "option", { text: LEARN_TEXT.pickTopic, attrs: { value: "" } }));
-        // WP-120 (owner's request): topics under bold unit headings, units he is studying now first
-        if (Array.isArray(state.units) && state.units.length) {
-          for (const u of state.units) {
-            const heading = [u.code && u.code !== u.title ? `${u.code}: ${u.title}` : u.title, u.current ? LEARN_TEXT.studyingNow : ""].filter(Boolean).join(" ");
-            const group = make(doc, "optgroup", { attrs: { label: heading } });
-            for (const t of u.topics) group.append(make(doc, "option", { text: LEARN_TEXT.withLabel(t.title, labelOf(t.id)), attrs: { value: t.id } }));
-            topic.append(group);
-          }
-        } else {
-          for (const t of state.topics) topic.append(make(doc, "option", { text: LEARN_TEXT.withLabel(t.title, labelOf(t.id)), attrs: { value: t.id } }));
-        }
-        // WP-150 (A-027 §2): "Use this topic" becomes Learn this topic and Revise this topic
-        const both = make(doc, "div", { className: "learn-options" });
-        const go = (mode) => { const t = state.topics.find((x) => x.id === topic.value); if (t) on.pickTopic(t, mode); };
-        const learnB = button(doc, LEARN_TEXT.learnTopic, { className: "secondary", onClick: () => go("learn") });
-        const reviseB = button(doc, LEARN_TEXT.reviseTopic, { className: "secondary", onClick: () => go("revise") });
-        learnB.disabled = true;
-        reviseB.disabled = true;
-        topic.addEventListener("change", () => { learnB.disabled = !topic.value; reviseB.disabled = !topic.value; });
-        both.append(learnB, reviseB);
-        pick.append(topic, both);
-      }
-      box.append(pick);
-    }
-    const mixed = mixedQuiz(doc, { state, subjects, quiz, ready, on });
-    if (mixed) box.append(mixed);
+    picker.append(fs);
   }
+  if (state.loading) picker.append(make(doc, "p", { className: "hint", text: LEARN_TEXT.loadingTopics, attrs: { role: "status" } }));
+  const units = Array.isArray(state.units) ? state.units : [];
+  const unit = state.unit ? units.find((u) => u.id === state.unit) ?? null : null;
+  const unitName = (u) => (u.code && u.code !== u.title ? `${u.code}: ${u.title}` : u.title);
+  if (state.subject && !state.loading && Array.isArray(state.topics)) {
+    if (units.filter((u) => u.id).length > 1) {
+      picker.append(make(doc, "label", { text: LEARN_TEXT.unit, attrs: { for: "learn-unit" } }));
+      const sel = make(doc, "select", { attrs: { id: "learn-unit" } });
+      sel.append(make(doc, "option", { text: LEARN_TEXT.wholeSubject, attrs: { value: "" } }));
+      for (const u of units.filter((x) => x.id)) {
+        const o = make(doc, "option", { text: [unitName(u), u.current ? LEARN_TEXT.studyingNow : ""].filter(Boolean).join(" "), attrs: { value: u.id ?? "" } });
+        if (u.id && u.id === state.unit) o.setAttribute("selected", "");
+        sel.append(o);
+      }
+      sel.value = unit?.id ?? "";
+      sel.addEventListener("change", () => on.pickUnit(sel.value || null));
+      picker.append(sel);
+    }
+    picker.append(make(doc, "label", { text: LEARN_TEXT.topic, attrs: { for: "learn-topic" } }));
+    const sel = make(doc, "select", { attrs: { id: "learn-topic" } });
+    sel.append(make(doc, "option", { text: unit ? LEARN_TEXT.allInUnit : LEARN_TEXT.allInSubject, attrs: { value: "" } }));
+    const option = (t) => {
+      const o = make(doc, "option", { text: LEARN_TEXT.withLabel(t.title, labelOf(t.id)), attrs: { value: t.id } });
+      if (t.id === state.topic?.id) o.setAttribute("selected", "");
+      return o;
+    };
+    // WP-120 (owner's request): a whole subject's topics under unit headings, units he is studying now first
+    if (unit) for (const t of unit.topics) sel.append(option(t));
+    else if (units.length) {
+      for (const u of units) {
+        const group = make(doc, "optgroup", { attrs: { label: [unitName(u), u.current ? LEARN_TEXT.studyingNow : ""].filter(Boolean).join(" ") } });
+        for (const t of u.topics) group.append(option(t));
+        sel.append(group);
+      }
+    } else for (const t of state.topics) sel.append(option(t));
+    sel.value = state.topic?.id ?? "";
+    sel.addEventListener("change", () => {
+      const all = units.length ? units.flatMap((u) => u.topics) : state.topics;
+      on.pickTopic(all.find((t) => t.id === sel.value) ?? null);
+    });
+    picker.append(sel);
+  }
+  box.append(picker);
+  if (state.topic) box.append(topicPart(doc, { state, quiz, ready, canCarryOn, labelOf, on }));
+  else if (state.subject && !state.loading && Array.isArray(state.topics)) {
+    const part = scopePart(doc, { state, unit, subjects, quiz, ready, on, unitName });
+    if (part) box.append(part);
+  }
+  const more = revisionStart(doc, { state, quiz, ready, on });
+  if (more) box.append(more);
   box.append(make(doc, "p", { className: "hint", text: LEARN_TEXT.orType }));
   return box;
 }
 
+/** An activity: a big button with a title, a line on what it does, and Suggested when Surprise me chose it. */
+function activity(doc, { id, title, desc, lead = false, suggested = false, ready, onClick }) {
+  const b = make(doc, "button", { className: `activity${lead ? " lead" : ""}`, attrs: { type: "button", ...(id ? { id } : {}) } });
+  b.append(make(doc, "span", { className: "activity-title", text: title }));
+  if (suggested) b.append(make(doc, "span", { className: "activity-tag", text: LEARN_TEXT.suggestedTag }));
+  if (desc) b.append(make(doc, "span", { className: "activity-desc", text: desc }));
+  b.disabled = !ready;
+  if (onClick) b.addEventListener("click", onClick);
+  const li = make(doc, "li");
+  li.append(b);
+  return li;
+}
+
+/** One topic: Learn | Revise, then that side's activities (or the blurt card). */
+function topicPart(doc, { state, quiz, ready, canCarryOn, labelOf, on }) {
+  const t = state.topic;
+  const part = make(doc, "div", { className: "learn-topic-part" });
+  part.append(make(doc, "p", { className: "learn-chosen", text: LEARN_TEXT.withLabel(t.title, labelOf(t.id)) }));
+  const sw = make(doc, "div", { className: "learn-switch", attrs: { role: "group", "aria-label": LEARN_TEXT.switchLabel } });
+  for (const [mode, text, id] of [["learn", LEARN_TEXT.learnMode, "learn-learn"], ["revise", LEARN_TEXT.reviseMode, "learn-revise"]]) {
+    const b = button(doc, text, { className: "seg", onClick: () => { if (state.mode !== mode) on.chooseMode(mode); }, attrs: { id, "aria-pressed": String(state.mode === mode) } });
+    sw.append(b);
+  }
+  part.append(sw);
+  // WP-155 (A-031 §3): what Surprise me suggested, and why
+  const suggest = state.suggest?.topicId === t.id && state.mode === "revise" ? state.suggest : null;
+  if (suggest) part.append(make(doc, "p", { className: "learn-suggest", text: LEARN_TEXT.suggested(LEARN_TEXT.activity[suggest.activity] ?? "", suggest.reason), attrs: { role: "status" } }));
+  if (state.mode === "revise" && state.blurt) {
+    part.append(blurtCard(doc, t, { ready, on }));
+    part.append(button(doc, LEARN_TEXT.blurtBack, { className: "quiet", onClick: () => on.chooseMode("revise") }));
+    return part;
+  }
+  const list = make(doc, "ul", { className: "learn-activities" });
+  if (state.mode === "learn") {
+    list.append(activity(doc, { id: "learn-quick", title: LEARN_TEXT.quick, desc: LEARN_TEXT.quickDesc, lead: true, ready, onClick: on.quick }));
+    list.append(activity(doc, { id: "learn-sources", title: LEARN_TEXT.sources, desc: LEARN_TEXT.sourcesDesc, ready, onClick: on.sources }));
+    list.append(activity(doc, { id: "learn-test", title: LEARN_TEXT.test, desc: LEARN_TEXT.testDesc, ready, onClick: on.test }));
+    if (canCarryOn(t.id, "learn")) list.append(activity(doc, { id: "learn-carry-on", title: LEARN_TEXT.carryOn, desc: LEARN_TEXT.carryOnDesc, ready, onClick: () => on.carryOn("learn") }));
+  } else {
+    // WP-155: Surprise me's suggestion leads; otherwise Review the topic does
+    const lead = suggest?.activity ?? "review";
+    const opts = (a) => ({ lead: a === lead, suggested: suggest?.activity === a, ready });
+    list.append(activity(doc, { id: "learn-review", title: LEARN_TEXT.review, desc: LEARN_TEXT.reviewDesc, ...opts("review"), onClick: on.review }));
+    // WP-151 (B1: only what works): a quiz when the topic has bank questions
+    if (quiz?.has?.(t.id)) list.append(activity(doc, { id: "learn-quiz", title: LEARN_TEXT.quiz, desc: LEARN_TEXT.quizDesc, ...opts("quiz"), onClick: on.quiz }));
+    // WP-152 (A-029 §2): an exam question when the topic has some in a reviewed bank
+    if (quiz?.hasExam?.(t.id)) list.append(activity(doc, { id: "learn-exam", title: LEARN_TEXT.exam, desc: LEARN_TEXT.examDesc, ...opts("exam"), onClick: on.exam }));
+    // WP-154 (A-027 §2): always offered, since he can add his own cards
+    if (on.flashcards) list.append(activity(doc, { id: "learn-flashcards", title: LEARN_TEXT.flashcards, desc: LEARN_TEXT.flashDesc, ...opts("flashcards"), onClick: on.flashcards }));
+    if (canCarryOn(t.id, "revise")) list.append(activity(doc, { id: "learn-carry-on", title: LEARN_TEXT.carryOnRevise, desc: LEARN_TEXT.carryOnDesc, ready, onClick: () => on.carryOn("revise") }));
+  }
+  part.append(list);
+  return part;
+}
+
+/** A whole unit or subject (owner's choices 1A, 2A): a quiz on all its topics or his weak spots, and flashcards. */
+function scopePart(doc, { state, unit, subjects, quiz, ready, on, unitName }) {
+  const scope = unit ? ["unit", unit.id] : ["subject", state.subject];
+  const name = unit ? unitName(unit) : subjects.find((s) => s.id === state.subject)?.label ?? "";
+  const part = make(doc, "div", { className: "learn-topic-part" });
+  part.append(make(doc, "p", { className: "learn-chosen", text: LEARN_TEXT.reviseAll(name) }));
+  const list = make(doc, "ul", { className: "learn-activities" });
+  const qs = (quiz?.subjects ?? []).find((s) => s.qualId === state.subject);
+  const qu = unit ? qs?.units?.find((u) => u.unitId === unit.id) : null;
+  if (unit ? qu : qs) {
+    const weak = unit ? Boolean(qu.weak) : Boolean(qs.weak);
+    const li = make(doc, "li");
+    const card = make(doc, "div", { className: "activity activity-group", attrs: { role: "group", "aria-labelledby": "learn-quiz-h" } });
+    card.append(make(doc, "span", { className: "activity-title", text: LEARN_TEXT.quiz, attrs: { id: "learn-quiz-h" } }));
+    card.append(make(doc, "span", { className: "activity-desc", text: LEARN_TEXT.setQuizDesc }));
+    const row = make(doc, "div", { className: "actions" });
+    const all = button(doc, LEARN_TEXT.allTopics, { className: "primary", onClick: () => on.startMixed(scope[0], scope[1]), attrs: { id: "learn-quiz-all" } });
+    const weakB = button(doc, LEARN_TEXT.mixedWeak, { onClick: () => on.startMixed("weak", scope[1]), attrs: { id: "learn-quiz-weak", ...(weak ? {} : { "aria-describedby": "learn-weak-hint" }) } });
+    all.disabled = !ready;
+    weakB.disabled = !ready || !weak;
+    row.append(all, weakB);
+    card.append(row);
+    if (!weak) card.append(make(doc, "span", { className: "activity-desc", text: LEARN_TEXT.weakLater, attrs: { id: "learn-weak-hint" } }));
+    li.append(card);
+    list.append(li);
+  }
+  if (on.flashSet) list.append(activity(doc, { id: "learn-flashcards", title: LEARN_TEXT.flashcards, desc: LEARN_TEXT.flashSetDesc, ready, onClick: () => on.flashSet(scope[0], scope[1], name) }));
+  part.append(list);
+  part.append(make(doc, "p", { className: "hint", text: LEARN_TEXT.oneTopicFor }));
+  return part;
+}
+
 /**
- * WP-155 (A-031 §2, §3): Surprise me, and a quiz on each upcoming mock's confirmed topics. state.surprise:
- * { busy, message } kept by the caller in memory. quiz.mocks: [{ taskId, title, confirmed, topics }].
+ * WP-155 (A-031 §2, §3), WP-160: lower down, Surprise me and Exams and mocks (a quiz on each upcoming
+ * mock's confirmed topics). state.surprise: { busy, message } kept by the caller in memory.
+ * quiz.mocks: [{ taskId, title, confirmed, topics }].
  */
 function revisionStart(doc, { state, quiz, ready, on }) {
   if (!quiz) return null;
-  const box = make(doc, "div", { className: "learn-revision" });
+  const box = make(doc, "section", { className: "learn-revision", attrs: { "aria-labelledby": "learn-more-h" } });
+  box.append(make(doc, "h2", { text: LEARN_TEXT.moreWays, attrs: { id: "learn-more-h" } }));
+  const list = make(doc, "ul", { className: "learn-activities learn-more" });
   const s = state.surprise ?? {};
-  const go = button(doc, s.busy ? LEARN_TEXT.surprising : LEARN_TEXT.surprise, { className: "primary", onClick: on.surprise, attrs: { id: "learn-surprise", "aria-describedby": "learn-surprise-hint" } });
-  go.disabled = !ready || Boolean(s.busy);
-  box.append(go, make(doc, "p", { className: "hint", text: LEARN_TEXT.surpriseHint, attrs: { id: "learn-surprise-hint" } }));
-  if (s.message) box.append(make(doc, "p", { className: "card-error", text: s.message, attrs: { role: "alert" } }));
+  const go = activity(doc, { id: "learn-surprise", title: s.busy ? LEARN_TEXT.surprising : LEARN_TEXT.surprise, desc: LEARN_TEXT.surpriseHint, ready: ready && !s.busy, onClick: on.surprise });
+  list.append(go);
   const mocks = (quiz.mocks ?? []).slice(0, 3);
   if (mocks.length) {
-    box.append(make(doc, "p", { className: "card-sub", text: LEARN_TEXT.mocks }));
+    const li = make(doc, "li");
+    const card = make(doc, "div", { className: "activity activity-group", attrs: { role: "group", "aria-labelledby": "learn-mocks-h" } });
+    card.append(make(doc, "span", { className: "activity-title", text: LEARN_TEXT.mocks, attrs: { id: "learn-mocks-h" } }));
     for (const m of mocks) {
       if (m.confirmed && m.topics) {
         const b = button(doc, LEARN_TEXT.mockQuiz(m.title), { onClick: () => on.startMixed("mock", m.taskId) });
         b.disabled = !ready;
-        box.append(b);
+        card.append(b);
       } else {
-        box.append(make(doc, "p", { className: "hint", text: LEARN_TEXT.mockCheck(m.title) }));
+        card.append(make(doc, "span", { className: "activity-desc", text: LEARN_TEXT.mockCheck(m.title) }));
       }
     }
+    li.append(card);
+    list.append(li);
   }
+  box.append(list);
+  if (s.message) box.append(make(doc, "p", { className: "card-error", text: s.message, attrs: { role: "alert" } }));
   return box;
-}
-
-/**
- * WP-151 (A-027 §4, owner's choice D1): a mixed quiz. A subject with bank questions, then one unit, the
- * whole subject, or his weak spots. state.mixed: { qualId, what, unitId } kept by the caller in memory.
- */
-function mixedQuiz(doc, { state, subjects, quiz, ready, on }) {
-  const available = (quiz?.subjects ?? []).map((s) => ({ ...s, label: subjects.find((x) => x.id === s.qualId)?.label ?? s.qualId }));
-  if (!available.length) return null;
-  const m = state.mixed ?? {};
-  const pick = make(doc, "details", { className: "more learn-choose learn-mixed" });
-  if (m.qualId) { pick.setAttribute("open", ""); pick.open = true; }
-  pick.append(make(doc, "summary", { text: LEARN_TEXT.mixed }), make(doc, "p", { className: "hint", text: LEARN_TEXT.mixedIntro }));
-  pick.append(make(doc, "label", { text: LEARN_TEXT.mixedSubject, attrs: { for: "mixed-subject" } }));
-  const subject = make(doc, "select", { attrs: { id: "mixed-subject" } });
-  for (const s of [{ qualId: "", label: LEARN_TEXT.pickSubject }, ...available]) {
-    const o = make(doc, "option", { text: s.label, attrs: { value: s.qualId } });
-    if ((m.qualId ?? "") === s.qualId) o.setAttribute("selected", "");
-    subject.append(o);
-  }
-  subject.value = m.qualId ?? "";
-  subject.addEventListener("change", () => on.mixed({ qualId: subject.value || null, what: null, unitId: null }));
-  pick.append(subject);
-  const chosen = available.find((s) => s.qualId === m.qualId);
-  if (chosen) {
-    const fs = make(doc, "fieldset", { className: "learn-mixed-what" });
-    fs.append(make(doc, "legend", { text: LEARN_TEXT.mixedWhat }));
-    for (const [value, label] of [["unit", LEARN_TEXT.mixedUnit], ["subject", LEARN_TEXT.mixedWhole], ["weak", chosen.weak ? LEARN_TEXT.mixedWeak : LEARN_TEXT.mixedWeakNone]]) {
-      const id = `mixed-${value}`;
-      const row = make(doc, "div", { className: "unit-choice" });
-      const radio = make(doc, "input", { attrs: { type: "radio", name: "mixed-what", id, value } });
-      radio.checked = m.what === value;
-      if (radio.checked) radio.setAttribute("checked", "");
-      radio.disabled = value === "weak" && !chosen.weak;
-      radio.addEventListener("change", () => on.mixed({ ...m, what: value }));
-      row.append(radio, make(doc, "label", { text: label, attrs: { for: id } }));
-      fs.append(row);
-    }
-    pick.append(fs);
-    if (m.what === "unit") {
-      pick.append(make(doc, "label", { text: LEARN_TEXT.mixedPickUnit, attrs: { for: "mixed-unit" } }));
-      const unit = make(doc, "select", { attrs: { id: "mixed-unit" } });
-      for (const u of [{ unitId: "", title: LEARN_TEXT.mixedPickUnit }, ...chosen.units]) {
-        const o = make(doc, "option", { text: u.code && u.code !== u.title ? `${u.code}: ${u.title}` : u.title, attrs: { value: u.unitId } });
-        if ((m.unitId ?? "") === u.unitId) o.setAttribute("selected", "");
-        unit.append(o);
-      }
-      unit.value = m.unitId ?? "";
-      unit.addEventListener("change", () => on.mixed({ ...m, unitId: unit.value || null }));
-      pick.append(unit);
-    }
-    const start = button(doc, LEARN_TEXT.mixedStart, { className: "primary", attrs: { id: "mixed-start" } });
-    const scope = m.what === "unit" ? (m.unitId ? ["unit", m.unitId] : null) : m.what === "subject" ? ["subject", chosen.qualId] : m.what === "weak" ? ["weak", chosen.qualId] : null;
-    start.disabled = !ready || !scope;
-    start.addEventListener("click", () => { if (scope) on.startMixed(scope[0], scope[1]); });
-    pick.append(start);
-  }
-  return pick;
 }
 
 /** WP-150 (A-027 §3): blurt first. He writes what he remembers (or skips), then the overview shows the gaps. */
@@ -332,7 +344,7 @@ export function questionCard(doc, q, { done = false, form = {}, ready = true, bu
   const sure = make(doc, "fieldset", { className: "confidence" });
   sure.append(make(doc, "legend", { text: LEARN_TEXT.sure }));
   for (const [value, label] of CONFIDENCE_CHOICES) {
-    const b = button(doc, label, { className: "chip", attrs: { "aria-pressed": String(form.confidence === value) } });
+    const b = button(doc, label, { className: "chip", attrs: { id: `q-${q.id}-sure-${value}`, "aria-pressed": String(form.confidence === value) } });
     b.dataset.confidence = value;
     b.addEventListener("click", () => on.change({ confidence: form.confidence === value ? null : value }));
     sure.append(b);

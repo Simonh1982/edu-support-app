@@ -203,6 +203,18 @@ async function openScreen(page, screen, ids) {
   const foot = async (kind) => { await page.click('#menu-open'); await page.click(`[data-foot="${kind}"]`); };
   // WP-159 (A-039 §2): Today is home; the four places are the bottom bar; the menu holds the chats
   const place = (p) => page.click(`#tabbar [data-place="${p}"]`);
+  // WP-160: Learn and revise, the Geography chip, the first topic, then the Revise side
+  const pickSubject = async () => {
+    await place('learn');
+    const chip = page.locator('[data-subject="geo"]');
+    if ((await chip.getAttribute('aria-pressed')) !== 'true') await chip.click();
+    await page.waitForSelector('#learn-topic');
+  };
+  const reviseTopic = async () => {
+    await pickSubject();
+    await page.selectOption('#learn-topic', { index: 1 });
+    await page.click('#learn-revise');
+  };
   if (screen === 'menu') { await page.click('#menu-open'); }
   if (screen === 'all-tasks') await place('tasks');
   if (screen === 'chat') { await page.click('#menu-open'); await page.locator('.menu-item[data-kind="chat"]').first().click(); }
@@ -213,12 +225,7 @@ async function openScreen(page, screen, ids) {
   }
   if (screen === 'quiz' || screen === 'quiz-result') {
     // WP-151: a topic quiz from Revise this topic; then a written answer checked
-    await place('learn');
-    await page.click('.learn-choose summary');
-    await page.selectOption('#learn-subject', 'geo');
-    await page.waitForSelector('#learn-topic');
-    await page.selectOption('#learn-topic', { index: 1 });
-    await page.click('button:has-text("Revise this topic")');
+    await reviseTopic();
     await page.waitForSelector('#learn-quiz');
     await page.click('#learn-quiz');
     await page.waitForSelector('#quiz-check');
@@ -232,12 +239,7 @@ async function openScreen(page, screen, ids) {
   }
   if (screen === 'flashcards') {
     // WP-154: Flashcards from Revise this topic; a card with its answer showing
-    await place('learn');
-    await page.click('.learn-choose summary');
-    await page.selectOption('#learn-subject', 'geo');
-    await page.waitForSelector('#learn-topic');
-    await page.selectOption('#learn-topic', { index: 1 });
-    await page.click('button:has-text("Revise this topic")');
+    await reviseTopic();
     await page.click('#learn-flashcards');
     await page.waitForSelector('#flash-start');
     await page.click('#flash-start');
@@ -246,12 +248,7 @@ async function openScreen(page, screen, ids) {
   }
   if (screen === 'exam' || screen === 'exam-result' || screen === 'exam-picture') {
     // WP-152: an exam question from Revise this topic (the one with a figure table); then marked
-    await place('learn');
-    await page.click('.learn-choose summary');
-    await page.selectOption('#learn-subject', 'geo');
-    await page.waitForSelector('#learn-topic');
-    await page.selectOption('#learn-topic', { index: 1 });
-    await page.click('button:has-text("Revise this topic")');
+    await reviseTopic();
     await page.waitForSelector('#learn-exam');
     await page.click('#learn-exam');
     await page.locator('.exam-list button')[screen === 'exam-picture' ? 'first' : 'last']().click();
@@ -263,14 +260,15 @@ async function openScreen(page, screen, ids) {
       await page.waitForSelector('#exam-verdict');
     }
   }
+  if (screen === 'learn-unit') {
+    // WP-160: a whole unit (or the whole subject): Quiz with All topics or My weak spots, and Flashcards across it
+    await pickSubject();
+    if (await page.locator('#learn-unit').count()) await page.selectOption('#learn-unit', { index: 1 });
+    await page.waitForSelector('#learn-flashcards');
+  }
   if (screen === 'learn-revise') {
     // WP-150: the Learn and Revise card, a topic, Revise this topic, Review the topic (the blurt card)
-    await place('learn');
-    await page.click('.learn-choose summary');
-    await page.selectOption('#learn-subject', 'geo');
-    await page.waitForSelector('#learn-topic');
-    await page.selectOption('#learn-topic', { index: 1 });
-    await page.click('button:has-text("Revise this topic")');
+    await reviseTopic();
     await page.click('#learn-review');
     await page.waitForSelector('#learn-blurt');
   }
@@ -300,7 +298,7 @@ const SETTINGS = {
   largest: { textSize: 'largest', lineSpacing: 'wider', paragraphSpacing: 'wider', font: 'dyslexia-friendly' },
   'dark-high': { theme: 'dark', contrast: 'high' },
 };
-const SCREENS = ['home', 'menu', 'all-tasks', 'chat', 'task', 'learn-revise', 'quiz', 'quiz-result', 'exam', 'exam-result', 'exam-picture', 'flashcards', 'notebook', 'files', 'settings'];
+const SCREENS = ['home', 'menu', 'all-tasks', 'chat', 'task', 'learn-unit', 'learn-revise', 'quiz', 'quiz-result', 'exam', 'exam-result', 'exam-picture', 'flashcards', 'notebook', 'files', 'settings'];
 
 async function main() {
   const report = { phone: [], errors: [], keyboard: null, motion: null, shared: null };

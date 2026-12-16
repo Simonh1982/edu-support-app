@@ -23,7 +23,7 @@ import { getBanks } from './banks.js';
 import { examTopics } from './exam.js';
 import { scan } from './deletion.js';
 import { saveAiTurn } from './work.js';
-import { unitStatus } from '../curriculum.js';
+import { scopeTopics } from './units.js';
 import { subjectsFor } from './menu.js';
 import { mockQuizTopics, revisionView } from './revision.js';
 import { parseJsonReply } from '../ai/json.js';
@@ -140,27 +140,7 @@ const shuffled = (n, random) => {
   return a;
 };
 
-function scopeTopics(curriculum, scope, id) {
-  const topics = [...curriculum.topics.values()];
-  if (scope === 'topic') {
-    const t = curriculum.topics.get(id);
-    return t ? { qualId: t.qualId, title: t.title, topicIds: [t.id] } : null;
-  }
-  if (scope === 'unit') {
-    for (const qual of curriculum.qualifications.values()) {
-      const u = (qual.units ?? []).find((x) => x.id === id);
-      if (u) return { qualId: qual.id, title: u.code && u.code !== u.title ? `${u.code}: ${u.title}` : u.title, topicIds: topics.filter((t) => t.unitId === u.id).map((t) => t.id) };
-    }
-    return null;
-  }
-  const qual = curriculum.qualifications.get(id);
-  if (!qual) return null;
-  // the units he studies (all of them until his options are chosen)
-  const active = new Set((qual.status ?? unitStatus(qual)).active ?? []);
-  return { qualId: qual.id, title: qual.label ?? qual.title ?? qual.id, topicIds: topics.filter((t) => t.qualId === qual.id && (!active.size || active.has(t.unitId))).map((t) => t.id) };
-}
-
-/** body: { scope: topic | unit | subject | weak, id }. Starts a round and returns its view. */
+/** body: { scope: topic | unit | subject | weak, id } (weak: a subject's or a unit's id). Starts a round and returns its view. */
 export async function startQuiz(store, body, ctx = {}) {
   plainObject(body, 'quiz');
   onlyKeys(body, ['scope', 'id'], 'quiz');
@@ -170,10 +150,13 @@ export async function startQuiz(store, body, ctx = {}) {
   if (!curriculum?.topics) throw new DomainError(503, QUIZ_MESSAGES.notReady);
   const found = body.scope === 'mock'
     ? await mockQuizTopics(store, body.id, curriculum)
-    : scopeTopics(curriculum, body.scope === 'weak' ? 'subject' : body.scope, body.id);
+    // WP-160 (A-039 §3): weak spots across a subject, or (an id that is a unit) across one unit
+    : body.scope === 'weak'
+      ? scopeTopics(curriculum, 'subject', body.id) ?? scopeTopics(curriculum, 'unit', body.id)
+      : scopeTopics(curriculum, body.scope, body.id);
   if (!found && body.scope === 'mock') throw new DomainError(404, QUIZ_MESSAGES.noMock);
   if (!found) throw notFound(body.scope === 'topic' ? 'Topic' : body.scope === 'unit' ? 'Unit' : 'Subject');
-  if (body.scope === 'subject' || body.scope === 'weak') {
+  if (body.scope === 'subject' || (body.scope === 'weak' && found.qualId === body.id)) {
     // his subject label, as in the menu (private settings), not the qualification's full title
     found.title = (await subjectsFor(store, curriculum)).find((x) => x.id === found.qualId)?.label ?? found.title;
   }
@@ -523,6 +506,8 @@ export async function quizOptions(store, ctx = {}) {
     const units = (qual.units ?? []).map((u) => ({
       unitId: u.id, code: u.code ?? null, title: u.title,
       topics: topics.filter((id) => curriculum.topics.get(id).unitId === u.id).length,
+      // WP-160: a unit has weak spots when he has been wrong or unsure on one of its topics
+      weak: topics.some((id) => { const t = history.byTopic.get(id); return curriculum.topics.get(id).unitId === u.id && t && (t.wrong || t.unsure); }),
     })).filter((u) => u.topics);
     if (!units.length) continue;
     const weak = topics.some((id) => { const t = history.byTopic.get(id); return curriculum.topics.get(id).qualId === qual.id && t && (t.wrong || t.unsure); });
