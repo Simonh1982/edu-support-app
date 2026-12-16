@@ -178,7 +178,7 @@
 | 158 | public | Quick fixes: look and clarity (**A-039 §1**) | Tinted page with cards; arrows on every fold; button hierarchy; quiet buttons for minor actions; due and stage pills; Delete at the foot of the task page; exam tables and past-paper label; page titles; "Learn and revise" | — | **Done** (STATE v129, PR #136); deployed 15 Dec 2026 (fresh Pages run after GitHub's artifact error); owner saw the new look |
 | 159 | public | Navigation: bottom bar and Today (**A-039 §2**) | Rules reviewed 15 Dec (choices 1A, 2A, 3B, 4B, 5 yes): bottom bar (phone), Today home, chats-only menu grouped by when, back arrow and back gesture, Tasks page, Your topics on Learn and revise; the same four places on a laptop; Learn and Revise chats named after their topic | 158 | **Done** (STATE v130; PR open) |
 | 160 | public | Learn and revise picker (**A-039 §3**) | Rules first, then: subject, unit and topic first; Learn or Revise; activity cards; whole unit or subject replaces Mixed quiz; no chat box during structured activities | 158 | Done; 160b (owner's live-check tweaks) PR open |
-| 161 | public | Task panel on a laptop (**A-039 §4**) | Even split with a drag handle; menu as icons while open; tabs inside the panel; close button on a laptop | 158 | Done (PR open) |
+| 161 | public | Task panel on a laptop (**A-039 §4**) | Even split with a drag handle; menu as icons while open; tabs inside the panel; close button on a laptop | 158 | Done (PR #141); buttons tweak PR #142. Live check passed (16 Dec 2026, drag on a touch screen included) |
 
 ### WP-114f live check (17 Nov 2026, laptop; Simon short of time)
 | Step | Result |
@@ -220,8 +220,8 @@
 | ~~Rename the subject filters in the side menu~~ | **Done (1 Dec):** private `profile/subjects.json` |
 | ~~Side menu shows a single chat or task~~ | **Done:** WP-148 |
 | ~~Delete chats and tasks~~ | **Done:** WP-122 |
-| **Task page fixes** (owner, 2 Dec 2026) | Raise once the Revise packages (WP-150 to WP-155) are done: the task's question always shows near the top of the task page and the task side panel; the due date can be changed |
-| **Side menu's lower section on phones** (owner, 6 Dec 2026) | Raise once the Revise packages (WP-150 to WP-155, with WP-153 and WP-154) are done: the side menu's Settings, Notebook and Your photos and files section takes up too much space on a phone; make it more compact |
+| ~~**Task page fixes**~~ (owner, 2 Dec 2026) | **Closed (16 Dec 2026, owner):** fixed by the UX review (A-039).  Raise once the Revise packages (WP-150 to WP-155) are done: the task's question always shows near the top of the task page and the task side panel; the due date can be changed |
+| ~~**Side menu's lower section on phones**~~ (owner, 6 Dec 2026) | **Closed (16 Dec 2026, owner):** fixed by the UX review (A-039).  Raise once the Revise packages (WP-150 to WP-155, with WP-153 and WP-154) are done: the side menu's Settings, Notebook and Your photos and files section takes up too much space on a phone; make it more compact |
 | **Phase 5: parent alert history** (A-025) | Raise with Simon when phase 5 planning starts: a history of alerts (date and level only) on the parent page, alongside the summary and "View more detail". Dropped from phase 1 because the GitHub issues already give it |
 
 ### Private packages
