@@ -185,9 +185,9 @@ Rules set out and choices made 16 Dec 2026. Each package sets out its detailed r
 | WP | Repo | Title | Scope | Depends on | Status |
 |---|---|---|---|---|---|
 | 162a | public | Project page and log: server | Project record for an extended project; his project topics; log entries (dated, his words, one heading each); the project's tasks; snapshot titles only | A-040 approved | To do |
-| 162b | public | Project page and log: screens | The project page (stages, topics, tasks, log); add and edit log entries with the heading prompts; tutor questions on an entry | 162a | To do |
+| 162b | public | Project page and log: screens | The project page (stages, topics, tasks, log); add and edit log entries with the heading prompts; tutor questions on an entry; Word download of the log | 162a | To do |
 | 163 | public | Feedback pinned to his text | Highlighted, numbered quotes in a reviewed draft, linked both ways; Word download with the improvements as comments | A-040 approved | To do |
-| 164 | public | Comparing drafts | Addressed, Partly or Not yet for each earlier improvement, with a line on why; the model's comment on what changed where sensible; no code-worked changes | 163 | To do |
+| 164 | public | Comparing drafts | Addressed, Partly or Not yet for each earlier improvement, with a line on why; the model's comment on what changed where sensible; word counts by code (given to the model and shown against the limit); no code-worked sentence changes | 163 | To do |
 | 165 | public | "I don't agree" | Once per improvement; accept (withdrawn) or explain once; review safety check; outcome recorded, counts for the owner | 163 | To do |
 | 166 | public | Independence counts | Record only: improvements he addressed, challenges upheld or withdrawn, help steps per chat over time | 164, 165 | To do |
 
