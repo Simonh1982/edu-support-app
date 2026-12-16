@@ -111,7 +111,8 @@ export function createQuizPage({ api, doc = document, failed = () => "", onRevis
     const id = `quiz-answer-${it.questionId}`;
     wrap.append(make(doc, "label", { text: QUIZ_TEXT.answerLabel, attrs: { for: id } }));
     const written = it.type === "recall" || it.type === "apply";
-    const box = make(doc, written ? "textarea" : "input", { attrs: { id, ...(written ? { rows: "5", maxlength: "4000" } : { type: "text", maxlength: "200", autocomplete: "off", ...(it.type === "calculation" ? { inputmode: "decimal" } : {}) }) } });
+    const box = make(doc, written ? "textarea" : "input", { attrs: { id, ...(written ? { rows: "5", maxlength: "4000" } : { type: "text", maxlength: "200", autocomplete: "off" }) } });
+    // live check, 16 Dec 2026: no number-only keypad for calculations, since he needs letters for the unit
     box.value = it.result ? (it.result.given ?? form.text) : form.text;
     if (it.result) box.disabled = true;
     else box.addEventListener("input", () => { form.text = box.value; });

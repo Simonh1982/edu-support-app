@@ -457,3 +457,7 @@ test('calculations (owner\'s choices 1A, 2A): a fraction as the final answer cou
     assert.equal(r.correct, true);
   } finally { await s.done(); }
 });
+
+test('live check, 16 Dec 2026: a calculation answer box keeps the full keyboard, so he can type the unit', () => {
+  assert.doesNotMatch(read('web/quiz.js'), /inputmode/);
+});
