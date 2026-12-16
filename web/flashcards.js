@@ -99,6 +99,8 @@ export function createFlashcardsPage({ api, doc = document, failed = () => "", o
   function startView() {
     const parts = [];
     if (!data) { parts.push(make(doc, "p", { className: "hint", text: FLASH_TEXT.loading, attrs: { role: "status" } })); return parts; }
+    // WP-160b: when the cards couldn't be loaded, only the error shows (not "0 due" and "no cards")
+    if (data.failed) return parts;
     parts.push(make(doc, "p", { className: "card-sub", text: FLASH_TEXT.counts(data.counts) }));
     if (set) {
       const empty = !data.counts.due && !data.counts.new && !data.counts.later;
@@ -298,7 +300,7 @@ export function createFlashcardsPage({ api, doc = document, failed = () => "", o
       if (topic && r.body.topic?.title) topic.title = r.body.topic.title;
       if (set && r.body.set?.title) set.title = r.body.set.title;
     } else {
-      data = data ?? { cards: [], session: [], counts: { due: 0, new: 0, later: 0 } };
+      data = data ?? { cards: [], session: [], counts: { due: 0, new: 0, later: 0 }, failed: true };
       note = errorOf(r, FLASH_TEXT.failed);
     }
   }

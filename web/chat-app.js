@@ -79,6 +79,7 @@ export const CHAT_TEXT = Object.freeze({
   noTasks: "No tasks yet.",
   doneTasks: (n) => `Done (${n})`,
   yourTopics: "Your topics",
+  otherTopics: "Other topics",
   sourceNeedsTask: "A source belongs to a task. Open the task (or add one with Paste a task) first.",
   draftNeedsTask: "A draft belongs to a task. Open the task (or add one with Paste a task) first.",
   placeholderKind: (label) => `Start a new chat: ${label}…`,
@@ -259,6 +260,12 @@ export function initChat({ doc = document, win = window } = {}) {
     const dy = y - lastY;
     lastY = y;
     if (Date.now() < settleUntil) return;
+    // WP-160b: while he types, scrolling up brings the bottom bar back; scrolling down puts it away
+    if (els.shell.classList.contains("typing")) {
+      const peek = dy < -12 ? true : dy > 12 ? false : null;
+      // the bar changes the page's height: its knock-on scroll doesn't count (as for the top bar)
+      if (peek !== null && els.shell.classList.contains("bar-peek") !== peek) { els.shell.classList.toggle("bar-peek", peek); settleUntil = Date.now() + SETTLE_MS; }
+    }
     const room = els.view.scrollHeight - els.view.clientHeight;
     if (y < 24 || dy < -6) setTopAway(false);
     else if (dy > 6 && y > 64 && room > 240) setTopAway(true);
@@ -274,6 +281,27 @@ export function initChat({ doc = document, win = window } = {}) {
     if (!inCard(e.relatedTarget)) mainEl.classList.remove("editing-card");
   });
   win.addEventListener?.("resize", () => renderTop());
+  // WP-160b (owner's request): on a phone the bottom bar steps aside while he types (with the keyboard
+  // up it took as much room as the box he was typing in); scrolling up brings it back (above). Only
+  // while the keyboard is really up: a box can have focus without it (the page focuses the message box).
+  const typingField = (el) => el?.tagName === "TEXTAREA" || (el?.tagName === "INPUT" && !/^(checkbox|radio|button|submit|file|range|color)$/.test(el.type ?? ""));
+  let tallest = { width: 0, height: 0 };
+  function keyboardUp() {
+    const w = win.innerWidth ?? 0;
+    const h = win.visualViewport?.height ?? win.innerHeight ?? 0;
+    if (w !== tallest.width) tallest = { width: w, height: 0 }; // turned round: measure again
+    tallest.height = Math.max(tallest.height, win.innerHeight ?? 0, h);
+    return h > 0 && h < tallest.height * 0.75;
+  }
+  function checkTyping() {
+    const on = phone() && typingField(doc.activeElement) && keyboardUp();
+    els.shell.classList.toggle("typing", on);
+    if (!on) els.shell.classList.remove("bar-peek");
+  }
+  doc.addEventListener?.("focusin", () => setTimeout(checkTyping, 0));
+  doc.addEventListener?.("focusout", () => setTimeout(checkTyping, 0));
+  win.visualViewport?.addEventListener?.("resize", checkTyping);
+  win.addEventListener?.("resize", checkTyping);
 
   // ---------- status ----------
   function setStatus(panel) {
@@ -729,6 +757,48 @@ export function initChat({ doc = document, win = window } = {}) {
     return col;
   }
 
+  /**
+   * WP-160b (owner's request): Your topics, filtered by the subject chosen at the top and folded into
+   * units (or, with no subject chosen, into subjects). Each fold starts closed; open ones stay open.
+   */
+  const openTopicGroups = new Set();
+  function yourTopics() {
+    const recent = (a, b) => String(b.lastWorked ?? "").localeCompare(String(a.lastWorked ?? ""));
+    const mine = menuData.topics.filter((t) => !learn.subject || t.qualId === learn.subject).sort(recent);
+    if (!mine.length) return null;
+    const groups = [];
+    if (learn.subject) {
+      const left = new Set(mine.map((t) => t.id));
+      for (const u of (learn.units ?? []).filter((x) => x.id)) {
+        const inUnit = mine.filter((t) => left.has(t.id) && u.topics.some((x) => x.id === t.id));
+        inUnit.forEach((t) => left.delete(t.id));
+        if (inUnit.length) groups.push({ key: `u:${u.id}`, title: u.code && u.code !== u.title ? `${u.code}: ${u.title}` : u.title, topics: inUnit });
+      }
+      const rest = mine.filter((t) => left.has(t.id));
+      if (rest.length) groups.push({ key: `u:other:${learn.subject}`, title: CHAT_TEXT.otherTopics, topics: rest });
+    } else {
+      for (const s of menuData.subjects) {
+        const inSubject = mine.filter((t) => t.qualId === s.id);
+        if (inSubject.length) groups.push({ key: `s:${s.id}`, title: s.label, topics: inSubject });
+      }
+      const rest = mine.filter((t) => !menuData.subjects.some((s) => s.id === t.qualId));
+      if (rest.length) groups.push({ key: "s:other", title: CHAT_TEXT.otherTopics, topics: rest });
+    }
+    const box = make(doc, "div", { className: "page-list topic-groups" });
+    box.append(make(doc, "h2", { text: CHAT_TEXT.yourTopics }));
+    for (const g of groups) {
+      const d = make(doc, "details", { className: "more" });
+      if (openTopicGroups.has(g.key)) { d.setAttribute("open", ""); d.open = true; }
+      d.addEventListener("toggle", () => { if (d.open) openTopicGroups.add(g.key); else openTopicGroups.delete(g.key); });
+      d.append(make(doc, "summary", { text: `${g.title} (${g.topics.length})` }));
+      const ul = make(doc, "ul");
+      ul.append(...g.topics.map((t) => listButton(t.title, whenLabel(t.lastWorked), () => openItem("topic", t.id))));
+      d.append(ul);
+      box.append(d);
+    }
+    return box;
+  }
+
   function pageList(heading, items, empty = null) {
     const box = make(doc, "div", { className: "page-list" });
     box.append(make(doc, "h2", { text: heading }));
@@ -787,11 +857,8 @@ export function initChat({ doc = document, win = window } = {}) {
           chooseUnits: () => { folds.units.open = true; show({ kind: "settings" }); folds.units.scrollIntoView?.({ block: "start" }); },
         },
       }));
-      // WP-159 (owner's choice 2A): the topics he has worked on, most recent first, under the card
-      if (!learn.topic && menuData.topics.length) {
-        const topics = [...menuData.topics].sort((a, b) => String(b.lastWorked ?? "").localeCompare(String(a.lastWorked ?? "")));
-        col.append(pageList(CHAT_TEXT.yourTopics, topics.map((t) => listButton(t.title, [subjectName(t.qualId), whenLabel(t.lastWorked)].filter(Boolean).join(" · "), () => openItem("topic", t.id)))));
-      }
+      // WP-159 (owner's choice 2A): the topics he has worked on, under the card
+      if (!learn.topic && menuData.topics.length) { const list = yourTopics(); if (list) col.append(list); }
       return [col];
     }
     if (view.kind === "new" && view.home && !pasteMode) return [todayPage()];

@@ -276,3 +276,11 @@ test('the flashcards screen: a card from a note with no topic; labels; See all c
   assert.doesNotMatch(read('web/flashcards.js'), /innerHTML|confirm\(/);
   assert.doesNotMatch(read('server/storage/snapshot.js'), /flashcard/i, 'cards stay out of the snapshot (A-032 §3)');
 });
+
+test('WP-160b: when the cards can\'t be loaded, only the error shows', async () => {
+  const api = { listFlashcardSet: async () => ({ kind: 'error', status: 400, body: { error: 'topicId is required' } }) };
+  const page = createFlashcardsPage({ api, doc, onExit: () => {} });
+  await page.open({ scope: 'unit', id: 'geo-2b', title: 'Coasts' });
+  assert.doesNotMatch(page.element.textContent, /due today|No cards here/);
+  assert.match(page.element.textContent, /topicId is required/);
+});
