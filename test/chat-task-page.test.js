@@ -129,6 +129,6 @@ test("the page has the classic task panel's parts, in a labelled panel the task 
   assert.match(app, /if \(!\(nodes\.length === 1 && els\.view\.childNodes\.length === 1 && els\.view\.firstChild === nodes\[0\]\)\)/, "the task page isn't rebuilt under his typing");
   assert.doesNotMatch(app, /Sources, notes and your plan move onto this page/);
   const css = read("web/chat.css");
-  assert.match(css, /\.shell\.panel-open \{\s*grid-template-columns: 17\.5rem minmax\(0, 1fr\) minmax\(20rem, 26rem\);/, "monitor: a third column");
+  assert.match(css, /\.shell\.panel-open \{\s*grid-template-columns: 4\.75rem minmax\(0, var\(--chat-share, 1fr\)\) minmax\(0, var\(--panel-share, 1fr\)\);/, "WP-161 monitor: the menu strip, then the chat and panel sharing the rest");
   for (const file of ["web/chat-topic.js", "web/chat-app.js"]) assert.doesNotMatch(read(file), /innerHTML|\bconfirm\s*\(/, file);
 });

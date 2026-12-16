@@ -383,3 +383,31 @@ test("the panel code keeps to the page rules", () => {
   const css = read("web/app.css");
   assert.match(css, /\.task-panel input,\s*\.paste-source textarea\s*\{[^}]*min-height: var\(--tap\)/);
 });
+
+test("WP-161 (A-039 §4; 1A, 2A, 3A, 4A): tabs, an even split with a handle, the menu strip and a close button", () => {
+  const html = read("web/index.html");
+  const app = read("web/chat-app.js");
+  const css = read("web/chat.css");
+  // 1A: four tabs, keyboard-usable, every part of the panel on one of them
+  assert.deepEqual([...html.matchAll(/role="tab" id="panel-tab-(\w+)" data-tab="\1"/g)].map((m) => m[1]), ["task", "plan", "sources", "notes"]);
+  assert.match(html, /id="task-side-body" role="tabpanel" aria-labelledby="panel-tab-task"/);
+  for (const id of ["task-panel-question", "task-panel-stage", "task-panel-details", "task-panel-mock", "task-panel-plan", "task-panel-drafts", "task-panel-sources", "task-panel-earlier", "task-panel-notes"]) {
+    assert.ok(app.includes(`"${id}"`), `${id} is on a tab`);
+  }
+  assert.match(app, /const to = \{ ArrowRight: at \+ 1, ArrowLeft: at - 1, Home: 0, End: tabs\.length - 1 \}\[e\.key\];/);
+  assert.match(app, /setPanelTab\(attachSource \? "sources" : conv\.route === "plan" \? "plan" : "task"\);/, "Plan my answer opens on Plan; attaching a source on Sources");
+  for (const tab of ["task", "plan", "sources", "notes"]) assert.ok(css.includes(`.task-side[data-tab="${tab}"] .task-panel > [data-tab]:not([data-tab="${tab}"])`));
+  // 3A: half and half to start, 30% to 70%, arrow keys, double-click resets, remembered on the device
+  assert.match(html, /id="panel-handle" role="separator" aria-orientation="vertical"[^>]*aria-valuemin="30" aria-valuemax="70"[^>]*tabindex="0"/);
+  assert.match(app, /const SHARE = Object\.freeze\(\{ min: 30, max: 70, start: 50, step: 5 \}\);/);
+  assert.match(app, /const SHARE_KEY = "edu-support\.panel\.share";/);
+  assert.match(app, /handle\.addEventListener\("dblclick", \(\) => setShare\(SHARE\.start\)\);/);
+  // 2A and 4A: from 1,100 px the menu strip and the shared space; below it, the slide-over panel as before
+  assert.match(css, /\.shell\.panel-open \{\s*grid-template-columns: 4\.75rem minmax\(0, var\(--chat-share, 1fr\)\) minmax\(0, var\(--panel-share, 1fr\)\);/);
+  assert.match(css, /@media \(max-width: 1099px\) \{\s*\.shell\.panel-open \{\s*grid-template-columns: 16rem minmax\(0, 1fr\);\s*\}\s*\.shell\.panel-open \.rail,\s*\.panel-handle,\s*\.panel-x \{\s*display: none;/);
+  assert.match(html, /id="rail-menu" aria-controls="side" aria-expanded="false" aria-label="Open the menu"/);
+  // a close button on a laptop
+  assert.match(html, /id="task-side-x" aria-label="Close the task panel"/);
+  assert.match(app, /panelX\?\.addEventListener\("click", \(\) => closeSide\(\{ focus: true \}\)\);/);
+  assert.doesNotMatch(app, /localStorage\./);
+});
