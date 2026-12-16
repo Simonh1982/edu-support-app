@@ -18,6 +18,10 @@ import { addDraft, listDrafts, listFeedback, draftView, feedbackView, reviewDraf
 import { checkSpelling } from './domain/spelling.js';
 import { gatherThoughts, commentOnPlan } from './domain/gather.js';
 import { buildNotes } from './domain/notes-export.js';
+import {
+  projectQualifications, getProject, setProjectStage, createProjectTopic, renameProjectTopic, deleteProjectTopic,
+  createLogEntry, updateLogEntry, deleteLogEntry, askAboutEntry, buildLog,
+} from './domain/projects.js';
 import { listUnits, updateUnits, topicsByUnit } from './domain/units.js';
 import { deleteItem } from './domain/deletion.js';
 import { getSettings, updateSettings } from './domain/settings.js';
@@ -120,6 +124,18 @@ export const API_ROUTES = Object.freeze([
   route('POST', `/api/tasks/${ID}/drafts/${ID}/review`, 'reviewDraft'),
   // WP-118 (§9.3): Check my spelling ({ text, taskId? } or { taskId, draftId }); results never stored
   route('POST', '/api/spelling', 'checkSpelling'),
+  // WP-162a (A-040 §1): the project page and log for an extended-project qualification
+  route('GET', '/api/projects', 'listProjects'),
+  route('GET', `/api/projects/${ID}`, 'getProject'),
+  route('PATCH', `/api/projects/${ID}`, 'setProjectStage'),
+  route('POST', `/api/projects/${ID}/topics`, 'createProjectTopic'),
+  route('PATCH', `/api/projects/${ID}/topics/${ID}`, 'renameProjectTopic'),
+  route('DELETE', `/api/projects/${ID}/topics/${ID}`, 'deleteProjectTopic'),
+  route('POST', `/api/projects/${ID}/log`, 'createLogEntry'),
+  route('GET', `/api/projects/${ID}/log/download`, 'downloadLog'),
+  route('PATCH', `/api/projects/${ID}/log/${ID}`, 'updateLogEntry'),
+  route('DELETE', `/api/projects/${ID}/log/${ID}`, 'deleteLogEntry'),
+  route('POST', `/api/projects/${ID}/log/${ID}/questions`, 'askAboutEntry'),
 ]);
 
 export const API_MESSAGES = Object.freeze({
@@ -143,6 +159,40 @@ const object = (body) => {
 };
 
 const HANDLERS = {
+  // WP-162a (A-040 §1)
+  async listProjects({ curriculum }) {
+    return { status: 200, body: { projects: projectQualifications(curriculum) } };
+  },
+  async getProject({ store, params: [qualId], curriculum }) {
+    return { status: 200, body: await getProject(store, qualId, { curriculum }) };
+  },
+  async setProjectStage({ store, params: [qualId], body, curriculum }) {
+    return { status: 200, body: await setProjectStage(store, qualId, object(body), { curriculum }) };
+  },
+  async createProjectTopic({ store, params: [qualId], body, curriculum }) {
+    return { status: 201, body: { topic: await createProjectTopic(store, qualId, object(body), { curriculum }) } };
+  },
+  async renameProjectTopic({ store, params: [qualId, topicId], body, curriculum }) {
+    return { status: 200, body: { topic: await renameProjectTopic(store, qualId, topicId, object(body), { curriculum }) } };
+  },
+  async deleteProjectTopic({ store, params: [qualId, topicId], curriculum }) {
+    return { status: 200, body: await deleteProjectTopic(store, qualId, topicId, { curriculum }) };
+  },
+  async createLogEntry({ store, params: [qualId], body, curriculum }) {
+    return { status: 201, body: { entry: await createLogEntry(store, qualId, object(body), { curriculum }) } };
+  },
+  async updateLogEntry({ store, params: [qualId, entryId], body, curriculum }) {
+    return { status: 200, body: { entry: await updateLogEntry(store, qualId, entryId, object(body), { curriculum }) } };
+  },
+  async deleteLogEntry({ store, params: [qualId, entryId], curriculum }) {
+    return { status: 200, body: await deleteLogEntry(store, qualId, entryId, { curriculum }) };
+  },
+  async askAboutEntry({ store, params: [qualId, entryId], ctx }) {
+    return { status: 200, body: await askAboutEntry(store, qualId, entryId, ctx) };
+  },
+  async downloadLog({ store, params: [qualId], curriculum }) {
+    return { status: 200, body: { log: await buildLog(store, qualId, { curriculum }) } };
+  },
   async listTasks({ store, query }) {
     return { status: 200, body: { tasks: await listTasks(store, { open: query.get('open') === '1' }) } };
   },
