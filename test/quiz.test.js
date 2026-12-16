@@ -258,23 +258,41 @@ test('the quiz screen: one card at a time; choose, say how sure, Check; the resu
   assert.deepEqual(quizSummary([{ topicId: 'a', topicTitle: 'A', result: { marksAwarded: null, marks: 2 } }]), [], 'unmarked answers are left out of the total');
 });
 
-test('Learn and Revise: Quiz on Revise when the topic has a bank; Mixed quiz chooses a subject and what to include', () => {
+test('Learn and Revise: Quiz on Revise when the topic has a bank; a whole unit or subject offers All topics or My weak spots (WP-160)', () => {
   const calls = [];
   const on = new Proxy({}, { get: (_, k) => (...a) => calls.push([k, ...a]) });
   const t = { id: 'geo-2b-5', title: 'Sediment transport and deposition' };
-  const quiz = { has: (id) => id === 'geo-2b-5', subjects: [{ qualId: 'geo', units: [{ unitId: 'geo-2b', code: 'Topic 2B', title: 'Coastal Landscapes and Change', topics: 2 }], weak: false }] };
+  const quiz = { has: (id) => id === 'geo-2b-5', subjects: [{ qualId: 'geo', units: [{ unitId: 'geo-2b', code: 'Topic 2B', title: 'Coastal Landscapes and Change', topics: 2, weak: true }], weak: false }] };
+  const byId = (c, id) => c.all((e) => e.attributes.id === id)[0];
   let card = learnStart(doc, { state: { topic: t, mode: 'revise' }, quiz, on });
-  assert.ok(buttons(card).some((b) => b.textContent === LEARN_TEXT.quiz));
+  assert.ok(byId(card, 'learn-quiz'));
   card = learnStart(doc, { state: { topic: { id: 'geo-1-5', title: 'x' }, mode: 'revise' }, quiz, on });
-  assert.ok(!buttons(card).some((b) => b.textContent === LEARN_TEXT.quiz), 'no bank, no Quiz button');
-  card = learnStart(doc, { state: { topic: null, mixed: { qualId: 'geo', what: 'unit', unitId: 'geo-2b' } }, subjects: [{ id: 'geo', label: 'Geography' }], quiz, on });
-  assert.match(card.textContent, /Mixed quiz/);
-  const weak = card.all((e) => e.attributes.id === 'mixed-weak')[0];
-  assert.equal(weak.disabled, true, 'weak spots wait for some quizzes');
-  const start = card.all((e) => e.attributes.id === 'mixed-start')[0];
-  assert.equal(start.disabled, false);
-  start.listeners.click();
+  assert.ok(!byId(card, 'learn-quiz'), 'no bank, no Quiz');
+  const units = [
+    { id: 'geo-2b', code: 'Topic 2B', title: 'Coastal Landscapes and Change', current: true, topics: [t] },
+    { id: 'geo-1', code: 'Topic 1', title: 'Tectonic Processes and Hazards', current: false, topics: [{ id: 'geo-1-5', title: 'Tectonic hazard profiles' }] },
+  ];
+  const subjects = [{ id: 'geo', label: 'Geography' }];
+  // the whole subject: weak spots wait for some quizzes
+  card = learnStart(doc, { state: { topic: null, subject: 'geo', topics: [], units, unit: null }, subjects, quiz, on });
+  assert.match(card.textContent, /Revise all of Geography/);
+  assert.equal(byId(card, 'learn-quiz-weak').disabled, true, 'weak spots wait for some quizzes');
+  byId(card, 'learn-quiz-all').listeners.click();
+  assert.deepEqual(calls.at(-1), ['startMixed', 'subject', 'geo']);
+  byId(card, 'learn-flashcards').listeners.click();
+  assert.deepEqual(calls.at(-1), ['flashSet', 'subject', 'geo', 'Geography']);
+  // one unit, with weak spots
+  card = learnStart(doc, { state: { topic: null, subject: 'geo', topics: [], units, unit: 'geo-2b' }, subjects, quiz, on });
+  assert.match(card.textContent, /Revise all of Topic 2B: Coastal Landscapes and Change/);
+  assert.equal(byId(card, 'learn-quiz-weak').disabled, false);
+  byId(card, 'learn-quiz-weak').listeners.click();
+  assert.deepEqual(calls.at(-1), ['startMixed', 'weak', 'geo-2b']);
+  byId(card, 'learn-quiz-all').listeners.click();
   assert.deepEqual(calls.at(-1), ['startMixed', 'unit', 'geo-2b']);
+  assert.ok(!byId(card, 'learn-review') && !byId(card, 'learn-exam'), 'Review and an exam question need one topic');
+  // a unit with no bank questions: no Quiz, but still Flashcards
+  card = learnStart(doc, { state: { topic: null, subject: 'geo', topics: [], units, unit: 'geo-1' }, subjects, quiz, on });
+  assert.ok(!byId(card, 'learn-quiz-all') && byId(card, 'learn-flashcards'));
   const app = read('web/chat-app.js');
   assert.match(app, /test: \(\) => \(hasBank\(learn\.topic\.id\) \? beginQuiz\("topic", learn\.topic\.id\)/, 'Test my knowledge uses the bank when there is one');
   assert.match(app, /if \(view\.kind === "quiz"\) return \[quizPage\.element\];/);

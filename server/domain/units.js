@@ -100,3 +100,25 @@ export function topicsByUnit(curriculum, qualId) {
   if (loose.length) groups.push({ id: null, code: null, title: 'Other topics', current: false, topics: loose });
   return [...groups.filter((g) => g.current), ...groups.filter((g) => !g.current)];
 }
+
+/** The topics in a scope (topic | unit | subject): { qualId, title, topicIds }, or null. A subject means the
+ *  units he studies (all of them until his options are chosen). Used by quizzes and flashcards. */
+export function scopeTopics(curriculum, scope, id) {
+  const topics = [...curriculum.topics.values()];
+  if (scope === 'topic') {
+    const t = curriculum.topics.get(id);
+    return t ? { qualId: t.qualId, title: t.title, topicIds: [t.id] } : null;
+  }
+  if (scope === 'unit') {
+    for (const qual of curriculum.qualifications.values()) {
+      const u = (qual.units ?? []).find((x) => x.id === id);
+      if (u) return { qualId: qual.id, title: u.code && u.code !== u.title ? `${u.code}: ${u.title}` : u.title, topicIds: topics.filter((t) => t.unitId === u.id).map((t) => t.id) };
+    }
+    return null;
+  }
+  const qual = curriculum.qualifications.get(id);
+  if (!qual) return null;
+  // the units he studies (all of them until his options are chosen)
+  const active = new Set((qual.status ?? unitStatus(qual)).active ?? []);
+  return { qualId: qual.id, title: qual.label ?? qual.title ?? qual.id, topicIds: topics.filter((t) => t.qualId === qual.id && (!active.size || active.has(t.unitId))).map((t) => t.id) };
+}

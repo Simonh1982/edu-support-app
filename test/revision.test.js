@@ -10,6 +10,7 @@ import path from 'node:path';
 import { makeEvent, newRecord } from '../server/storage/records.js';
 import { matchApiRoute, handleApi } from '../server/api.js';
 import { clearBankCache } from '../server/domain/banks.js';
+import { quizOptions } from '../server/domain/quiz.js';
 import { answerPath, openTaskForTopic } from '../server/domain/knowledge.js';
 import { createTask } from '../server/domain/tasks.js';
 import {
@@ -170,9 +171,16 @@ test('revision view, Surprise me and a mock quiz, end to end', async () => {
     const quiz = (await s.call('POST', '/api/quizzes', { scope: 'mock', id: task.id })).body;
     assert.equal(quiz.quiz.title, 'Geography mock Paper 2');
     assert.ok(quiz.items.length && quiz.items.every((i) => i.topicId === 'geo-2b-5'), 'only the mock\'s topics');
-    const options = (await s.call('GET', '/api/quiz/options')).body;
+    // on the test's own clock (through the route, a mock dated in the past has gone)
+    const options = await quizOptions(s.store, s.ctx);
     assert.equal(options.labels['geo-2b-6'], 'keep-practising');
     assert.equal(options.mocks[0].taskId, task.id);
+    // WP-160 (owner's choice 2A): weak spots in one unit
+    assert.deepEqual(options.subjects[0].units.map((u) => [u.unitId, u.weak]), [['geo-2b', true]]);
+    const weakUnit = await s.call('POST', '/api/quizzes', { scope: 'weak', id: 'geo-2b' });
+    assert.equal(weakUnit.status, 201);
+    assert.ok(weakUnit.body.items.every((i) => i.topicId === 'geo-2b-6'), 'only the topic he got wrong');
+    assert.equal(weakUnit.body.quiz.title, 'Topic 2B: Coastal Landscapes and Change');
 
     // a homework task is not a mock
     const hw = await createTask(s.store, { title: 'Coasts homework', kind: 'homework', topicIds: ['geo-2b-6'] }, { curriculum: s.curriculum });
@@ -222,7 +230,7 @@ const doc = { createElement: (t) => new El(t) };
 const buttons = (el) => el.all((e) => e.tagName === 'BUTTON');
 const flush = async () => { for (let i = 0; i < 5; i += 1) await new Promise((r) => setImmediate(r)); };
 
-test('Learn and Revise: labels beside topics and on the topic; Surprise me; mock quizzes; the suggestion leads', () => {
+test('Learn and Revise: labels beside topics and on the topic; Surprise me; Exams and mocks; the suggestion leads', () => {
   const calls = [];
   const on = new Proxy({}, { get: (_, k) => (...a) => calls.push([k, ...a]) });
   const quiz = {
@@ -235,19 +243,23 @@ test('Learn and Revise: labels beside topics and on the topic; Surprise me; mock
   const options = card.all((e) => e.tagName === 'OPTION').map((o) => o.textContent);
   assert.ok(options.includes('Sediment transport · Looking secure'));
   assert.ok(options.includes('Weathering · Not started'));
-  const surprise = buttons(card).find((b) => b.textContent === LEARN_TEXT.surprise);
-  surprise.listeners.click();
+  const byId = (c, id) => c.all((e) => e.attributes.id === id)[0];
+  assert.match(card.textContent, /More ways to revise/);
+  byId(card, 'learn-surprise').listeners.click();
   assert.deepEqual(calls.at(-1), ['surprise']);
+  assert.match(card.textContent, /Exams and mocks/);
   buttons(card).find((b) => b.textContent === LEARN_TEXT.mockQuiz('Geography mock')).listeners.click();
   assert.deepEqual(calls.at(-1), ['startMixed', 'mock', 't1']);
   assert.match(card.textContent, /Check the topics for “History test” on its task/);
   card = learnStart(doc, { state: { topic: { id: 'geo-2b-5', title: 'Sediment transport' }, mode: 'revise', suggest: { topicId: 'geo-2b-5', activity: 'exam', reason: 'Your mock on Tuesday 15 December covers this.' } }, quiz, on });
-  assert.match(card.textContent, /Revise: Sediment transport · Looking secure/);
+  assert.match(card.textContent, /Sediment transport · Looking secure/);
   assert.match(card.textContent, /Your mock on Tuesday 15 December covers this\. Suggested: an exam question\./);
-  assert.equal(buttons(card).find((b) => b.textContent === LEARN_TEXT.exam).className, 'primary');
-  assert.equal(buttons(card).find((b) => b.textContent === LEARN_TEXT.review).className, 'secondary');
+  assert.match(byId(card, 'learn-exam').className, /\blead\b/);
+  assert.match(byId(card, 'learn-exam').textContent, /Suggested/);
+  assert.doesNotMatch(byId(card, 'learn-review').className, /\blead\b/);
   card = learnStart(doc, { state: { topic: null, surprise: { busy: true } }, quiz, ready: true, on });
-  assert.equal(buttons(card).find((b) => b.textContent === LEARN_TEXT.surprising).disabled, true);
+  assert.equal(byId(card, 'learn-surprise').disabled, true);
+  assert.match(byId(card, 'learn-surprise').textContent, new RegExp(LEARN_TEXT.surprising));
   const app = read('web/chat-app.js');
   assert.match(app, /surprise: \(\) => surpriseMe\(\)/);
   assert.match(app, /onTaskChanged: \(\) => \{ quizInfo = undefined; loadMenu\(\); \}/, 'labels refresh after a task changes');

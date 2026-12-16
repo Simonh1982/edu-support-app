@@ -166,7 +166,7 @@ export function surpriseActivity(e, { daysSince, has }) {
   return fallback('exam', 'quiz', 'review');
 }
 
-/** Surprise me: { topic: { id, title }, activity: quiz | exam | review, reason, label }. 409 when nothing to go on yet. */
+/** Surprise me: { topic: { id, title, qualId }, activity: quiz | exam | review, reason, label }. 409 when nothing to go on yet. */
 export async function surpriseMe(store, ctx = {}) {
   const g = await gather(store, ctx);
   const banks = await getBanks(store, g.curriculum, { log: ctx.log });
@@ -198,7 +198,8 @@ export async function surpriseMe(store, ctx = {}) {
         : pick.label === 'revisit' ? REVISION_MESSAGES.reasonRevisit
           : pick.label === 'learning' || pick.label === 'not-started' ? REVISION_MESSAGES.reasonLearning
             : REVISION_MESSAGES.reasonFresh;
-  return { topic: { id: pick.id, title: g.curriculum.topics.get(pick.id).title }, activity, reason, label: pick.label };
+  // WP-160: with its subject, so the picker can show where the topic sits
+  return { topic: { id: pick.id, title: g.curriculum.topics.get(pick.id).title, qualId: g.curriculum.topics.get(pick.id).qualId }, activity, reason, label: pick.label };
 }
 
 /** "Friday 12 December" (the long date without its year). */

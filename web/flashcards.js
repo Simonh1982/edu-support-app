@@ -36,6 +36,9 @@ export const FLASH_TEXT = Object.freeze({
   edit: "Edit",
   delete: "Delete",
   none: "No cards on this topic yet. Add one of your own.",
+  setNone: "No cards here yet. Choose one topic to add cards of your own.",
+  setNothing: "Nothing to practise today across these topics. Come back tomorrow.",
+  setHint: "Cards from every topic here, mixed. Choose one topic to add or see its cards.",
   frontLabel: "Front: the question or prompt",
   backLabel: "Back: the answer",
   topicLabel: "Topic",
@@ -63,13 +66,14 @@ export function whenText(card) {
 }
 
 /**
- * api: { listFlashcards(topicId), flashcardTopics(), createFlashcard(body), updateFlashcard(id, body),
+ * api: { listFlashcards(topicId), listFlashcardSet(scope, id), flashcardTopics(), createFlashcard(body), updateFlashcard(id, body),
  * reviewFlashcard(id, body) }; failed(result) → a message; onExit() back to Learn and Revise.
  * Returns { element, open(topic, { add? }), reload(), clear() }.
  */
 export function createFlashcardsPage({ api, doc = document, failed = () => "", onExit = () => {} }) {
   const element = make(doc, "section", { className: "column page flash-page", attrs: { "aria-labelledby": "flash-h" } });
   let topic = null; // { id, title } or null (a note with no topic)
+  let set = null; // WP-160: { scope: unit | subject, id, title } for a session across many topics
   let data = null; // the server's { topic, cards, session, counts }
   let mode = "start"; // start | session | done | all | form
   let queue = []; // card ids still to show this session
@@ -96,6 +100,16 @@ export function createFlashcardsPage({ api, doc = document, failed = () => "", o
     const parts = [];
     if (!data) { parts.push(make(doc, "p", { className: "hint", text: FLASH_TEXT.loading, attrs: { role: "status" } })); return parts; }
     parts.push(make(doc, "p", { className: "card-sub", text: FLASH_TEXT.counts(data.counts) }));
+    if (set) {
+      const empty = !data.counts.due && !data.counts.new && !data.counts.later;
+      parts.push(make(doc, "p", { className: "hint", text: data.session.length ? FLASH_TEXT.setHint : empty ? FLASH_TEXT.setNone : FLASH_TEXT.setNothing }));
+      if (data.session.length) {
+        const row = make(doc, "div", { className: "actions" });
+        row.append(btn(FLASH_TEXT.start(data.session.length), () => startSession(), { className: "primary", id: "flash-start" }));
+        parts.push(row);
+      }
+      return parts;
+    }
     if (!data.session.length) parts.push(make(doc, "p", { className: "hint", text: data.cards.length ? FLASH_TEXT.nothing : FLASH_TEXT.none }));
     const row = make(doc, "div", { className: "actions" });
     if (data.session.length) row.append(btn(FLASH_TEXT.start(data.session.length), () => startSession(), { className: "primary", id: "flash-start" }));
@@ -109,7 +123,7 @@ export function createFlashcardsPage({ api, doc = document, failed = () => "", o
     const card = cardById(queue[0]);
     if (!card) return [];
     const box = make(doc, "section", { className: "quiz-card flash-card", attrs: { "aria-labelledby": "flash-front" } });
-    box.append(make(doc, "p", { className: "card-sub", text: `${FLASH_TEXT.progress(place, total)} · ${authorLabel(card)}` }));
+    box.append(make(doc, "p", { className: "card-sub", text: [FLASH_TEXT.progress(place, total), card.topicTitle, authorLabel(card)].filter(Boolean).join(" · ") }));
     box.append(make(doc, "h2", { className: "quiz-prompt flash-text", text: card.front, attrs: { id: "flash-front", tabindex: "-1" } }));
     if (!showBack) {
       box.append(btn(FLASH_TEXT.show, () => { showBack = true; draw(); focus("flash-answer"); }, { className: "primary", id: "flash-show" }));
@@ -126,7 +140,8 @@ export function createFlashcardsPage({ api, doc = document, failed = () => "", o
 
   function doneView() {
     const row = make(doc, "div", { className: "actions" });
-    row.append(btn(FLASH_TEXT.all, () => { mode = "all"; draw(); focus("flash-h"); }), btn(FLASH_TEXT.back, () => onExit(), { className: "primary", id: "flash-exit" }));
+    if (!set) row.append(btn(FLASH_TEXT.all, () => { mode = "all"; draw(); focus("flash-h"); }));
+    row.append(btn(FLASH_TEXT.back, () => onExit(), { className: "primary", id: "flash-exit" }));
     return [
       make(doc, "p", { className: "flash-done", text: FLASH_TEXT.done(tally.got, tally.notYet), attrs: { id: "flash-done", tabindex: "-1" } }),
       make(doc, "p", { className: "hint", text: FLASH_TEXT.doneHint }),
@@ -188,7 +203,7 @@ export function createFlashcardsPage({ api, doc = document, failed = () => "", o
   }
 
   function draw() {
-    const parts = [make(doc, "h1", { text: FLASH_TEXT.heading(topic?.title ?? data?.topic?.title), attrs: { id: "flash-h", tabindex: "-1" } })];
+    const parts = [make(doc, "h1", { text: FLASH_TEXT.heading(topic?.title ?? set?.title ?? data?.topic?.title), attrs: { id: "flash-h", tabindex: "-1" } })];
     if (mode === "session") parts.push(...sessionView());
     else if (mode === "done") parts.push(...doneView());
     else if (mode === "all") parts.push(...allView());
@@ -276,11 +291,12 @@ export function createFlashcardsPage({ api, doc = document, failed = () => "", o
   }
 
   async function load() {
-    if (!topic) return;
-    const r = await api.listFlashcards(topic.id);
+    if (!topic && !set) return;
+    const r = set ? await api.listFlashcardSet(set.scope, set.id) : await api.listFlashcards(topic.id);
     if (r.kind === "ok" && Array.isArray(r.body?.cards)) {
       data = r.body;
-      if (r.body.topic?.title) topic.title = r.body.topic.title;
+      if (topic && r.body.topic?.title) topic.title = r.body.topic.title;
+      if (set && r.body.set?.title) set.title = r.body.set.title;
     } else {
       data = data ?? { cards: [], session: [], counts: { due: 0, new: 0, later: 0 } };
       note = errorOf(r, FLASH_TEXT.failed);
@@ -289,18 +305,20 @@ export function createFlashcardsPage({ api, doc = document, failed = () => "", o
 
   return {
     element,
-    /** topic: { id, title? } or null; add: { back, noteId } opens Add a card straight away (from a note). */
+    /** topic: { id, title? } or null; add: { back, noteId } opens Add a card straight away (from a note).
+     *  WP-160: { scope: "unit" | "subject", id, title? } deals one session across all its topics. */
     async open(t, { add = null } = {}) {
-      topic = t?.id ? { id: t.id, title: t.title ?? "" } : null;
+      set = t?.id && (t.scope === "unit" || t.scope === "subject") ? { scope: t.scope, id: t.id, title: t.title ?? "" } : null;
+      topic = t?.id && !set ? { id: t.id, title: t.title ?? "" } : null;
       data = null; mode = "start"; queue = []; note = ""; busy = false; form = null;
       draw();
-      if (topic) await load();
+      if (topic || set) await load();
       if (add) { await openForm({ back: String(add.back ?? "").slice(0, FLASH_FIELD_LIMITS.back), noteId: add.noteId ?? null }); return; }
       draw();
       focus("flash-h");
     },
     /** After a delete: the list again. */
-    async reload() { if (!topic) return; await load(); if (mode === "session") mode = "all"; draw(); },
-    clear() { topic = null; data = null; mode = "start"; queue = []; form = null; note = ""; element.replaceChildren(); },
+    async reload() { if (!topic && !set) return; await load(); if (mode === "session") mode = set ? "start" : "all"; draw(); },
+    clear() { topic = null; set = null; data = null; mode = "start"; queue = []; form = null; note = ""; element.replaceChildren(); },
   };
 }

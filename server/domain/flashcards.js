@@ -17,6 +17,7 @@ import { getBanks } from './banks.js';
 import { notebookEntryPath } from './notebook.js';
 import { subjectsFor } from './menu.js';
 import { topicUnitState } from '../curriculum.js';
+import { scopeTopics } from './units.js';
 import { ukToday, addDays } from '../../web/shared/upcoming.js';
 
 export const FLASH_DIR = 'flashcards';
@@ -120,6 +121,45 @@ export async function listFlashcards(store, topicIdValue, ctx = {}) {
     cards,
     session,
     counts: { due: due.length, new: fresh.length, later: cards.length - due.length - fresh.length },
+  };
+}
+
+/** WP-160 (A-039 §3): one session across a whole unit or subject (scope: unit | subject).
+ *  The same rules as one topic: due cards first (longest waiting first), then new ones (taken from
+ *  each topic in turn so the topics are mixed), at most 20. Only the session's cards are sent, each
+ *  with its topic's title: { set: { scope, id, title }, cards, session, counts }. */
+export async function listFlashcardSet(store, scope, idValue, ctx = {}) {
+  const curriculum = needCurriculum(ctx);
+  if (scope !== 'unit' && scope !== 'subject') throw bad('scope must be unit or subject');
+  if (typeof idValue !== 'string' || !/^[A-Za-z0-9_-]{1,80}$/.test(idValue)) throw bad('id is not valid');
+  const found = scopeTopics(curriculum, scope, idValue);
+  if (!found) throw notFound(scope === 'unit' ? 'Unit' : 'Subject');
+  const title = scope === 'subject'
+    ? (await subjectsFor(store, curriculum)).find((s) => s.id === found.qualId)?.label ?? found.title
+    : found.title;
+  const today = ukToday(ctx.now ?? new Date());
+  const due = [];
+  const freshByTopic = [];
+  let total = 0;
+  for (const topicIdValue of found.topicIds) {
+    const topicTitle = curriculum.topics.get(topicIdValue)?.title ?? '';
+    const cards = (await topicCards(store, topicIdValue, ctx)).map((c) => ({ ...cardView(c, today), topicTitle }));
+    total += cards.length;
+    due.push(...cards.filter((c) => c.due));
+    const fresh = cards.filter((c) => c.isNew).sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'own' ? -1 : 1));
+    if (fresh.length) freshByTopic.push(fresh);
+  }
+  due.sort((a, b) => a.nextDate.localeCompare(b.nextDate));
+  const fresh = [];
+  for (let i = 0; freshByTopic.some((list) => i < list.length); i += 1) {
+    for (const list of freshByTopic) if (i < list.length) fresh.push(list[i]);
+  }
+  const picked = [...due, ...fresh].slice(0, FLASH_SESSION);
+  return {
+    set: { scope, id: idValue, title },
+    cards: picked,
+    session: picked.map((c) => c.id),
+    counts: { due: due.length, new: fresh.length, later: total - due.length - fresh.length },
   };
 }
 

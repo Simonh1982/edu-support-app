@@ -1164,20 +1164,126 @@ html[style*="--text-scale"] .menu-body {
 .learn-start h1 {
   font-size: 1.4em;
 }
-.learn-recent {
+/* WP-160 (A-039 §3): the Learn and revise picker */
+.learn-subjects {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  margin: 0.3rem 0 0.8rem;
+  margin: 0.5rem 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.learn-subjects legend,
+.learn-picker label {
+  display: block;
+  margin: 0.6rem 0 0.25rem;
+  padding: 0;
+  font-weight: 600;
+}
+.learn-subjects .chip[aria-pressed="true"] {
+  border: 3px solid var(--accent);
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-weight: 700;
+}
+.learn-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 0.6rem 0;
+  border: var(--border-width) solid var(--accent);
+  border-radius: 0.6rem;
+  overflow: hidden;
+}
+.learn-switch .seg {
+  min-height: 2.75rem;
+  border: 0;
+  border-radius: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.learn-switch .seg[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+.learn-activities {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
   padding: 0;
   list-style: none;
 }
-.learn-choose label {
-  display: block;
-  margin: 0.6rem 0 0.25rem;
+.activity {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.15rem 0.5rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.65rem 0.85rem;
+  border: var(--border-width) solid var(--card-line, var(--muted));
+  border-radius: 0.7rem;
+  background: var(--card, var(--bg));
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+button.activity:hover {
+  border-color: var(--accent);
+}
+.activity.lead {
+  border: 3px solid var(--accent);
+}
+.activity:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.activity-title {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.activity-tag {
+  align-self: start;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-size: 0.8em;
   font-weight: 600;
 }
-.learn-choose select,
+.activity-desc {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+.activity-group {
+  cursor: default;
+}
+.activity-group .actions,
+.activity-group > button {
+  grid-column: 1 / -1;
+}
+.activity-group .actions {
+  margin: 0.5rem 0 0.2rem;
+}
+.activity-group > button {
+  justify-self: start;
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+}
+.learn-topic-part {
+  margin-top: 1rem;
+}
+.learn-revision h2 {
+  margin: 1.5rem 0 0.3rem;
+  font-size: 1.1em;
+}
+.learn-picker select,
 .question-card textarea {
   width: 100%;
   min-height: 2.75rem;
@@ -1189,21 +1295,8 @@ html[style*="--text-scale"] .menu-body {
   font: inherit;
   font-size: max(16px, 1em);
 }
-.learn-choose .primary {
-  margin-top: 0.6rem;
-}
 .learn-chosen {
   font-weight: 600;
-}
-.learn-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin: 0.5rem 0;
-}
-.learn-options button,
-.learn-recent button {
-  min-height: 2.75rem;
 }
 .question-card {
   margin-top: 0.7rem;
@@ -1230,9 +1323,18 @@ html[style*="--text-scale"] .menu-body {
 .question-card .confidence button {
   min-height: 2.75rem;
 }
-.question-card .confidence button[aria-pressed="true"] {
+/* WP-160 (owner's request): the chosen confidence button is filled and bordered, with a tick,
+   on the chat's question cards and on the quiz page alike */
+.question-card .confidence button[aria-pressed="true"],
+.quiz-sure .chip[aria-pressed="true"] {
+  border: 3px solid var(--accent);
   background: var(--accent);
   color: var(--accent-fg);
+  font-weight: 700;
+}
+.question-card .confidence button[aria-pressed="true"]::before,
+.quiz-sure .chip[aria-pressed="true"]::before {
+  content: "✓ ";
 }
 .mark-line {
   margin: 0 0 0.3rem;
@@ -1311,20 +1413,7 @@ html[style*="--text-scale"] .menu-body {
 
 /* WP-155 (A-031): Surprise me, mock quizzes, the suggestion line and a mock's topics */
 .learn-revision {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.4rem;
   margin: 0.5rem 0 1rem;
-}
-.learn-revision button {
-  max-width: 100%;
-  white-space: normal;
-  text-align: left;
-}
-.learn-revision .hint,
-.learn-revision .card-sub {
-  margin: 0;
 }
 .learn-suggest {
   margin: 0.3rem 0 0.6rem;
@@ -1753,17 +1842,6 @@ button.danger {
 .exam-ao {
   margin: 0.4rem 0 0;
   font-style: italic;
-}
-.learn-mixed-what {
-  margin: 0.6rem 0;
-  padding: 0;
-  border: 0;
-}
-.learn-mixed-what legend {
-  font-weight: 600;
-}
-.learn-mixed .primary {
-  margin-top: 0.6rem;
 }
 
 /* WP-153 (A-033): graphs drawn from the tutor's figures. Colours follow the theme; the second series

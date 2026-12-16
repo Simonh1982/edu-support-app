@@ -25,7 +25,7 @@ import { startQuiz, getQuiz, answerQuiz, quizOptions } from './domain/quiz.js';
 import { examQuestions, startExam, getExam, answerExam, examFigure } from './domain/exam.js';
 import { pictureFile } from './domain/pictures.js';
 import { surpriseMe, mockTopics } from './domain/revision.js';
-import { listFlashcards, flashcardTopics, createFlashcard, updateFlashcard, reviewFlashcard } from './domain/flashcards.js';
+import { listFlashcards, listFlashcardSet, flashcardTopics, createFlashcard, updateFlashcard, reviewFlashcard } from './domain/flashcards.js';
 
 const ID = '([A-Za-z0-9][A-Za-z0-9_-]{0,99})';
 const LEARNER = Object.freeze(['learner']);
@@ -270,6 +270,9 @@ const HANDLERS = {
     return { status: 200, body: await answerQuiz(store, id, object(body), ctx) };
   },
   async listFlashcards({ store, query, ctx }) {
+    // WP-160: ?unitId= or ?qualId= deals one session across a whole unit or subject
+    if (query.get('unitId')) return { status: 200, body: await listFlashcardSet(store, 'unit', query.get('unitId'), ctx) };
+    if (query.get('qualId')) return { status: 200, body: await listFlashcardSet(store, 'subject', query.get('qualId'), ctx) };
     return { status: 200, body: await listFlashcards(store, query.get('topicId'), ctx) };
   },
   async flashcardTopics({ store, ctx }) {
