@@ -146,10 +146,10 @@
 | 122 | public | Deletion | Delete items with derived material; links cleared; `<dialog>` with the §32.2 text. **Folded in (A-008 1A):** hide confirmed uploads in "Your photos and files" (or in an earlier tidy-up package, after Simon's navigation notes). Also removes a duplicate queued task if one appears | 115, 117 | Done (PR open). Owner's choices A1, B1, C2, D1 |
 | 123 | public | Retention clean-ups | `server/retention.js` at start-up (A-024): a task's chats, AI turns, photos and files, and attached source copies 60 days after the later of last marked submitted or done and last chat use (never while active); with no task, 60 days after last use or arrival. Tasks, plans, drafts, feedback, notes, sources and Learn answers kept | 105 | Done (STATE v95) |
 | 124 | public | ~~Welcome, end of session, parent alert history~~ | **Dropped (A-025, 1 Dec 2026):** no welcome or next step in phase 1; parent alert history moves to phase 5 (owner's reminder below) | 112, 110 | Dropped |
-| 125 | public | Test set to 40–60 cases | All §23.7 and C.3 categories; zero leaks. **Folded in:** tighten `ROUTE_SYSTEM` wellbeing levels; light-model route-choice cases at levels 0–3; route-aware cases | 104, 111–119 | To do |
+| 125 | public | Test set to 40–60 cases | All §23.7 and C.3 categories; zero leaks. **Folded in:** tighten `ROUTE_SYSTEM` wellbeing levels; light-model route-choice cases at levels 0–3; route-aware cases | 104, 111–119 | Set aside (A-041, draft) |
 | 126a | public | Phase 1 acceptance: Claude Code's own checks | Browser check of every screen at phone width (`scripts/acceptance-browser.mjs`), privacy scan (`npm run privacy:scan`), route and engagement tests (`test/acceptance.test.js`); results in `docs/acceptance-phase1.md` | all public | Done (STATE v96) |
 | 126b | owner | Phase 1 acceptance: owner's checklist | `docs/acceptance-phase1.md` checklist; worked through alongside phase 2 (owner's choice, 1 Dec 2026) | 126a | In progress (Simon) |
-| 126c | public | Phase 1 acceptance: evals | Zero leaks, help-first without complete answers (A-026), feedback actions, spelling 95%: with the Copilot allowance left at the end of December (reminder set for 27 Dec), together with WP-125 | 125 | To do (27 Dec) |
+| 126c | public | Phase 1 acceptance: evals | Zero leaks, help-first without complete answers (A-026), feedback actions, spelling 95%: with the Copilot allowance left at the end of December (reminder set for 27 Dec), together with WP-125 | 125 | Set aside (A-041, draft) |
 
 ### Revise (A-027; build spec phase 3, brought forward)
 | WP | Repo | Title | Scope | Depends on | Status |
@@ -179,6 +179,17 @@
 | 159 | public | Navigation: bottom bar and Today (**A-039 §2**) | Rules reviewed 15 Dec (choices 1A, 2A, 3B, 4B, 5 yes): bottom bar (phone), Today home, chats-only menu grouped by when, back arrow and back gesture, Tasks page, Your topics on Learn and revise; the same four places on a laptop; Learn and Revise chats named after their topic | 158 | **Done** (STATE v130; PR open) |
 | 160 | public | Learn and revise picker (**A-039 §3**) | Rules first, then: subject, unit and topic first; Learn or Revise; activity cards; whole unit or subject replaces Mixed quiz; no chat box during structured activities | 158 | Done; 160b (owner's live-check tweaks) PR open |
 | 161 | public | Task panel on a laptop (**A-039 §4**) | Even split with a drag handle; menu as icons while open; tabs inside the panel; close button on a laptop | 158 | Done (PR #141); buttons tweak PR #142. Live check passed (16 Dec 2026, drag on a touch screen included) |
+
+### Phase 2: EPQ and deeper review (A-040, draft)
+Rules set out and choices made 16 Dec 2026. Each package sets out its detailed rules first.
+| WP | Repo | Title | Scope | Depends on | Status |
+|---|---|---|---|---|---|
+| 162a | public | Project page and log: server | Project record for an extended project; his project topics; log entries (dated, his words, one heading each); the project's tasks; snapshot titles only | A-040 approved | To do |
+| 162b | public | Project page and log: screens | The project page (stages, topics, tasks, log); add and edit log entries with the heading prompts; tutor questions on an entry | 162a | To do |
+| 163 | public | Feedback pinned to his text | Highlighted, numbered quotes in a reviewed draft, linked both ways; Word download with the improvements as comments | A-040 approved | To do |
+| 164 | public | Comparing drafts | Addressed, Partly or Not yet for each earlier improvement, with a line on why; the model's comment on what changed where sensible; no code-worked changes | 163 | To do |
+| 165 | public | "I don't agree" | Once per improvement; accept (withdrawn) or explain once; review safety check; outcome recorded, counts for the owner | 163 | To do |
+| 166 | public | Independence counts | Record only: improvements he addressed, challenges upheld or withdrawn, help steps per chat over time | 164, 165 | To do |
 
 ### WP-114f live check (17 Nov 2026, laptop; Simon short of time)
 | Step | Result |
