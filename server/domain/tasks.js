@@ -8,7 +8,6 @@ import {
   bad, notFound, plainObject, onlyKeys, shortString, textField, oneOf, ukDate, wholeNumber, flag,
   recordId, topicIds, qualificationId,
 } from './fields.js';
-import { checkProjectTopics } from './project-topics.js';
 
 // WP-135 (A-015 §1): what the work is for, and the kind of work. All optional. 'assignment' stays
 // valid for older tasks but isn't offered for new ones.
@@ -162,7 +161,6 @@ export async function listTasks(store, { open = false } = {}) {
 
 export async function createTask(store, body, { curriculum = null, createdBy = 'learner', now = new Date(), sourceUploads = [] } = {}) {
   const task = newTask(body, { curriculum, createdBy, now, sourceUploads });
-  await checkProjectTopics(store, task.topicIds); // WP-162a: his project topics must exist
   await store.put(taskPath(task.id), task);
   await store.logEvent('task.created', {
     createdBy,
@@ -178,7 +176,6 @@ export async function updateTask(store, id, body, { curriculum = null, createdBy
     if (!current) throw notFound('Task');
     const { task, changed, stage } = applyTaskChanges(current, body, { curriculum, now });
     if (changed.length === 0) return task;
-    if (changed.includes('topicIds')) await checkProjectTopics(store, task.topicIds);
     await store.put(taskPath(id), task);
     await store.logEvent('task.updated', { createdBy, links: { taskId: id }, payload: { fields: changed } });
     if (stage) await store.logEvent('task.stage', { createdBy, links: { taskId: id }, payload: stage });
