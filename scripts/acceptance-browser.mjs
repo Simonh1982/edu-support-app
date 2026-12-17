@@ -61,7 +61,7 @@ async function makeStore() {
   for (const [id, label, units] of SUBJECTS) {
     const q = path.join(dir, 'curriculum', id);
     await mkdir(q, { recursive: true });
-    await writeFile(path.join(q, 'qualification.json'), JSON.stringify(rec({ id, title: label, structure: { mandatoryUnits: units.map((u) => u[0]), optionalUnits: [] }, selectedUnits: units.map((u) => u[0]), currentUnits: [], optionalChoiceComplete: true })));
+    await writeFile(path.join(q, 'qualification.json'), JSON.stringify(rec({ id, title: label, ...(id === 'epq' ? { project: true } : {}), structure: { mandatoryUnits: units.map((u) => u[0]), optionalUnits: [] }, selectedUnits: units.map((u) => u[0]), currentUnits: [], optionalChoiceComplete: true })));
     await writeFile(path.join(q, 'units.json'), JSON.stringify(units.map(([uid, code, title]) => rec({ id: uid, qualificationId: id, code, title }))));
     await writeFile(path.join(q, 'topics.json'), JSON.stringify(units.map(([uid, , title]) => rec({ id: `${uid}-1`, qualificationId: id, unitId: uid, title: `${title}: key ideas`, kind: 'key idea' }))));
     // WP-151: a small invented question bank for the first unit
@@ -110,9 +110,10 @@ async function makeStore() {
 function fakeTutor({ store, curriculum }) {
   const ai = createMockAi({
     replies: {
-      [MODELS.conversation]: () => JSON.stringify({ reply: 'Start with what the question asks you to judge. Which two places on the Holderness coast will you compare?', replyType: 'clarification', taskSpecific: true, sources: [], wellbeingLevel: 0,
+      // WP-162b: Check this entry on the project page gets feedback; everything else a chat reply
+      [MODELS.conversation]: (req) => (/extended project log/.test(req?.system ?? '') ? JSON.stringify({ strength: 'You give a clear reason for your choice of focus.', suggestions: ['Say which sources led you to this question.', 'Note how this links to your aims.'], questions: ['Why this case rather than another?'] }) : JSON.stringify({ reply: 'Start with what the question asks you to judge. Which two places on the Holderness coast will you compare?', replyType: 'clarification', taskSpecific: true, sources: [], wellbeingLevel: 0,
         // WP-153: a graph in each reply, so the chat screen checks one at phone width
-        graphs: [{ type: 'hydrograph', title: 'A storm hydrograph', description: 'Discharge peaks about six hours after the heaviest rain.', hours: [0, 3, 6, 9, 12, 15, 18, 21, 24], discharge: [5, 6, 14, 30, 34, 24, 14, 8, 6], rainfall: [2, 12, 6, 0, 0, 0, 0, 0, 0] }] }),
+        graphs: [{ type: 'hydrograph', title: 'A storm hydrograph', description: 'Discharge peaks about six hours after the heaviest rain.', hours: [0, 3, 6, 9, 12, 15, 18, 21, 24], discharge: [5, 6, 14, 30, 34, 24, 14, 8, 6], rainfall: [2, 12, 6, 0, 0, 0, 0, 0, 0] }] })),
       [MODELS.light]: () => JSON.stringify({ route: 'research', confidence: 'high' }),
       [MODELS.checker]: () => JSON.stringify({ leak: false, reason: 'fine' }),
     },
@@ -132,6 +133,9 @@ async function seed(call) {
   }
   const conv = (await call('POST', new URL(`${BACKEND}/api/conversations`), { route: 'research', taskId: ids[0] })).body?.conversation;
   await call('POST', new URL(`${BACKEND}/api/conversations/${conv.id}/messages`), { text: 'What happened at Mappleton after the groynes were built?' });
+  // WP-162b: a project log entry (a real public example)
+  const logged = await call('POST', new URL(`${BACKEND}/api/projects/epq/log`), { heading: 'aims', text: 'I chose the 1953 North Sea flood because it led to the Thames Barrier. My supervisor said to narrow it to England.' });
+  if (logged.status !== 201) throw new Error(`project log seed failed: ${logged.status} ${JSON.stringify(logged.body)}`);
   await call('PATCH', new URL(`${BACKEND}/api/tasks/${ids[0]}/plan`), { sections: { mainPoint: 'Management protected some towns but moved erosion south.' } });
   await call('POST', new URL(`${BACKEND}/api/notebook/notes`), { text: 'Mappleton: two rock groynes in 1991; erosion increased to the south.', taskId: ids[0] });
   return { taskId: ids[0], chatId: conv.id };
@@ -218,7 +222,22 @@ async function openScreen(page, screen, ids) {
   if (screen === 'menu') { await page.click('#menu-open'); }
   if (screen === 'all-tasks') await place('tasks');
   if (screen === 'chat') { await page.click('#menu-open'); await page.locator('.menu-item[data-kind="chat"]').first().click(); }
-  if (screen === 'task') { await place('tasks'); await page.locator('.task-card').first().click(); }
+  if (screen === 'task') { await place('tasks'); await page.locator('.task-card:not(.project-card)').first().click(); }
+  if (screen === 'project' || screen === 'project-form') {
+    // WP-162b: Your EPQ project from Tasks; the first heading open with Check this entry, or a new entry
+    await place('tasks');
+    await page.click('.project-card');
+    await page.waitForSelector('.project-page .project-log details');
+    if (screen === 'project') {
+      await page.waitForSelector('.project-entry .actions', { state: 'attached' });
+      await page.locator('.project-log details summary').first().click();
+      await page.getByRole('button', { name: 'Check this entry' }).first().click();
+      await page.waitForSelector('.project-feedback h4');
+    } else {
+      await page.getByRole('button', { name: 'Add an entry', exact: true }).click();
+      await page.waitForSelector('#project-entry-text');
+    }
+  }
   if (screen === 'chat' || screen === 'task') {
     // WP-153a: the sample reply's graph must be drawn (stops the check if it isn't)
     if (screen === 'chat') await page.waitForSelector('.graph svg rect', { timeout: 15000 });
@@ -298,7 +317,7 @@ const SETTINGS = {
   largest: { textSize: 'largest', lineSpacing: 'wider', paragraphSpacing: 'wider', font: 'dyslexia-friendly' },
   'dark-high': { theme: 'dark', contrast: 'high' },
 };
-const SCREENS = ['home', 'menu', 'all-tasks', 'chat', 'task', 'learn-unit', 'learn-revise', 'quiz', 'quiz-result', 'exam', 'exam-result', 'exam-picture', 'flashcards', 'notebook', 'files', 'settings'];
+const SCREENS = ['home', 'menu', 'all-tasks', 'chat', 'task', 'project', 'project-form', 'learn-unit', 'learn-revise', 'quiz', 'quiz-result', 'exam', 'exam-result', 'exam-picture', 'flashcards', 'notebook', 'files', 'settings'];
 
 async function main() {
   const report = { phone: [], errors: [], keyboard: null, motion: null, shared: null };
@@ -311,7 +330,7 @@ async function main() {
       const call = fakeTutor(data);
       const ids = await seed(call);
       await data.store.put('profile/accessibility.json', { id: 'accessibility', ...a11y });
-      for (const screen of SCREENS) {
+      for (const screen of SCREENS.filter((x) => !process.env.ONLY || process.env.ONLY.split(',').includes(x))) {
         const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
         const page = await ctx.newPage();
         page.on('pageerror', (e) => report.errors.push(`${label}/${screen}: ${e.message}`));

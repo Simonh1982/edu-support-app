@@ -30,6 +30,7 @@ import { createDeleter } from "./delete.js";
 import { createTopicNotes, TOPIC_TEXT } from "./chat-topic.js";
 import { createCaptureScreen, resizeImage } from "./capture.js";
 import { createNotebook } from "./notebook.js";
+import { createProjectPage, projectCard, PROJECT_STAGE_NAMES } from "./project.js";
 import { renderGraphs } from "./graph.js";
 import { createChatPictures } from "./chat-pictures.js";
 
@@ -316,17 +317,48 @@ export function initChat({ doc = document, win = window } = {}) {
   }
 
   // ---------- the menu's data ----------
+  // WP-162b (A-040 §1): the project page, and the cards that open it from the Tasks page
+  let projects = [];
+  let snapProjects = [];
+  const projectPage = createProjectPage({
+    doc, api,
+    isReady: () => ready,
+    snapshotFor: (id) => snapProjects.find((x) => x.qualificationId === id) ?? null,
+    labelFor: (id) => subjectName(id),
+    failed: (r) => talkErrorMessage(r).message,
+    onOpenTask: (id) => openItem("task", id),
+    onSignedOut: () => signedOut(),
+    onChange: () => loadMenu(),
+    rerender: () => { if (view.kind === "project") render(); },
+  });
+
   async function loadMenu() {
     if (!token) return;
     if (ready) {
       const r = await api.getMenu();
       if (r.kind === "auth") return signedOut();
-      if (r.kind === "ok") { menuData = cleanMenu(r.body); side.setMenu(menuData); render(); return; }
+      if (r.kind === "ok") {
+        menuData = cleanMenu(r.body);
+        side.setMenu(menuData);
+        // WP-162b: the Tasks page's project cards
+        const p = await api.call("api/projects");
+        projects = p.kind === "ok" && Array.isArray(p.body?.projects) ? p.body.projects : [];
+        render();
+        return;
+      }
     }
     // the tutor is resting: the snapshot's copy, view-only (A-013 §2)
     const r = await workerRequest({ workerUrl: config.workerUrl, path: "snapshot", token });
     if (r.kind === "auth") return signedOut();
-    if (r.kind === "ok") { menuData = cleanMenu(r.body); side.setMenu(menuData); render(); }
+    if (r.kind === "ok") {
+      menuData = cleanMenu(r.body);
+      side.setMenu(menuData);
+      // WP-162b: the snapshot's copy of each project: stage and log dates, never text
+      const snap = r.body?.projects ?? r.body?.learner?.projects;
+      snapProjects = Array.isArray(snap) ? snap : [];
+      projects = snapProjects.map((x) => ({ id: x.qualificationId, stage: x.stage, lastDate: (x.log ?? []).map((e) => e.date).filter(Boolean).sort().at(-1) ?? null }));
+      render();
+    }
   }
 
   // ---------- navigation ----------
@@ -402,7 +434,7 @@ export function initChat({ doc = document, win = window } = {}) {
     step = at;
     try {
       if (t.kind === "chat") openChat(t.id);
-      else if (t.kind === "task" || t.kind === "topic") openItem(t.kind, t.id);
+      else if (t.kind === "task" || t.kind === "topic" || t.kind === "project") openItem(t.kind, t.id);
       else if (t.kind === "new" || ["quiz", "exam", "flashcards"].includes(t.kind)) {
         newChat({ home: t.kind === "new" && t.home });
         if (t.route === "learn" || t.kind !== "new") { pendingRoute = "learn"; learn = { ...learn, topic: t.topic, mode: t.mode, subject: t.subject ?? null, unit: t.unit ?? null, autoSubject: true }; }
@@ -447,6 +479,7 @@ export function initChat({ doc = document, win = window } = {}) {
     if (kind === "chat") return openChat(id);
     conv = null;
     show({ kind, id });
+    if (kind === "project") projectPage.open(id);
     return undefined;
   }
 
@@ -522,7 +555,7 @@ export function initChat({ doc = document, win = window } = {}) {
     } else {
       // WP-158: every page has a title; a new chat on the Learn and revise card says so
       const newTitle = pendingRoute === "learn" ? MENU_TEXT.chipLearn : pasteMode ? CHAT_TEXT.addTaskTitle : view.home ? MENU_TEXT.today : MENU_TEXT.newChat;
-      const titles = { new: newTitle, tasks: MENU_TEXT.tasksPlace, task: MENU_TEXT.task, topic: "Topic", notebook: MENU_TEXT.notebook, files: MENU_TEXT.files, settings: MENU_TEXT.settings, quiz: "Quiz", exam: "Exam question", flashcards: "Flashcards" };
+      const titles = { new: newTitle, tasks: MENU_TEXT.tasksPlace, task: MENU_TEXT.task, project: "Project", topic: "Topic", notebook: MENU_TEXT.notebook, files: MENU_TEXT.files, settings: MENU_TEXT.settings, quiz: "Quiz", exam: "Exam question", flashcards: "Flashcards" };
       els.title.replaceChildren(make(doc, "span", { text: titles[view.kind] ?? "" }));
     }
   }
@@ -827,6 +860,17 @@ export function initChat({ doc = document, win = window } = {}) {
       }
       col.append(row);
     }
+    // WP-162b (owner's choice 1A): "Your EPQ project" at the top of Tasks
+    const mine = projects.filter((p) => !taskSubject || p.id === taskSubject);
+    if (mine.length) {
+      const ul = make(doc, "ul", { className: "card-list" });
+      for (const p of mine) {
+        const li = make(doc, "li");
+        li.append(projectCard(doc, { id: p.id, label: subjectName(p.id) || "EPQ", stageLabel: PROJECT_STAGE_NAMES[p.stage] ?? "", lastDate: p.lastDate }, (id) => openItem("project", id)));
+        ul.append(li);
+      }
+      col.append(ul);
+    }
     const add = make(doc, "button", { className: "primary", text: CHAT_TEXT.addTask, attrs: { type: "button" } });
     add.addEventListener("click", () => { newChat(); startPaste(); render(); });
     const { open, done } = menuLists(menuData, { subject: taskSubject });
@@ -1044,6 +1088,7 @@ export function initChat({ doc = document, win = window } = {}) {
     }
     // WP-134a: the pages from the menu's foot. Notebook and Photos & files keep their own element
     // (and state) and move into the view while open.
+    if (view.kind === "project") return [projectPage.render()];
     if (view.kind === "quiz") return [quizPage.element];
     if (view.kind === "exam") return [examPage.element];
     if (view.kind === "flashcards") return [flashPage.element];
@@ -1603,6 +1648,7 @@ export function initChat({ doc = document, win = window } = {}) {
         // the server rebuilds the snapshot when it starts, so read the settings again
         accessibility.refresh().catch(() => {});
         if (view.kind === "topic") topicNotes.load(view.id);
+        if (view.kind === "project") projectPage.load(view.id);
         loadMenu();
         if (view.kind === "chat" && conv && !conv.loaded) openChat(conv.id);
         render();

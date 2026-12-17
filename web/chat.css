@@ -2455,3 +2455,55 @@ button.danger {
 .page-subjects {
   padding: 0.2rem 0 0.4rem;
 }
+
+/* WP-162b (A-040 §1): the project page: sections as cards, entries, the entry form and the feedback */
+.project-section {
+  margin: 0.75rem 0;
+  padding: 0.6rem 1rem;
+  border: var(--border-width) solid var(--card-line);
+  border-radius: 0.8rem;
+  background: var(--card);
+}
+.project-section h2 {
+  margin: 0.2rem 0 0.4rem;
+}
+.project-entry {
+  border-top: var(--border-width) solid var(--card-line);
+  padding-block: 0.5rem;
+}
+.project-entry-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.project-form {
+  margin: 0.5rem 0;
+}
+.project-form .field {
+  display: grid;
+  gap: 0.25rem;
+  margin-block: 0.6rem;
+}
+.project-form select,
+.project-form input[type="date"],
+.project-form textarea {
+  min-height: 2.75rem;
+  max-width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+}
+.project-form textarea {
+  width: 100%;
+}
+.project-feedback {
+  margin-top: 0.5rem;
+  padding: 0.25rem 0.75rem;
+  border-inline-start: 4px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 6%, var(--card));
+}
+.project-feedback h4 {
+  margin: 0.5rem 0 0.1rem;
+}
+.project-feedback ul {
+  margin: 0.1rem 0 0.4rem;
+  padding-inline-start: 1.25rem;
+}

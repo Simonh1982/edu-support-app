@@ -13,7 +13,6 @@ import {
 } from './fields.js';
 import { readTask, listTasks, withTaskLock } from './tasks.js';
 import { readSource } from './sources.js';
-import { checkProjectTopics } from './project-topics.js';
 
 export const NOTEBOOK_TYPES = Object.freeze(['note', 'quote', 'summary']);
 export const NOTEBOOK_LIMITS = Object.freeze({
@@ -130,7 +129,6 @@ export async function listNotebook(store, query = {}) {
 /** The task's topics, or the ones given; the task gives the topics when none are given. */
 async function topicsFor(store, body, task, curriculum) {
   const given = topicIds(body.topicIds, 'topicIds', curriculum, { max: NOTEBOOK_LIMITS.topics });
-  await checkProjectTopics(store, given); // WP-162a: his project topics must exist
   if (given.length) return given;
   return Array.isArray(task?.topicIds) ? task.topicIds.slice(0, NOTEBOOK_LIMITS.topics) : [];
 }
