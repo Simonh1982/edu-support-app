@@ -6,10 +6,10 @@ import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { DRAFT_MAX, DRAFT_FILES, DRAFT_TEXT, draftInput, draftLine, feedbackParts } from '../web/shared/drafts.js';
+import { DRAFT_MAX, DRAFT_FILES, DRAFT_TEXT, draftInput, draftLine, feedbackParts, markedPieces } from '../web/shared/drafts.js';
 import { DRAFT_LIMITS, settleDraft, draftPath } from '../server/domain/drafts.js';
 import { createChatCards } from '../web/chat-cards.js';
-import { createTaskDrafts, feedbackCard } from '../web/task-drafts.js';
+import { createTaskDrafts, feedbackCard, pinnedFor } from '../web/task-drafts.js';
 import { makeEvent } from '../server/storage/records.js';
 import { matchApiRoute, handleApi } from '../server/api.js';
 import { uploadIdFor } from '../server/storage/inbox.js';
@@ -198,4 +198,43 @@ test('a draft from files: reading until every file is read, then its text joined
       assert.equal((await s.call('POST', `/api/tasks/${s.task.id}/drafts`, { files })).status, 400);
     }
   } finally { await s.done(); }
+});
+
+// ---------- WP-163 (A-040 §2) ----------
+
+test('his text is cut into plain and marked pieces; bad or overlapping marks are skipped', () => {
+  const text = 'The groynes trapped sand and the beach got wider.';
+  assert.deepEqual(markedPieces(text, [{ n: 2, start: 4, end: 11 }, { n: 1, start: 8, end: 20 }, { n: 3, start: 29, end: 48 }]),
+    [{ text: 'The ' }, { text: 'groynes', n: 2 }, { text: ' trapped sand and ' }, { text: 'the beach got wider', n: 3 }, { text: '.' }]);
+  assert.deepEqual(markedPieces(text, [{ n: 1, start: 40, end: 99 }]), [{ text }], 'a mark past the end is skipped');
+  assert.deepEqual(markedPieces('', []), [{ text: '' }]);
+  assert.deepEqual(markedPieces(text, [{ n: 1, start: 4, end: 11 }, { n: 2, start: 8, end: 20 }]).filter((p) => p.n).map((p) => p.n), [1]);
+});
+
+test('the feedback card lists several strengths, and pins each improvement to his words, both ways', async () => {
+  const d = doc();
+  const calls = [];
+  const state = {};
+  let redraws = 0;
+  const api = { call: async (p) => { calls.push(p); return p.endsWith('/marked') ? { kind: 'ok', body: { text: 'The groynes trapped sand.', marks: [{ n: 1, itemId: 'fi_1', start: 4, end: 11 }] } } : { kind: 'ok', body: { file: { filename: 'x.docx', contentType: 'x', base64: '' } } }; } };
+  const pinned = pinnedFor({ api, doc: d, taskId: 'task_1', draftId: 'draft_x', id: 'p', state, redraw: () => { redraws += 1; } });
+  const fb = { ...FEEDBACK, strength: undefined, strengths: ['Precise evidence.', 'A clear order.'], items: [...FEEDBACK.items, { id: 'fi_2', title: 'Weigh the costs', detail: 'd', action: 'a' }] };
+  let card = feedbackCard(d, fb, { id: 'p-fb', pinned });
+  assert.equal(card.find((e) => e.className === 'feedback-strengths').children.length, 2);
+  const show = card.all((e) => e.tagName === 'BUTTON' && e.textContent === DRAFT_TEXT.showInDraft);
+  assert.equal(show.length, 2);
+  assert.equal(card.find((e) => e.tagName === 'DETAILS').find((e) => e.tagName === 'SUMMARY').textContent, DRAFT_TEXT.showMarked);
+  await show[0].listeners.click();
+  assert.deepEqual(calls, ['api/tasks/task_1/drafts/draft_x/marked']);
+  assert.ok(state.open && state.result && redraws >= 2);
+  card = feedbackCard(d, fb, { id: 'p-fb', pinned });
+  const mark = card.find((e) => e.tagName === 'MARK');
+  assert.deepEqual([mark.textContent, mark.attributes.id], ['groynes', 'p-m1']);
+  const num = card.find((e) => e.tagName === 'A');
+  assert.deepEqual([num.textContent, num.attributes.href, num.attributes['aria-label']], ['1', '#p-i1', 'Improvement 1: Judge how far it worked (AO3)']);
+  assert.equal(card.find((e) => e.tagName === 'LI' && e.attributes.id === 'p-i1').attributes.tabindex, '-1');
+  assert.ok(card.textContent.includes(DRAFT_TEXT.notPlaced), 'the second has no marker, and says so');
+  assert.equal(card.find((e) => e.className === 'draft-marked').children.filter((e) => e.tagName !== 'A').map((e) => e.textContent).join(''), 'The groynes trapped sand.', 'his words, unchanged');
+  const held = feedbackCard(d, { version: 1, items: [], message: 'Held back.' }, { pinned });
+  assert.ok(!held.find((e) => e.tagName === 'DETAILS'), 'no draft fold without improvements');
 });

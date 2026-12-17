@@ -2507,3 +2507,45 @@ button.danger {
   margin: 0.1rem 0 0.4rem;
   padding-inline-start: 1.25rem;
 }
+
+/* WP-163 (A-040 §2): his draft with the improvements pinned to his words */
+.feedback-strengths {
+  margin: 0.2rem 0;
+  padding-left: 1.2rem;
+}
+.draft-pinned {
+  margin-top: 0.7rem;
+}
+.draft-marked {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+}
+.draft-marked mark {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: inherit;
+  border-bottom: var(--border-width) solid var(--accent);
+  border-radius: 0.15rem;
+}
+.draft-marked mark:focus {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.draft-marked .pin-num {
+  display: inline-block;
+  min-width: 1.6em;
+  margin: 0 0.15em;
+  padding: 0 0.3em;
+  border-radius: 1em;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-size: 0.8em;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  line-height: 1.6;
+}
+.feedback-items li:focus {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}

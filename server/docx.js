@@ -89,7 +89,11 @@ function paragraph(p) {
     `<w:spacing w:before="${p.before ?? 0}" w:after="${p.after ?? 120}"/>`,
     p.indent ? `<w:ind w:left="${p.indent}"/>` : '',
   ].join('');
-  const runs = (p.runs ?? []).map(run).join('');
+  // WP-163: a run may start or end comments on just its words (commentStart / commentEnd: [ids])
+  const ids = (list) => (Array.isArray(list) ? list.filter(Number.isInteger) : []);
+  const runs = (p.runs ?? []).map((r) => ids(r.commentStart).map((id) => `<w:commentRangeStart w:id="${id}"/>`).join('')
+    + run(r)
+    + ids(r.commentEnd).map((id) => `<w:commentRangeEnd w:id="${id}"/><w:r><w:rPr><w:rStyle w:val="CommentReference"/></w:rPr><w:commentReference w:id="${id}"/></w:r>`).join('')).join('');
   if (Number.isInteger(p.comment)) {
     const id = p.comment;
     return `<w:p><w:pPr>${props}</w:pPr><w:commentRangeStart w:id="${id}"/>${runs}<w:commentRangeEnd w:id="${id}"/>`
@@ -99,7 +103,7 @@ function paragraph(p) {
 }
 
 /**
- * A .docx Buffer. paragraphs: [{ runs: [{ text, bold?, italic?, color?, size? }], comment?: id,
+ * A .docx Buffer. paragraphs: [{ runs: [{ text, bold?, italic?, color?, size?, commentStart?: [id], commentEnd?: [id] }], comment?: id,
  * before?, after?, indent?, shade? }]; comments: [{ id, author, initials, text, date }]; title: the
  * document's title property.
  */

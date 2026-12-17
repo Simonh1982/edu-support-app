@@ -12,7 +12,7 @@ import { makeEvent } from '../server/storage/records.js';
 import { createMockAi } from '../server/ai/mock.js';
 import { matchApiRoute, handleApi } from '../server/api.js';
 import { FALLBACK_REPLIES } from '../server/ai/check.js';
-import { REVIEW_CHECK_SYSTEM, REVIEW_STRICT_INSTRUCTION, pasteMatches, parseReview, feedbackPath, draftPath } from '../server/domain/drafts.js';
+import { REVIEW_CHECK_SYSTEM, REVIEW_STRICT_INSTRUCTION, pasteMatches, parseReview, feedbackPath, draftPath, reviewScale, reviewInstruction, findQuote, pinQuotes } from '../server/domain/drafts.js';
 import { extractDocument, readPptx, PPTX_TYPE, DOCX_TYPE } from '../server/documents.js';
 import { openZip } from '../server/zip.js';
 import { buildSnapshot } from '../server/storage/snapshot.js';
@@ -27,7 +27,7 @@ const AI_TEXT = 'The Holderness coast is made of soft boulder clay, which is why
 const REVIEW = {
   strength: 'You use precise evidence: the date and the number of groynes at Mappleton.',
   improvements: [
-    { title: 'Judge how far it worked', detail: '"the beach got wider" describes an effect; the question rewards a judgement on success.', action: 'Add a sentence saying how successful it was, and for whom.', ao: 'AO3' },
+    { title: 'Judge how far it worked', quote: 'the beach got wider', detail: '"the beach got wider" describes an effect; the question rewards a judgement on success.', action: 'Add a sentence saying how successful it was, and for whom.', ao: 'AO3' },
     { title: 'Weigh the costs', detail: 'Your last sentence notes faster erosion to the south but leaves it there.', action: 'Say whether that cost outweighs the benefit.', ao: null },
   ],
   illustration: 'On a different topic: "The congestion charge cut traffic, but mainly for those who could not afford to pay, so its success was uneven."',
@@ -106,7 +106,8 @@ test('the review: one Opus call with the question, his plan and draft; strength,
     const r = await s.call('POST', `/api/tasks/${s.task.id}/drafts/${d.id}/review`);
     assert.equal(r.status, 200);
     const f = r.body.feedback;
-    assert.equal(f.strength, REVIEW.strength);
+    assert.deepEqual(f.strengths, [REVIEW.strength]);
+    assert.deepEqual(f.items.map((i) => i.quote), ['the beach got wider', null]);
     assert.deepEqual(f.items.map((i) => [i.priority, i.title, i.ao]), [[1, 'Judge how far it worked', 'AO3'], [2, 'Weigh the costs', null]]);
     assert.equal(f.title, 'Draft 1: Judge how far it worked');
     const { system, prompt } = s.reviews[0];
@@ -114,11 +115,13 @@ test('the review: one Opus call with the question, his plan and draft; strength,
     assert.match(prompt, /<learner_draft>Holderness is the fastest/);
     assert.match(prompt, /<learner_plan>[\s\S]*Groynes helped Mappleton[\s\S]*<\/learner_plan>/);
     assert.match(prompt, /Never write or reword a sentence for their draft/);
+    assert.match(prompt, /The draft is 43 words \(counted by the app/);
+    assert.match(prompt, /Give one specific strength,\nthen up to 3 improvements/);
     assert.deepEqual(s.checks, [REVIEW_CHECK_SYSTEM]);
     const saved = await s.store.read(feedbackPath(s.task.id, f.id));
-    assert.deepEqual([saved.createdBy, saved.items[0].detail.author, saved.checkResult, saved.outcome], ['ai', 'ai', 'passed', 'reviewed']);
+    assert.deepEqual([saved.createdBy, saved.items[0].detail.author, saved.items[0].quote.author, saved.checkResult, saved.outcome], ['ai', 'ai', 'learner', 'passed', 'reviewed']);
     const ev = s.store.events.find((e) => e.type === 'draft.reviewed');
-    assert.deepEqual(ev.payload, { version: 1, items: 2, pasteMatches: 0, checkResult: 'passed' });
+    assert.deepEqual(ev.payload, { version: 1, words: 43, strengths: 1, items: 2, pinned: 1, pasteMatches: 0, checkResult: 'passed' });
     const list = (await s.call('GET', `/api/tasks/${s.task.id}/drafts`)).body;
     assert.deepEqual([list.drafts[0].reviewed, list.feedback[0].id], [true, f.id]);
     // the snapshot lists the feedback by title only, never its text or the draft's
@@ -152,7 +155,7 @@ test('a review that fails its check is written again with stricter instructions;
   try {
     const d = (await held.call('POST', `/api/tasks/${held.task.id}/drafts`, { text: DRAFT })).body.draft;
     const f = (await held.call('POST', `/api/tasks/${held.task.id}/drafts/${d.id}/review`)).body.feedback;
-    assert.deepEqual([f.outcome, f.items.length, f.strength, f.message, f.title], ['held-back', 0, null, FALLBACK_REPLIES.review, 'Feedback on draft 1']);
+    assert.deepEqual([f.outcome, f.items.length, f.strengths, f.message, f.title], ['held-back', 0, [], FALLBACK_REPLIES.review, 'Feedback on draft 1']);
     const saved = JSON.stringify(await held.store.read(feedbackPath(held.task.id, f.id)));
     assert.ok(!saved.includes('Judge how far'), 'the failed review is never saved');
   } finally { await held.done(); }
@@ -169,7 +172,7 @@ test('a reply the review cannot use is a clear error, and the draft stays saved'
     assert.match(r.body.error, /Your draft is saved/);
     assert.equal((await s.call('GET', `/api/tasks/${s.task.id}/drafts`)).body.drafts.length, 1);
   } finally { await s.done(); }
-  assert.equal(parseReview('{"strength":"x","improvements":[{"title":"a","detail":"b"},{"title":"c","detail":"d"},{"title":"e","detail":"f"},{"title":"g","detail":"h"}]}').items.length, 3);
+  assert.equal(parseReview('{"strength":"x","improvements":[{"title":"a","detail":"b"},{"title":"c","detail":"d"},{"title":"e","detail":"f"},{"title":"g","detail":"h"}]}', { items: 3 }).items.length, 3);
   assert.equal(parseReview('{"improvements":[{"title":"no detail"}]}'), null);
 });
 
@@ -253,4 +256,56 @@ test('PowerPoint: slide text and speaker notes in slide order; accepted by the i
   assert.equal(openZip(Buffer.from('nope')), null);
   assert.equal(INBOX_TYPES[PPTX_TYPE]?.ext, 'pptx');
   assert.match(read('web/index.html'), /accept="[^"]*\.pptx/);
+});
+
+// ---------- WP-163 (A-040 §2, A-042) ----------
+
+test('A-042: the amount of feedback scales with the words, counted by code', () => {
+  const rows = [[0, 1, 3], [500, 1, 3], [501, 2, 4], [1000, 2, 4], [1001, 3, 5], [2000, 3, 5], [2001, 4, 6], [3000, 4, 6], [3001, 4, 8], [9000, 4, 8]];
+  for (const [w, st, it] of rows) assert.deepEqual(reviewScale(w), { strengths: st, items: it }, String(w));
+  assert.match(reviewInstruction(2500), /The draft is 2500 words[\s\S]*Give 4 specific strengths, each about a different part[\s\S]*up to 6 improvements/);
+  assert.match(reviewInstruction(2500), /copied exactly from the draft/);
+  const many = JSON.stringify({ strengths: ['a', 'b', 'c', 'd', 'e'], improvements: Array.from({ length: 10 }, (_, i) => ({ title: `t${i}`, detail: 'd' })) });
+  const parsed = parseReview(many, reviewScale(1500));
+  assert.deepEqual([parsed.strengths.length, parsed.items.length], [3, 5]);
+  assert.deepEqual(parseReview('{"strength":"old style","improvements":[]}').strengths, ['old style']);
+});
+
+test('a quote is found in his text despite curly quotes, spaces and capitals; never a wrong place', () => {
+  const text = 'The council’s plan  was\nbold. It “worked” – mostly.';
+  const at = findQuote(text, "the council's plan was bold");
+  assert.equal(text.slice(at.start, at.end), 'The council’s plan  was\nbold');
+  assert.equal(text.slice(...Object.values(findQuote(text, '"worked" - mostly')) ), 'worked” – mostly');
+  assert.equal(findQuote(text, 'plan was brave'), null);
+  assert.equal(findQuote(text, 'it'), null, 'too short to place');
+  const marks = pinQuotes(DRAFT, [
+    { id: 'fi_1', quote: 'South of the groynes' },
+    { id: 'fi_2', quote: 'not in the draft' },
+    { id: 'fi_3', detail: 'Older review: “two rock groynes were built” is a fact.' },
+    { id: 'fi_4', quote: 'the groynes' },
+  ]);
+  assert.deepEqual(marks.map((m) => [m.n, m.itemId, DRAFT.slice(m.start, m.end)]), [[3, 'fi_3', 'two rock groynes were built'], [4, 'fi_4', 'The groynes'], [1, 'fi_1', 'South of the groynes']]);
+});
+
+test('the marked draft and its Word download: his words exactly, the review as comments on the quoted words', async () => {
+  const s = await setup();
+  try {
+    const d = (await s.call('POST', `/api/tasks/${s.task.id}/drafts`, { text: DRAFT })).body.draft;
+    await s.call('POST', `/api/tasks/${s.task.id}/drafts/${d.id}/review`);
+    const m = (await s.call('GET', `/api/tasks/${s.task.id}/drafts/${d.id}/marked`)).body;
+    assert.equal(m.text, DRAFT);
+    assert.deepEqual(m.marks.map((x) => [x.n, x.itemId, DRAFT.slice(x.start, x.end)]), [[1, 'fi_1', 'the beach got wider']], 'the second has no quote, so no marker');
+    const r = await s.call('GET', `/api/tasks/${s.task.id}/drafts/${d.id}/download`);
+    assert.equal(r.status, 200);
+    assert.match(r.body.file.filename, /-draft-1\.docx$/);
+    const zip = openZip(Buffer.from(r.body.file.base64, 'base64'));
+    const doc = zip.read('word/document.xml').toString('utf8');
+    const comments = zip.read('word/comments.xml').toString('utf8');
+    assert.match(doc, /<w:commentRangeStart w:id="\d+"\/><w:r><w:t xml:space="preserve">the beach got wider<\/w:t><\/w:r><w:commentRangeEnd/);
+    assert.match(comments, /What&apos;s working|What's working/);
+    assert.match(comments, /1\. Judge how far it worked \(AO3\)/);
+    assert.match(comments, /Try this: Say whether that cost outweighs the benefit\./);
+    assert.ok(s.store.events.some((e) => e.type === 'draft.downloaded' && !JSON.stringify(e).includes('Mappleton')));
+    assert.equal((await s.call('GET', `/api/tasks/${s.task.id}/drafts/nope/marked`)).status, 404);
+  } finally { await s.done(); }
 });

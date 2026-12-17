@@ -586,6 +586,7 @@ Build spec generated from master specification **v3.7** (31 October 2026). Curre
      - The feedback is shown once and not stored, as before. The written report and proposal get feedback through Review my work on an EPQ task; the product itself (for example music) can't be heard, so he can describe it in a chat.
    - **Owner's choices (16 Dec 2026):** the headings follow the qualification's own log (above); the log can be downloaded as a Word file, headings in order with his entries under each, dated, so he can copy it into the official log.
 2. **Feedback pinned to his text (choice 2A).** A reviewed draft is shown with the words each improvement quotes highlighted and numbered; a number opens its improvement, and the improvement links back to the words. The Word download of a reviewed draft carries the same improvements as comments on those words. A quote that can't be found in the draft is shown without a marker.
+   - **Owner's choices (17 Dec 2026, WP-163):** (1A) a **Show my draft with feedback** fold under each reviewed draft, on the task page and in the Review my work chat, with a **Show in my draft** link on each improvement; (2A) a quote is placed only on an exact match after tidying spaces, curly quotes, dashes and capitals, never a looser guess; (3A) one quote per improvement, so one numbered mark each; (4A) for reviews made before this, words in quotation marks inside an improvement are tried, otherwise no marker; (5A) the Word download is his draft exactly as written, with what's working as a comment on the title and each improvement (title, detail, action) as a comment on its words, or on the title when its words can't be found; the illustration is left out. The quote is kept only when it is really in his text, labelled as his words.
 3. **Comparing drafts (choice 3A, as changed by the owner).** Each improvement suggested for the previous version gets a plain verdict on the revision: **Addressed**, **Partly** or **Not yet**, with one line on why. The review model may also comment on what changed between the versions where that is sensible to say (for example, that a tightened conclusion has brought the work within its word count). There is **no code-worked list of sentences added or removed**: code can't tell whether a change is a good one. The comment describes his changes; it never suggests wording.
    - **Code does the counting (owner, 16 Dec 2026).** Code counts the words of each version and gives the model the counts, with the task's word limit when it has one, so a comment on length uses the code's figures, never the model's own count. The draft card shows the count beside the limit (for example "1,180 words (limit 1,000)"). Other plain checks may use code where code is more reliable than the model; code never judges whether a change is a good one.
 4. **"I don't agree" (choice 4).** Each improvement has **I don't agree**, usable **once per improvement**. It asks "What makes you think so?"; the tutor checks his reason against the question and the criteria, then either accepts it (the improvement is marked withdrawn) or explains its reasoning once and leaves it with him ("Your call. It's worth asking your teacher too."). It never adds help or rewrites anything as a result. The reply passes the review safety check. The outcome (upheld or withdrawn) is recorded; the owner sees counts only.
@@ -598,6 +599,23 @@ Build spec generated from master specification **v3.7** (31 October 2026). Curre
 1. WP-125 (the 40 to 60 case test set) and WP-126c (the acceptance evals) are set aside. The existing eval cases stay and can be run at any time.
 2. Phase 1's exit check no longer requires **zero leaks on the test set**. The live safety check on every reply, the owner's checklist (WP-126b) and the learner's real use stand in for it.
 3. WP-125's folded-in edits (the `ROUTE_SYSTEM` wellbeing wording and the light-model route-choice cases) return to "Pending edits" until a package needs them.
+
+### A-042: Review feedback scales with the length of the work
+**Decided:** 17 December 2026 (owner, when setting out WP-163). **Status:** draft, awaiting the owner's approval. **Changes:** A-019 (one strength, then two or three improvements) and A-040 §6 ("the review's feedback style unchanged"). **Workplan:** WP-163.
+
+1. **How much feedback.** Code counts the draft's words and the review gives:
+
+   | His draft | Strengths | Improvements |
+   |---|---|---|
+   | up to 500 words | 1 | up to 3 |
+   | up to 1,000 words | 2 | up to 4 |
+   | up to 2,000 words | 3 | up to 5 |
+   | up to 3,000 words | 4 | up to 6 |
+   | over 3,000 words | 4 | up to 8 |
+
+   Improvements are "up to": the model gives fewer when fewer are worth making, most important first, spread across the whole draft. Each strength is about a different part or quality of the work. All are written in full (owner's choice A); the owner expects long work to be reviewed on a laptop.
+2. **Code does the counting.** The model is given the code's word count and told to use it, never its own (as A-040 §3).
+3. **Unchanged.** Each improvement's form (where, what, one action, the AO when it helps), the eight-word quote limit, the illustration on a different topic, the review safety check, the paste check and the never-write-his-work rule.
 
 ## Folded into the build spec
 

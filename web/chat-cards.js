@@ -7,7 +7,7 @@
 // draft and its feedback are what the server keeps. Built with textContent only.
 import { CAPTURE_MESSAGES, FILE_ACCEPT, failureMessage, newClientId, prepareCapture, sendCapture, uploadIdFor } from "./shared/capture.js";
 import { DRAFT_MAX, DRAFT_POLL, DRAFT_TEXT, draftInput } from "./shared/drafts.js";
-import { feedbackCard } from "./task-drafts.js";
+import { feedbackCard, pinnedFor } from "./task-drafts.js";
 import { createSpellCheck } from "./spelling.js";
 import {
   ANCHOR_LABELS, CHECK_MESSAGES, KIND_LABELS, OFFERED_KINDS, WORK_TYPES, WORK_TYPE_LABELS, checkPlan, chipText, confirmationBody,
@@ -208,6 +208,7 @@ export function createChatCards({
     if (r.kind !== "ok" || !r.body?.feedback) { card.state = "retry"; card.message = apiErrorMessage(r); change(); return; }
     card.state = "feedback";
     card.feedback = r.body.feedback;
+    card.pin = {};
     change();
     onReviewed(card.taskId);
   }
@@ -311,7 +312,10 @@ export function createChatCards({
       box.append(again);
       return box;
     }
-    box.append(feedbackCard(doc, card.feedback, { id: `${card.key}-fb` }));
+    // WP-163 (A-040 §2): his draft with the improvements pinned to his words, and the Word download
+    card.pin ??= {};
+    const pinned = card.draftId ? pinnedFor({ api, doc, taskId: card.taskId, draftId: card.draftId, id: `${card.key}-pin`, state: card.pin, redraw: change, failed: (r) => apiErrorMessage(r) }) : null;
+    box.append(feedbackCard(doc, card.feedback, { id: `${card.key}-fb`, pinned }));
     box.append(card.spell.render(doc, `${card.key}-spell`, { panel: true, body: { taskId: card.taskId, draftId: card.draftId } }));
     box.append(make(doc, "p", { className: "hint", text: DRAFT_TEXT.askHint }));
     const revise = make(doc, "button", { className: "secondary", text: DRAFT_TEXT.revise, attrs: { type: "button", id: `${card.key}-revise` } });

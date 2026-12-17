@@ -40,6 +40,18 @@ export const DRAFT_TEXT = Object.freeze({
   closeHint: "These sentences are very close to something the tutor or an AI summary wrote for this task. Put them in your own words before you hand it in.",
   closeLine: (m) => `“${m.excerpt}” (close to ${m.from})`,
   askHint: "Ask about any of this in the chat. Spelling has its own check.",
+  // WP-163 (A-040 §2): the feedback pinned to his words
+  showMarked: "Show my draft with feedback",
+  markedHint: "Your words, unchanged. Each number marks where an improvement applies; select it to read the improvement.",
+  markedLoading: "Loading your draft…",
+  markedFailed: "Couldn't load your draft. Try again in a moment.",
+  showInDraft: "Show in my draft",
+  notPlaced: "These words weren't found in your draft, so this one has no marker.",
+  markLabel: (n, title) => `Improvement ${n}: ${title}`,
+  download: "Download with comments (Word)",
+  downloading: "Making your file…",
+  downloaded: (name) => `Saved ${name}.`,
+  downloadFailed: "Couldn't make the file. Try again in a moment.",
   revise: "Submit a revised version",
   // the task panel's list
   panelHeading: "Your drafts for this task",
@@ -76,13 +88,15 @@ export function draftInput({ text = "", files = [] } = {}) {
   return { text: pasted };
 }
 
-/** The feedback as plain parts for drawing: { heading, strength, items, illustration, message, close }. */
+/** The feedback as plain parts for drawing: { heading, strengths, items (n, id, title, detail, action), illustration, message, close }. */
 export function feedbackParts(f) {
   if (!f) return null;
   return {
     heading: DRAFT_TEXT.feedbackHeading(f.version),
-    strength: f.strength || null,
-    items: (Array.isArray(f.items) ? f.items : []).map((i) => ({
+    strengths: (Array.isArray(f.strengths) ? f.strengths : [f.strength]).filter((x) => typeof x === "string" && x),
+    items: (Array.isArray(f.items) ? f.items : []).map((i, k) => ({
+      n: k + 1,
+      id: i.id ?? null,
       title: i.ao ? `${i.title} (${i.ao})` : i.title,
       detail: i.detail || "",
       action: i.action ? `${DRAFT_TEXT.tryThis} ${i.action}` : "",
@@ -91,4 +105,22 @@ export function feedbackParts(f) {
     message: f.message || null,
     close: (Array.isArray(f.pasteMatches) ? f.pasteMatches : []).map(DRAFT_TEXT.closeLine),
   };
+}
+
+/**
+ * WP-163 (A-040 §2): his text cut into pieces for drawing: [{ text }] and [{ text, n }] for marked words.
+ * marks: [{ n, start, end }] from the server, in text order with no overlaps; anything out of order is skipped.
+ */
+export function markedPieces(text, marks = []) {
+  const src = String(text ?? "");
+  const out = [];
+  let at = 0;
+  for (const m of Array.isArray(marks) ? marks : []) {
+    if (!Number.isInteger(m?.start) || !Number.isInteger(m?.end) || m.start < at || m.end <= m.start || m.end > src.length) continue;
+    if (m.start > at) out.push({ text: src.slice(at, m.start) });
+    out.push({ text: src.slice(m.start, m.end), n: m.n });
+    at = m.end;
+  }
+  if (at < src.length || !out.length) out.push({ text: src.slice(at) });
+  return out;
 }
