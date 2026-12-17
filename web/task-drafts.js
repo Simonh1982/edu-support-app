@@ -3,7 +3,7 @@
 // version with its feedback, Get feedback for one not reviewed yet, and Add a draft / Submit a revised
 // version, which opens the draft card in a Review my work chat. Built with textContent only; nothing is
 // kept on the device.
-import { DRAFT_TEXT, draftLine, feedbackParts } from "./shared/drafts.js";
+import { DRAFT_TEXT, draftLine, feedbackParts, markedPieces } from "./shared/drafts.js";
 import { make } from "./notebook-parts.js";
 import { createSpellCheck } from "./spelling.js";
 import { askDelete } from "./delete.js";
@@ -12,23 +12,137 @@ function setText(element, text) {
   if (element.textContent !== text) element.textContent = text;
 }
 
-/** A review, as a section: what's working, what to work on (each with one action), the idea on another topic, close matches. */
-export function feedbackCard(doc, feedback, { headingLevel = "h3", id = null } = {}) {
+/**
+ * WP-163 (A-040 §2): the pinned draft's controller for one reviewed draft. state is kept by the caller
+ * (so it survives a redraw): { open, loading, result: { text, marks }, error, note, busy }.
+ */
+export function pinnedFor({ api, doc = document, taskId, draftId, id, state, redraw = () => {}, failed = () => "" }) {
+  const base = `api/tasks/${encodeURIComponent(taskId)}/drafts/${encodeURIComponent(draftId)}`;
+  const focus = (elId) => setTimeout(() => { const el = doc.getElementById?.(elId); el?.scrollIntoView?.({ block: "center" }); el?.focus?.(); }, 0);
+  async function load() {
+    if (state.loading) return;
+    state.loading = true;
+    state.error = "";
+    redraw();
+    const r = await api.call(`${base}/marked`);
+    state.loading = false;
+    if (r.kind === "ok" && typeof r.body?.text === "string") state.result = { text: r.body.text, marks: Array.isArray(r.body.marks) ? r.body.marks : [] };
+    else state.error = failed(r) || DRAFT_TEXT.markedFailed;
+    redraw();
+  }
+  return {
+    state,
+    id,
+    load,
+    async show(n) {
+      state.open = true;
+      if (!state.result) await load(); else redraw();
+      focus(`${id}-m${n}`);
+    },
+    back(n) { focus(`${id}-i${n}`); },
+    async download() {
+      if (state.busy) return;
+      state.busy = true;
+      state.note = DRAFT_TEXT.downloading;
+      redraw();
+      const r = await api.call(`${base}/download`);
+      state.busy = false;
+      const file = r.kind === "ok" ? r.body?.file : null;
+      state.note = file && saveFile(doc, file) ? DRAFT_TEXT.downloaded(file.filename) : (r.kind === "ok" ? DRAFT_TEXT.downloadFailed : failed(r) || DRAFT_TEXT.downloadFailed);
+      redraw();
+    },
+  };
+}
+
+// A file from the server ({ filename, contentType, base64 }) handed to the browser to save; nothing kept.
+function saveFile(doc, file) {
+  if (typeof file?.base64 !== "string") return false;
+  try {
+    const bytes = Uint8Array.from(globalThis.atob(file.base64), (c) => c.charCodeAt(0));
+    const url = globalThis.URL.createObjectURL(new globalThis.Blob([bytes], { type: file.contentType }));
+    const a = doc.createElement("a");
+    a.href = url;
+    a.download = file.filename;
+    doc.body?.append?.(a);
+    a.click();
+    a.remove?.();
+    setTimeout(() => globalThis.URL.revokeObjectURL(url), 10_000);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// The fold with his draft, the improvements' numbered marks (each a link to its improvement) and the download.
+function markedFold(doc, parts, pinned) {
+  const { state, id } = pinned;
+  const box = make(doc, "details", { className: "more draft-pinned" });
+  if (state.open) box.setAttribute("open", "");
+  box.open = Boolean(state.open);
+  box.addEventListener("toggle", () => {
+    state.open = box.open;
+    if (box.open && !state.result && !state.loading) pinned.load();
+  });
+  box.append(make(doc, "summary", { text: DRAFT_TEXT.showMarked }));
+  if (state.loading) box.append(make(doc, "p", { className: "hint", text: DRAFT_TEXT.markedLoading, attrs: { role: "status" } }));
+  if (state.error) box.append(make(doc, "p", { className: "card-error", text: state.error, attrs: { role: "alert" } }));
+  if (state.result) {
+    box.append(make(doc, "p", { className: "hint", text: DRAFT_TEXT.markedHint }));
+    const text = make(doc, "p", { className: "draft-marked" });
+    for (const piece of markedPieces(state.result.text, state.result.marks)) {
+      if (!piece.n) { text.append(make(doc, "span", { text: piece.text })); continue; }
+      const item = parts.items[piece.n - 1];
+      text.append(make(doc, "mark", { text: piece.text, attrs: { id: `${id}-m${piece.n}`, tabindex: "-1" } }));
+      const link = make(doc, "a", { className: "pin-num", text: String(piece.n), attrs: { href: `#${id}-i${piece.n}`, "aria-label": DRAFT_TEXT.markLabel(piece.n, item?.title ?? "") } });
+      link.addEventListener("click", (e) => { e?.preventDefault?.(); pinned.back(piece.n); });
+      text.append(link);
+    }
+    box.append(text);
+  }
+  const row = make(doc, "div", { className: "actions" });
+  const dl = make(doc, "button", { className: "secondary", text: DRAFT_TEXT.download, attrs: { type: "button" } });
+  dl.disabled = Boolean(state.busy);
+  dl.addEventListener("click", () => pinned.download());
+  row.append(dl);
+  box.append(row);
+  if (state.note) box.append(make(doc, "p", { className: "hint", text: state.note, attrs: { role: "status" } }));
+  return box;
+}
+
+/**
+ * A review, as a section: what's working, what to work on (each with one action), the idea on another topic,
+ * close matches. With `pinned` (WP-163), each improvement links to its words in his draft and back.
+ */
+export function feedbackCard(doc, feedback, { headingLevel = "h3", id = null, pinned = null } = {}) {
   const parts = feedbackParts(feedback);
   const box = make(doc, "section", { className: "feedback-card", attrs: id ? { "aria-labelledby": `${id}-h` } : {} });
   if (!parts) return box;
   box.append(make(doc, headingLevel, { text: parts.heading, attrs: id ? { id: `${id}-h` } : {} }));
   if (parts.message) box.append(make(doc, "p", { text: parts.message }));
-  if (parts.strength) {
-    box.append(make(doc, "p", { className: "card-sub", text: DRAFT_TEXT.strength }), make(doc, "p", { text: parts.strength }));
+  if (parts.strengths.length) {
+    box.append(make(doc, "p", { className: "card-sub", text: DRAFT_TEXT.strength }));
+    if (parts.strengths.length === 1) box.append(make(doc, "p", { text: parts.strengths[0] }));
+    else {
+      const ul = make(doc, "ul", { className: "feedback-strengths" });
+      for (const x of parts.strengths) ul.append(make(doc, "li", { text: x }));
+      box.append(ul);
+    }
   }
+  const pin = pinned && parts.items.length ? pinned : null;
+  const placed = pin?.state.result ? new Set(pin.state.result.marks.map((m) => m.n)) : null;
   if (parts.items.length) {
     box.append(make(doc, "p", { className: "card-sub", text: DRAFT_TEXT.improvements }));
     const ol = make(doc, "ol", { className: "feedback-items" });
     for (const item of parts.items) {
-      const li = make(doc, "li");
+      const li = make(doc, "li", { attrs: pin ? { id: `${pin.id}-i${item.n}`, tabindex: "-1" } : {} });
       li.append(make(doc, "p", { className: "feedback-title", text: item.title }), make(doc, "p", { text: item.detail }));
       if (item.action) li.append(make(doc, "p", { className: "feedback-action", text: item.action }));
+      if (pin && placed && !placed.has(item.n)) li.append(make(doc, "p", { className: "hint", text: DRAFT_TEXT.notPlaced }));
+      else if (pin) {
+        const b = make(doc, "button", { className: "link-button", text: DRAFT_TEXT.showInDraft, attrs: { type: "button" } });
+        b.addEventListener("click", () => pin.show(item.n));
+        li.append(b);
+      }
       ol.append(li);
     }
     box.append(ol);
@@ -44,6 +158,7 @@ export function feedbackCard(doc, feedback, { headingLevel = "h3", id = null } =
     close.append(ul);
     box.append(close);
   }
+  if (pin) box.append(markedFold(doc, parts, pin));
   return box;
 }
 
@@ -65,6 +180,11 @@ export function createTaskDrafts({ api, doc = document, failed = () => "", onAdd
   let note = "";
   const open = new Set(); // draft ids whose feedback is shown
   const spells = new Map(); // WP-118: draft id → its spelling check (memory only)
+  const pins = new Map(); // WP-163: draft id → its pinned-draft state (memory only)
+  const pinOf = (draftId) => {
+    if (!pins.has(draftId)) pins.set(draftId, {});
+    return pinnedFor({ api, doc, taskId, draftId, id: `tp-${draftId}`, state: pins.get(draftId), redraw: () => draw(), failed });
+  };
   const spellOf = (id) => { if (!spells.has(id)) spells.set(id, createSpellCheck({ api, onChange: () => draw() })); return spells.get(id); };
 
   function draw() {
@@ -87,7 +207,7 @@ export function createTaskDrafts({ api, doc = document, failed = () => "", onAdd
         if (open.has(d.id)) box.setAttribute("open", "");
         box.open = open.has(d.id);
         box.addEventListener("toggle", () => { if (box.open) open.add(d.id); else open.delete(d.id); });
-        box.append(make(doc, "summary", { text: DRAFT_TEXT.showFeedback }), feedbackCard(doc, f, { headingLevel: "h4" }));
+        box.append(make(doc, "summary", { text: DRAFT_TEXT.showFeedback }), feedbackCard(doc, f, { headingLevel: "h4", id: `tp-${d.id}-fb`, pinned: pinOf(d.id) }));
         box.append(spellOf(d.id).render(doc, `draft-${d.id}`, { body: { taskId, draftId: d.id } }));
         li.append(box);
       } else {
@@ -135,12 +255,13 @@ export function createTaskDrafts({ api, doc = document, failed = () => "", onAdd
     if (taskId !== mine) return;
     if (r.kind !== "ok") { note = failed(r); draw(); return; }
     open.add(d.id);
+    pins.delete(d.id);
     await refresh();
   }
 
   return {
     show(id) {
-      if (id !== taskId) { taskId = id; drafts = null; feedback = []; note = ""; open.clear(); spells.clear(); }
+      if (id !== taskId) { taskId = id; drafts = null; feedback = []; note = ""; open.clear(); spells.clear(); pins.clear(); }
       els.box.hidden = false;
       refresh();
     },
@@ -150,6 +271,6 @@ export function createTaskDrafts({ api, doc = document, failed = () => "", onAdd
       if (ready && !was) refresh(); else draw();
     },
     refresh,
-    clear() { generation += 1; taskId = null; drafts = null; feedback = []; note = ""; reviewing = null; open.clear(); spells.clear(); els.box.hidden = true; },
+    clear() { generation += 1; taskId = null; drafts = null; feedback = []; note = ""; reviewing = null; open.clear(); spells.clear(); pins.clear(); els.box.hidden = true; },
   };
 }

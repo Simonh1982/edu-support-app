@@ -14,7 +14,7 @@ import { withAttachments } from './domain/attachments.js';
 import { listNotebook, createNote, updateNote, createQuote, pinEntry, earlierResearch } from './domain/notebook.js';
 import { readPlan, planView, updatePlan, findGaps, fitLayout } from './domain/plan.js';
 import { buildMenu } from './domain/menu.js';
-import { addDraft, listDrafts, listFeedback, draftView, feedbackView, reviewDraft } from './domain/drafts.js';
+import { addDraft, listDrafts, listFeedback, draftView, feedbackView, reviewDraft, markedDraft, draftDocx } from './domain/drafts.js';
 import { checkSpelling } from './domain/spelling.js';
 import { gatherThoughts, commentOnPlan } from './domain/gather.js';
 import { buildNotes } from './domain/notes-export.js';
@@ -121,6 +121,9 @@ export const API_ROUTES = Object.freeze([
   route('GET', `/api/tasks/${ID}/drafts`, 'listDrafts'),
   route('POST', `/api/tasks/${ID}/drafts`, 'addDraft'),
   route('POST', `/api/tasks/${ID}/drafts/${ID}/review`, 'reviewDraft'),
+  // WP-163 (A-040 §2): his draft with the review's marks, and as a Word file with the review as comments
+  route('GET', `/api/tasks/${ID}/drafts/${ID}/marked`, 'markedDraft'),
+  route('GET', `/api/tasks/${ID}/drafts/${ID}/download`, 'downloadDraft'),
   // WP-118 (§9.3): Check my spelling ({ text, taskId? } or { taskId, draftId }); results never stored
   route('POST', '/api/spelling', 'checkSpelling'),
   // WP-162a (A-040 §1): the project page and log for an extended-project qualification
@@ -264,6 +267,12 @@ const HANDLERS = {
   },
   async reviewDraft({ store, params: [id, draftId], ctx }) {
     return { status: 200, body: await reviewDraft(store, id, draftId, ctx) };
+  },
+  async markedDraft({ store, params: [id, draftId] }) {
+    return { status: 200, body: await markedDraft(store, id, draftId) };
+  },
+  async downloadDraft({ store, params: [id, draftId] }) {
+    return { status: 200, body: { file: await draftDocx(store, id, draftId) } };
   },
   async checkSpelling({ store, body, ctx }) {
     return { status: 200, body: await checkSpelling(store, object(body), ctx) };
