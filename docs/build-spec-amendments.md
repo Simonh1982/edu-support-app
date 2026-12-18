@@ -632,6 +632,23 @@ The school's homework app only shares a title and a link that doesn't open, so h
 4. **Kept on the phone until he's signed in** (owner's choice 3A). A share waits in the browser's own storage until he's signed in, then is sent and removed. A new share replaces one not yet sent. Signing out removes it. If the tutor is asleep, the Worker inbox holds it, as for any photo.
 5. **A service worker** receives the share. It caches nothing else, so pages and scripts still come fresh from the network.
 
+### A-044: Phase 4: planning
+**Decided:** 18 December 2026 (owner, phase 4 choices 1A, 2A, 3B, 4A, 5A, 6A, 7A, 8A; availability choices 1 A and C, 2A, 3 yes, 4 later). **Status:** draft, awaiting the owner's approval. **Changes:** build spec §18, §18.1, §37 (as far as planning goes) and Appendix A.5; §18's queue of plan changes while the tutor wakes; A-039 §2 (Today shows the next session). **Workplan:** WP-168 to WP-171.
+
+1. **What the plan covers (1A).** Sessions on his tasks ("Mappleton essay: plan your answer") and on revision topics ("Coastal erosion: quiz").
+2. **Fixed rules (2A).** Code chooses the sessions, like Surprise me: no AI, so it works while the tutor is asleep and costs nothing.
+3. **How far ahead (3B).** Up to each task's deadline or mock's date, rebuilt whenever something changes (a task, his availability, a session he moved or skipped).
+4. **Where it shows (4A).** Today shows the next session with **Start**, which opens the right chat or activity. **My week** is a calendar: seven days (a list of days on a phone, columns on a laptop) with his busy times greyed, sessions coloured by subject, and deadlines and mocks on their days; arrows step through the coming weeks. Tapping a session offers **Move**, **Swap**, **Length** and **Skip**, each in one or two taps.
+5. **Done (5A).** A session counts as done when he does the matching thing that day (a chat on that task, a quiz or Learn or Revise chat on that topic), or ticks it himself. A task is only finished when he sets its stage to Submitted or Done (owner, 18 Dec): until then the plan keeps giving it sessions up to its deadline.
+6. **Missed sessions (6A).** Never piled up. One **Catch up** rebuilds the rest of the plan around the most urgent work and lets the least important go.
+7. **Welcome back (7A).** After 4 or more days away, a short card: what's due soon and **Make me a fresh plan**. Nothing about what was missed.
+8. **Plan status (8A).** Shown to him in gentle words: **On track** (at most one session missed this week and nothing overdue), **A little behind** (two or three missed, or one task overdue), **Needs attention** (more, with Catch up offered). The parent's view of it waits for phase 5.
+9. **His availability (choices 1 A and C).** He shares a screenshot of his school timetable (up to three pictures) and writes his other commitments in a sentence or two; the tutor reads them into busy times and he checks them in **Check your week** before anything is saved. A week grid lets him add, change or remove busy times himself at any time. He also chooses the days and parts of the day he's willing to study, a usual session length (15, 25, 45 or 60 minutes), how many sessions a day at most, and days he can't study (holidays, trips). Kept in the private repository only.
+10. **Parts of the day, not exact times (2A).** Sessions are placed in a part of the day (morning, afternoon or evening) with a free gap long enough for them, and shown as "Tuesday evening, 25 minutes".
+11. **Keeping it up to date (3 yes).** The first time he opens the app each week, a short card shows the week ahead and asks "Anything different this week?": he taps a day to block it, or **Looks fine**. In a chat he can say "I've got a match on Thursday"; the tutor offers a change card, and one tap confirms it.
+12. **While the tutor is asleep** he can see the plan but not change it, as with the rest of the app (§18 said changes would be queued on the phone).
+13. **Not now.** No reminders or notifications (to be raised again after phases 5 and 6), no focus timer, no streaks or rewards.
+
 ## Folded into the build spec
 
 | Amendment | Decision | Now in |

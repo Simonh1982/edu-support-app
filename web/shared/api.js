@@ -64,7 +64,7 @@ export function apiErrorMessage(result) {
   if (result.status === 403) return API_ERRORS.notAllowed;
   if (result.status === 404) return API_ERRORS.notFound;
   if (result.status === 413) return API_ERRORS.tooBig;
-  if ((result.status === 400 || result.status === 409) && typeof result.body?.error === "string") return result.body.error;
+  if ((result.status === 400 || result.status === 409 || result.status === 422) && typeof result.body?.error === "string") return result.body.error;
   return API_ERRORS.server;
 }
 
@@ -165,6 +165,10 @@ export function createApi({
     mockTopics: (taskId, qualId = null) => call(`api/revision/mocks/${encodeURIComponent(taskId)}${qualId ? `?qual=${encodeURIComponent(qualId)}` : ""}`),
     answerExam: (id, body) => call(`api/exams/${encodeURIComponent(id)}/answer`, { method: "POST", body, timeout: summaryTimeoutMs }),
     getSettings: () => call("api/settings"),
+    // WP-168 (A-044 §9): his availability; Read my week waits for the tutor to read the pictures
+    getAvailability: () => call("api/availability"),
+    updateAvailability: (body) => call("api/availability", { method: "PATCH", body }),
+    readWeek: (body) => call("api/availability/read", { method: "POST", body, timeout: summaryTimeoutMs }),
     updateSettings: (body) => call("api/settings", { method: "PATCH", body }),
     listTopics: (qualId) => call(`api/curriculum/topics?qualId=${encodeURIComponent(qualId)}`),
     listDrafts: (taskId) => call(`api/tasks/${encodeURIComponent(taskId)}/drafts`),

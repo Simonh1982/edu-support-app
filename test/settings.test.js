@@ -211,7 +211,12 @@ test('Settings sections fold (Simon, 1 Dec): closed by default, each heading in 
   }
   assert.equal(page.access.all((c) => c.tagName === 'H2').length, 0, 'no second heading inside');
   const app = readFileSync(new URL('../web/chat-app.js', import.meta.url), 'utf8');
-  assert.match(app, /col\.append\(folds\.access, folds\.present, folds\.units, folds\.knows\)/);
+  assert.match(app, /col\.append\(folds\.access, folds\.present, folds\.units, folds\.week, folds\.knows\)/);
+  // WP-168: When you study is its own fold when given
+  const week = new El('section');
+  const withWeek = settingsFolds(doc, page, units, 'Your subjects and units', week, 'When you study');
+  assert.equal(withWeek.week.children[1], week);
+  assert.equal(withWeek.week.children[0].children[0].attributes.id, 'settings-week-h');
   assert.match(app, /chooseUnits: \(\) => \{ folds\.units\.open = true;/, 'Choose my options opens the units section');
 });
 

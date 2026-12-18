@@ -196,6 +196,15 @@ Rules set out and choices made 16 Dec 2026. Each package sets out its detailed r
 |---|---|---|---|---|---|
 | 167 | public | Share to the app | Android share target for screenshots: a service worker keeps the share until he's signed in; up to 3 joined into one picture and sent as one brief; Check the details as before. Owner's choices 18 Dec: 1A, 2B, 3A, 4A | — | **Done** (STATE v143); PR open |
 
+### Phase 4: Planning (A-044, draft)
+Choices made 18 Dec 2026. Exit check: a missed week can be recovered with one action.
+| WP | Repo | Title | Scope | Depends on | Status |
+|---|---|---|---|---|---|
+| 168 | public | His availability | Busy times read from a timetable screenshot and a sentence about his commitments, checked in Check your week; a week grid to change them; study days and parts of the day, session length, sessions a day, days off; in Settings | A-044 | **Done** (STATE v144); PR open. Busy times edited as a list by day; tapping the calendar comes with WP-170 |
+| 169 | public | The planning rules | Sessions on tasks and revision topics up to each deadline or mock, placed in free parts of the day; done by matching activity or a tick; Move, Swap, Length, Skip kept; plan status; Catch up | 168 | Not started |
+| 170 | public | My week and Today | The calendar (week view, coming weeks); session actions; Today's next session with Start | 169 | Not started |
+| 171 | public | Keeping it going | Welcome back after 4 days; the weekly "Anything different this week?" card; change cards from the chat | 170 | Not started |
+
 ### WP-114f live check (17 Nov 2026, laptop; Simon short of time)
 | Step | Result |
 |---|---|
@@ -239,6 +248,7 @@ Rules set out and choices made 16 Dec 2026. Each package sets out its detailed r
 | ~~**Task page fixes**~~ (owner, 2 Dec 2026) | **Closed (16 Dec 2026, owner):** fixed by the UX review (A-039).  Raise once the Revise packages (WP-150 to WP-155) are done: the task's question always shows near the top of the task page and the task side panel; the due date can be changed |
 | ~~**Side menu's lower section on phones**~~ (owner, 6 Dec 2026) | **Closed (16 Dec 2026, owner):** fixed by the UX review (A-039).  Raise once the Revise packages (WP-150 to WP-155, with WP-153 and WP-154) are done: the side menu's Settings, Notebook and Your photos and files section takes up too much space on a phone; make it more compact |
 | **Phase 5: parent alert history** (A-025) | Raise with Simon when phase 5 planning starts: a history of alerts (date and level only) on the parent page, alongside the summary and "View more detail". Dropped from phase 1 because the GitHub issues already give it |
+| **Reminders before planned sessions** (owner, 18 Dec 2026; A-044 §13) | Raise with Simon when phase 5 is finished, and again when phase 6 is finished: phone notifications before a session (needs Web Push from the Worker) |
 
 ### Private packages
 | WP | Repo | Title | Goal | Depends on | Status |
