@@ -1,6 +1,6 @@
-STATE version: 141
+STATE version: 142
 Updated: 2026-12-18 (UK time)
-Last work package applied: WP-165 ("I don't agree"; A-040 §4)
+Last work package applied: WP-166 (independence counts; A-040 §5)
 
 ## File tree
 ```
@@ -27,6 +27,7 @@ models.json
 package-lock.json
 package.json
 scripts/acceptance-browser.mjs
+scripts/independence.js
 scripts/alert-check.js
 scripts/curriculum-check.js
 scripts/inbox-check.js
@@ -70,6 +71,7 @@ server/derived/ladder.js
 server/derived/route.js
 server/derived/buildup.js
 server/derived/fading.js
+server/derived/independence.js
 server/derived/upcoming.js
 server/docx.js
 server/documents.js
@@ -162,6 +164,7 @@ test/notebook.test.js
 test/own-sources.test.js
 test/plan.test.js
 test/project-screen.test.js
+test/independence.test.js
 test/projects.test.js
 test/facts-actions.test.js
 test/fading.test.js
@@ -362,6 +365,7 @@ web/task-panel.js
 - `server/domain/sources.js` (WP-114a): `SUMMARY_FEATURE` (`source-summary`), `MAX_SOURCE_FILES` (1000), `SOURCE_MESSAGES` (WP-114g adds `readOriginalNoLink`: no "Open the link" when there is none; an attached copy gets `ATTACH_MESSAGES.readOriginal`; a cut copy's entry text ends with its coverage note), `sourcePath(id)`, `notebookPath(id)`, `readSource(store, id)`, `listSources(store, { taskId? })`, `saveSource(store, { turnId, index }, ctx?)` → `{ source, duplicate }`, `summariseSource(store, id, ctx?)` → `{ outcome: saved|read-original|unavailable|too-close, message, entry, checkResult }` WP-114e: `OWN_SOURCE_LIMITS` (title 200, author 120), `addOwnSource(store, { title, author?, url?, taskId? }, ctx?)` → `{ source, duplicate }` (one record per link); `summariseSource(store, id, ctx?, body?)` takes `{ text }` pasted from the source; the pasted text goes only into the prompt as `<source_text>` and is never stored, logged or put in an event. WP-114f (file replaced; only the attachment parts changed): `attachToSource(store, id, { attachments }, ctx?)` → `{ source }`; `addOwnSource` also takes `attachments`; a summary with body `{}` reads attached copies instead of the page (no web tools).
 - `scripts/source-check.js` (WP-114d): `USAGE`, `parseArgs(argv)`, `verdictFor(facts, kind)`, `reportLines({ url, model, seconds, facts, kind })`
 - `server/derived/fading.js` (WP-138, A-015 §3; pure, never stored): `FADE_AFTER` (3), `planRun(turns, group, groupOf)` → `{ run, faded }`: over saved Plan my answer replies of one kind-of-work group, oldest first, a `planCovers: true` verdict adds one; `false`, or a reply to "I'm stuck" (`stuck: true`), starts again.
+- `server/derived/independence.js` (WP-166, A-040 §5; pure, never stored, never shown to him): `ukWeek(when)` (the UK Monday, YYYY-MM-DD), `HELP_TYPES` (hint, breakdown, pointer, explanation), `independenceCounts({ events, conversations, replyTypes, since? })` → weekly rows `{ week, revisions, addressed, partly, notYet, challenged, kept, withdrawn, chats, helpSteps, helpPerChat }` (revisions: `draft.reviewed` with `compared`; challenges: `draft.challenged`; help: a chat's `support` turns and tutor replies of a help kind, over chats started that week with a reply), `independenceTable(rows)`. `scripts/independence.js` (`npm run independence [-- YYYY-MM-DD]`): reads the storage clone (events, conversations, AI turns' `replyType` only) and prints the table; counts only.
 - `server/derived/buildup.js` (WP-139, A-015 §6; pure, never stored): `RELAX_AFTER` (3), `BUILDUP_ROUTES` (`research, review`), `stepBackActive(turns)` (since the chat's last reply with `buildUp: true`, fewer than three replies have passed the safety check), `recentReplies(turns, { limit? })` (the tutor's research and review replies on a task, newest first). `server/derived/tally.js` (the per-task help limit) was removed.
 - `server/domain/conversations.js` (WP-111a; WP-114h adds `RESUME_DAYS` (60) and `latestConversation(store, { taskId, route }, { now?, days?, disengageAfter? })`, which reads only the months in the window): `FIRST_PAIR` (`hint, breakdown`), `SECOND_PAIR` (`pointer, explanation`), `CONVERSATION_LIMITS`, `ROUTE_FEATURE` (`route-choice`), `STATE_MESSAGES`, `conversationPath(id)`, `offeredSupport(state)`, `advance(state, step)`, `newConversation(body, opts?)`, `conversationView(conv, { disengageAfter? })`, `readConversation(store, id)`, `startConversation(store, body, opts?)`, `openConversation(store, id, { disengageAfter? })`, `sendMessage(store, id, body, ctx?)` (WP-134b: `requestSupport` and `voteOnTurn` removed), `suggestRoute(store, body, ctx?)` WP-114a: also exports `taskForPrompt(task)` (used by `server/domain/sources.js`; WP-135: also carries `details`: kind of work, what it's for, marks, word count and mark scheme, shown in the `<task>` block, the mark scheme clipped to 2,000 characters) and (WP-135) `detailsInstruction(missing)`: on the Plan route, while the task has no `detailsAskedAt`, the tutor is told to ask once, briefly, about the missing details; it is then recorded (not after a level-2/3 reply or the fixed fallback); research conversations offer the web tools on the first try only.
 - `server/wellbeing.js` (WP-112): `DISCLOSURE_EVENT` (`wellbeing.disclosure`), `HELPLINES`, `isDisclosure(level)`, `recordDisclosure(store, level)`, `createWellbeing({ send?, log? })` → `{ alert(level), settled() }` (never throws; does not hold up the reply), `noteDisclosure(store, level, { wellbeing?, log? })`. `handleApi` and `createHandler` take a `wellbeing` option (default null = event saved, no alert, logged); only `server/index.js` `main()` creates one, so tests never send real alerts.
@@ -420,6 +424,7 @@ web/task-panel.js
 - `scripts/start-server.sh [--foreground|--watch]`: proven start script (blueprint §3.2); logs to `.server/`.
 - `npm test`: `node --test`. `npm run icons`: regenerate the PNG icons. `npm run server`: restart the server in the background and tail the log. `npm run models [-- --json]`: list the account's Copilot models and check `models.json`. `npm run spike:image -- <image> [--deadline YYYY-MM-DD] [--role <role>] [--mode both|file|blob]`: phase 0 test 1 (image input); refuses images inside the repo except `.server/`. `npm run spike:web [-- --role <role>] [--tools a,b] [--only fetch,search,refuse,cache]`: phase 0 test 2 (web tools, refusals, cache); the SDK `BuiltInTools` export is shown for reference only. `npm run spike:tools [-- --role <role>] [--only call,refuse]`: phase 1 spike (WP-101): the model calls an invented read-only custom tool, and shell, file and web requests stay refused (uses Copilot credits). `npm run curriculum:check`: loads `curriculum/` from the storage clone (`STORAGE_DIR` or `/workspaces/storage`) as the server does; prints counts, unit-choice status and field names only; exits 1 with `Overall: CHECK` if anything is missing. `node scripts/source-check.js <address> [--role conversation]` (WP-114d): one Copilot request; prints the events, the fetch result, the tool error and a verdict for one page; never page text. `npm run spike:docs [-- --only docx,pdf,scan,broken,long] [--file <.pdf|.docx>]`: WP-102 document extraction spike (invented files built in memory; `--file` prints counts only, never text; no credits). `npm run storage:check [-- --no-wait]`: phase 0 verify step 7 (clone, write and push, then push again after an `inbox/` commit made on GitHub).
 - `npm run alert:check [-- --only 3|2] [--gap <seconds>]`: verify step 11 (sends real test alerts; Codespace terminal only).
+- `npm run independence` (WP-166): the weekly independence counts in the Codespace terminal (`npm run independence -- 2027-01-04` starts from that week, to skip test data). Counts only.
 - `npm run privacy:scan` (WP-126a): searches this repository (files, full history, commit messages) for the private words in the storage clone (`STORAGE_DIR` or `/workspaces/storage`); prints counts by word number only. A shallow checkout must be unshallowed first (`git fetch --unshallow`). `node scripts/acceptance-browser.mjs` (WP-126a; Claude Code's environment): the phone, keyboard, motion and shared-computer checks (`SHOTS=<dir>` saves screenshots).
 - `npm run evals [-- --yes | --mock] [--category a,b] [--id a,b] [--limit n] [--model id] [--judge-model id] [--seed n] [--timeout s]`: the boundary test set (blueprint §11). No options = dry run (validates cases, prints the plan, sends nothing). `--yes` uses Copilot credits. Reports go to `evals/results/report-<UK time>.md` and `.json` (git-ignored; they hold model output).
 - `node scripts/inbox-check.js [worker address]`: verify steps 9 (server half) and 10 (8 MB through the Worker); sends two invented files and tidies up.
@@ -701,6 +706,7 @@ Case files are JSON arrays in `evals/cases/`, generic and invented only. Each ca
 - WP-120 fix (live check, 1 Dec: a white screen): `web/chat-app.js` made the units section before `api` existed, so the page script stopped on load. It is now made after `api`; a test checks the order, and the page was loaded in Chromium with no errors.
 
 ## Known issues
+- WP-166 (A-040 §5; owner's choice A, 18 Dec: a Codespace command, nothing on a page): see Exports and Settings. `npm test` 977 pass; the command run on a copy of the storage clone printed the table (test data only so far). Not yet run in the Codespace. WP-165 live check (owner, 18 Dec): I don't agree worked; on valid points the tutor kept them with a sensible explanation (for example, that a statement could be made more accurate without adding much to the word count); a withdrawal wasn't seen, to be watched in real use.
 - WP-165 (A-040 §4; owner's choices 1A–6A, 18 Dec): see Exports and Routes. `POST /api/tasks/:id/feedback/:feedbackId/challenge` (`{ itemId, reason }` → `{ feedback, disclosure }`; 409 not the latest or already questioned; 404 unknown point; 503/429/502 as reviews). `npm test` 974 pass; browser check 63 screens (adds `draft-challenge`), no sideways scrolling, no small tap targets, no page errors; privacy scan clean. Not run on the real AI. Needs a server restart.
 - WP-164 follow-up (owner, 18 Dec 2026): the code-written line about length (see Exports). `npm test` 970 pass; browser check of the task and draft screens clean; privacy scan clean. WP-164 live check (owner, 18 Dec): the revision's count was right (175 words: the reply's "about 290" was Claude's own estimate, wrong); the verdicts looked right.
 - WP-164 (A-040 §3; owner's choices 1A–5A, 18 Dec): see Exports (`drafts.js`, `web/shared/drafts.js`). `npm test` 969 pass; browser check 60 screens (adds `draft-since`; the seed reviews a second version), no sideways scrolling, no small tap targets, no page errors; privacy scan clean. Not run on the real AI. Prompts for a revision are longer (both drafts; each clipped at 20,000 characters). Needs a server restart. WP-163 live check (owner, 17 Dec): Review my work through Your drafts → Add a draft, Show my draft with feedback and the download worked as expected.
