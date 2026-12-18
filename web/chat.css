@@ -2592,3 +2592,33 @@ button.danger {
 .feedback-word-note[data-kind="over"] {
   border-color: var(--warn);
 }
+
+/* WP-165 (A-040 §4): I don't agree */
+.challenge {
+  margin-top: 0.4rem;
+  padding: 0.4rem 0.6rem;
+  border-left: 3px solid var(--muted);
+}
+.challenge[data-outcome="withdrawn"] {
+  border-left-color: var(--accent);
+}
+.challenge-label {
+  font-weight: 700;
+}
+.feedback-items li.is-withdrawn > .feedback-title {
+  text-decoration: line-through;
+}
+.challenge-form {
+  display: grid;
+  gap: 0.3rem;
+  margin-top: 0.4rem;
+}
+.challenge-form label {
+  font-weight: 600;
+}
+.challenge-form textarea {
+  width: 100%;
+  min-height: 5rem;
+  box-sizing: border-box;
+  font: inherit;
+}

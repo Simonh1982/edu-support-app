@@ -171,6 +171,9 @@ export function createApi({
     addDraft: (taskId, body) => call(`api/tasks/${encodeURIComponent(taskId)}/drafts`, { method: "POST", body }),
     reviewDraft: (taskId, draftId) =>
       call(`api/tasks/${encodeURIComponent(taskId)}/drafts/${encodeURIComponent(draftId)}/review`, { method: "POST", body: {}, timeout: summaryTimeoutMs }),
+    // WP-165: I don't agree (the review model weighs his reason; can take as long as a review)
+    challengeItem: (taskId, feedbackId, body) =>
+      call(`api/tasks/${encodeURIComponent(taskId)}/feedback/${encodeURIComponent(feedbackId)}/challenge`, { method: "POST", body, timeout: summaryTimeoutMs }),
   };
 }
 

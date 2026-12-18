@@ -3,7 +3,8 @@
 // version with its feedback, Get feedback for one not reviewed yet, and Add a draft / Submit a revised
 // version, which opens the draft card in a Review my work chat. Built with textContent only; nothing is
 // kept on the device.
-import { DRAFT_TEXT, draftLine, feedbackParts, markedPieces } from "./shared/drafts.js";
+import { DRAFT_TEXT, REASON_MAX, draftLine, feedbackParts, markedPieces } from "./shared/drafts.js";
+import { HELPLINES, TALK_MESSAGES } from "./shared/conversation.js";
 import { make } from "./notebook-parts.js";
 import { createSpellCheck } from "./spelling.js";
 import { askDelete } from "./delete.js";
@@ -110,10 +111,104 @@ function markedFold(doc, parts, pinned) {
 }
 
 /**
+ * WP-165 (A-040 §4): "I don't agree" for one review (the latest draft's only). state is kept by the caller:
+ * { open: itemId, text, sending, error, disclosure: { itemId, reply, wellbeingLevel } }. onFeedback(view):
+ * the updated review, once the tutor has answered.
+ */
+export function challengeFor({ api, doc = document, taskId, feedbackId, id, state, redraw = () => {}, failed = () => "", onFeedback = () => {} }) {
+  const focus = (elId) => setTimeout(() => doc.getElementById?.(elId)?.focus?.(), 0);
+  return {
+    state,
+    id,
+    start(itemId, n) {
+      Object.assign(state, { open: itemId, text: "", error: "", disclosure: null });
+      redraw();
+      focus(`${id}-r${n}`);
+    },
+    cancel() { Object.assign(state, { open: null, text: "", error: "" }); redraw(); },
+    async send(itemId) {
+      if (state.sending) return;
+      const reason = String(state.text ?? "").trim();
+      if (!reason) { state.error = DRAFT_TEXT.disagreeNeed; redraw(); return; }
+      if (reason.length > REASON_MAX) { state.error = DRAFT_TEXT.disagreeTooLong; redraw(); return; }
+      Object.assign(state, { sending: true, error: "" });
+      redraw();
+      const r = await api.challengeItem(taskId, feedbackId, { itemId, reason });
+      state.sending = false;
+      if (r.kind !== "ok") { state.error = failed(r) || DRAFT_TEXT.markedFailed; redraw(); return; }
+      state.disclosure = r.body?.disclosure ? { ...r.body.disclosure, itemId } : null;
+      Object.assign(state, { open: null, text: "" });
+      if (r.body?.feedback) onFeedback(r.body.feedback);
+      redraw();
+    },
+  };
+}
+
+// Level 3: the helplines beside the reply, whatever it says (build spec §32.1), as in the chat.
+function careBox(doc) {
+  const box = make(doc, "div", { className: "care" });
+  box.append(make(doc, "p", { className: "care-heading", text: TALK_MESSAGES.careHeading }));
+  const list = make(doc, "ul");
+  for (const line of HELPLINES) {
+    const li = make(doc, "li");
+    li.append(make(doc, "strong", { text: `${line.name}: ` }), make(doc, "a", { text: line.how, attrs: { href: line.href } }));
+    list.append(li);
+  }
+  box.append(list);
+  return box;
+}
+
+// One improvement's "I don't agree" part: the outcome, the reason box, or the link.
+function challengePart(doc, item, ch) {
+  const out = [];
+  if (item.challenge) {
+    const box = make(doc, "div", { className: "challenge", attrs: { "data-outcome": item.challenge.outcome } });
+    box.append(make(doc, "p", { className: "challenge-label", text: item.challenge.outcome === "withdrawn" ? DRAFT_TEXT.withdrawn : DRAFT_TEXT.questioned }));
+    if (item.challenge.reason) box.append(make(doc, "p", { className: "hint", text: DRAFT_TEXT.youSaid(item.challenge.reason) }));
+    if (item.challenge.reply) box.append(make(doc, "p", { text: item.challenge.reply }));
+    if (item.challenge.outcome === "kept") box.append(make(doc, "p", { className: "feedback-action", text: DRAFT_TEXT.yourCall }));
+    out.push(box);
+  }
+  if (ch?.state.disclosure?.itemId === item.id) {
+    const box = make(doc, "div", { className: "challenge", attrs: { role: "status" } });
+    box.append(make(doc, "p", { text: ch.state.disclosure.reply }));
+    if (ch.state.disclosure.wellbeingLevel === 3) box.append(careBox(doc));
+    out.push(box);
+  }
+  if (item.challenge || !ch || !item.id) return out;
+  if (ch.state.open === item.id) {
+    const form = make(doc, "form", { className: "challenge-form" });
+    const fieldId = `${ch.id}-r${item.n}`;
+    const area = make(doc, "textarea", { attrs: { id: fieldId, rows: "3", maxlength: String(REASON_MAX), "aria-describedby": `${fieldId}-hint` } });
+    area.value = ch.state.text ?? "";
+    area.addEventListener("input", () => { ch.state.text = area.value; });
+    form.append(make(doc, "label", { text: DRAFT_TEXT.disagreeLabel, attrs: { for: fieldId } }), make(doc, "p", { className: "hint", text: DRAFT_TEXT.disagreeHint, attrs: { id: `${fieldId}-hint` } }), area);
+    const row = make(doc, "div", { className: "actions" });
+    const send = make(doc, "button", { className: "primary", text: DRAFT_TEXT.disagreeSend, attrs: { type: "submit" } });
+    const cancel = make(doc, "button", { className: "secondary", text: DRAFT_TEXT.cancel, attrs: { type: "button" } });
+    send.disabled = Boolean(ch.state.sending);
+    cancel.disabled = Boolean(ch.state.sending);
+    cancel.addEventListener("click", () => ch.cancel());
+    row.append(send, cancel);
+    form.append(row);
+    if (ch.state.sending) form.append(make(doc, "p", { className: "hint", text: DRAFT_TEXT.weighing, attrs: { role: "status" } }));
+    if (ch.state.error) form.append(make(doc, "p", { className: "card-error", text: ch.state.error, attrs: { role: "alert" } }));
+    form.addEventListener("submit", (e) => { e?.preventDefault?.(); return ch.send(item.id); });
+    out.push(form);
+    return out;
+  }
+  const b = make(doc, "button", { className: "link-button", text: DRAFT_TEXT.disagree, attrs: { type: "button" } });
+  b.disabled = Boolean(ch.state.open);
+  b.addEventListener("click", () => ch.start(item.id, item.n));
+  out.push(b);
+  return out;
+}
+
+/**
  * A review, as a section: what's working, what to work on (each with one action), the idea on another topic,
  * close matches. With `pinned` (WP-163), each improvement links to its words in his draft and back.
  */
-export function feedbackCard(doc, feedback, { headingLevel = "h3", id = null, pinned = null } = {}) {
+export function feedbackCard(doc, feedback, { headingLevel = "h3", id = null, pinned = null, challenge = null } = {}) {
   const parts = feedbackParts(feedback);
   const box = make(doc, "section", { className: "feedback-card", attrs: id ? { "aria-labelledby": `${id}-h` } : {} });
   if (!parts) return box;
@@ -156,7 +251,7 @@ export function feedbackCard(doc, feedback, { headingLevel = "h3", id = null, pi
     box.append(make(doc, "p", { className: "card-sub", text: DRAFT_TEXT.improvements }));
     const ol = make(doc, "ol", { className: "feedback-items" });
     for (const item of parts.items) {
-      const li = make(doc, "li", { attrs: pin ? { id: `${pin.id}-i${item.n}`, tabindex: "-1" } : {} });
+      const li = make(doc, "li", { className: item.challenge?.outcome === "withdrawn" ? "is-withdrawn" : "", attrs: pin ? { id: `${pin.id}-i${item.n}`, tabindex: "-1" } : {} });
       li.append(make(doc, "p", { className: "feedback-title", text: item.title }), make(doc, "p", { text: item.detail }));
       if (item.action) li.append(make(doc, "p", { className: "feedback-action", text: item.action }));
       if (pin && placed && !placed.has(item.n)) li.append(make(doc, "p", { className: "hint", text: DRAFT_TEXT.notPlaced }));
@@ -165,6 +260,7 @@ export function feedbackCard(doc, feedback, { headingLevel = "h3", id = null, pi
         b.addEventListener("click", () => pin.show(item.n));
         li.append(b);
       }
+      li.append(...challengePart(doc, item, challenge));
       ol.append(li);
     }
     box.append(ol);
@@ -203,6 +299,12 @@ export function createTaskDrafts({ api, doc = document, failed = () => "", onAdd
   const open = new Set(); // draft ids whose feedback is shown
   const spells = new Map(); // WP-118: draft id → its spelling check (memory only)
   const pins = new Map(); // WP-163: draft id → its pinned-draft state (memory only)
+  const challenges = new Map(); // WP-165: feedback id → its "I don't agree" state (memory only)
+  const challengeOf = (f) => {
+    if (!challenges.has(f.id)) challenges.set(f.id, {});
+    return challengeFor({ api, doc, taskId, feedbackId: f.id, id: `tp-${f.id}-ch`, state: challenges.get(f.id), redraw: () => draw(), failed,
+      onFeedback: (view) => { feedback = feedback.map((x) => (x.id === view.id ? view : x)); } });
+  };
   const pinOf = (draftId) => {
     if (!pins.has(draftId)) pins.set(draftId, {});
     return pinnedFor({ api, doc, taskId, draftId, id: `tp-${draftId}`, state: pins.get(draftId), redraw: () => draw(), failed });
@@ -229,7 +331,7 @@ export function createTaskDrafts({ api, doc = document, failed = () => "", onAdd
         if (open.has(d.id)) box.setAttribute("open", "");
         box.open = open.has(d.id);
         box.addEventListener("toggle", () => { if (box.open) open.add(d.id); else open.delete(d.id); });
-        box.append(make(doc, "summary", { text: DRAFT_TEXT.showFeedback }), feedbackCard(doc, f, { headingLevel: "h4", id: `tp-${d.id}-fb`, pinned: pinOf(d.id) }));
+        box.append(make(doc, "summary", { text: DRAFT_TEXT.showFeedback }), feedbackCard(doc, f, { headingLevel: "h4", id: `tp-${d.id}-fb`, pinned: pinOf(d.id), challenge: d === list.at(-1) && f.outcome === "reviewed" ? challengeOf(f) : null }));
         box.append(spellOf(d.id).render(doc, `draft-${d.id}`, { body: { taskId, draftId: d.id } }));
         li.append(box);
       } else {
@@ -283,7 +385,7 @@ export function createTaskDrafts({ api, doc = document, failed = () => "", onAdd
 
   return {
     show(id) {
-      if (id !== taskId) { taskId = id; drafts = null; feedback = []; note = ""; open.clear(); spells.clear(); pins.clear(); }
+      if (id !== taskId) { taskId = id; drafts = null; feedback = []; note = ""; open.clear(); spells.clear(); pins.clear(); challenges.clear(); }
       els.box.hidden = false;
       refresh();
     },
@@ -293,6 +395,6 @@ export function createTaskDrafts({ api, doc = document, failed = () => "", onAdd
       if (ready && !was) refresh(); else draw();
     },
     refresh,
-    clear() { generation += 1; taskId = null; drafts = null; feedback = []; note = ""; reviewing = null; open.clear(); spells.clear(); pins.clear(); els.box.hidden = true; },
+    clear() { generation += 1; taskId = null; drafts = null; feedback = []; note = ""; reviewing = null; open.clear(); spells.clear(); pins.clear(); challenges.clear(); els.box.hidden = true; },
   };
 }
