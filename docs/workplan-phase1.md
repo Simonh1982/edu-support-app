@@ -181,7 +181,7 @@
 | 161 | public | Task panel on a laptop (**A-039 §4**) | Even split with a drag handle; menu as icons while open; tabs inside the panel; close button on a laptop | 158 | Done (PR #141); buttons tweak PR #142. Live check passed (16 Dec 2026, drag on a touch screen included) |
 
 ### Phase 2: EPQ and deeper review (A-040, approved)
-Rules set out and choices made 16 Dec 2026. Each package sets out its detailed rules first. All packages built by 18 Dec 2026; live checks done except the Word log download (WP-162b) and a withdrawal (WP-165).
+Rules set out and choices made 16 Dec 2026. Each package sets out its detailed rules first. All packages built by 18 Dec 2026; live checks done except a withdrawal (WP-165), to be watched in real use.
 | WP | Repo | Title | Scope | Depends on | Status |
 |---|---|---|---|---|---|
 | 162a | public | Project page and log: server | Project record for an extended project; his project topics; log entries (dated, his words, one heading each); the project's tasks; snapshot titles only. Rules agreed 16 Dec (1A, 2A, 3A, 4A, 6A): questions on an entry and the Word download built here too | A-040 approved | Done (STATE v136); private: `"project": true` on the EPQ |
@@ -189,7 +189,12 @@ Rules set out and choices made 16 Dec 2026. Each package sets out its detailed r
 | 163 | public | Feedback pinned to his text | Highlighted, numbered quotes in a reviewed draft, linked both ways; Word download with the improvements as comments. Owner's choices 17 Dec: 1A–5A (A-040 §2); feedback scales with length (A-042, draft) | A-040 approved | Done (STATE v138) |
 | 164 | public | Comparing drafts | Addressed, Partly or Not yet for each earlier improvement, with a line on why; the model's comment on what changed where sensible; word counts by code (given to the model and shown against the limit); no code-worked sentence changes | 163 | Done (STATE v139); owner's choices 1A–5A (18 Dec) |
 | 165 | public | "I don't agree" | Once per improvement; accept (withdrawn) or explain once; review safety check; outcome recorded, counts for the owner | 163 | Done (STATE v141); owner's choices 1A–6A (18 Dec) |
-| 166 | public | Independence counts | Record only: improvements he addressed, challenges upheld or withdrawn, help steps per chat over time | 164, 165 | Done (STATE v142); shown by `npm run independence` in the Codespace (owner, 18 Dec) |
+| 166 | public | Independence counts | Record only: improvements he addressed, challenges upheld or withdrawn, help steps per chat over time | 164, 165 | Done (STATE v142); shown by `npm run independence` in the Codespace (owner, 18 Dec); the command worked in the Codespace (18 Dec) |
+
+### Sharing homework (A-043, draft)
+| WP | Repo | Title | Scope | Depends on | Status |
+|---|---|---|---|---|---|
+| 167 | public | Share to the app | Android share target for screenshots: a service worker keeps the share until he's signed in; up to 3 joined into one picture and sent as one brief; Check the details as before. Owner's choices 18 Dec: 1A, 2B, 3A, 4A | — | **Done** (STATE v143); PR open |
 
 ### WP-114f live check (17 Nov 2026, laptop; Simon short of time)
 | Step | Result |
