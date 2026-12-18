@@ -6,10 +6,10 @@ import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { DRAFT_MAX, DRAFT_FILES, DRAFT_TEXT, draftInput, draftLine, feedbackParts, markedPieces } from '../web/shared/drafts.js';
+import { DRAFT_MAX, DRAFT_FILES, DRAFT_TEXT, REASON_MAX, draftInput, draftLine, feedbackParts, markedPieces } from '../web/shared/drafts.js';
 import { DRAFT_LIMITS, settleDraft, draftPath } from '../server/domain/drafts.js';
 import { createChatCards } from '../web/chat-cards.js';
-import { createTaskDrafts, feedbackCard, pinnedFor } from '../web/task-drafts.js';
+import { createTaskDrafts, feedbackCard, pinnedFor, challengeFor } from '../web/task-drafts.js';
 import { makeEvent } from '../server/storage/records.js';
 import { matchApiRoute, handleApi } from '../server/api.js';
 import { uploadIdFor } from '../server/storage/inbox.js';
@@ -252,4 +252,50 @@ test('the feedback shows the count against the limit and, first, what happened t
   for (const bit of ['1,180 words (limit 1,000)', "You're 180 words over", 'Since your last draft (draft 1)', 'Addressed Judge how far it worked', 'You now judge it.', 'Not yet Weigh the costs', 'What changed', 'You tightened the conclusion.']) assert.ok(text.includes(bit), bit);
   assert.ok(text.indexOf('Since your last draft') < text.indexOf("What's working"), 'the verdicts come first');
   assert.ok(!feedbackCard(doc(), FEEDBACK).textContent.includes('Since your last draft'));
+});
+
+// ---------- WP-165 (A-040 §4) ----------
+
+test("I don't agree: once per point, his reason sent, the outcome shown; level 3 shows the helplines", async () => {
+  assert.equal(REASON_MAX, DRAFT_LIMITS.reason);
+  assert.equal(DRAFT_TEXT.yourCall, "Your call. It's worth asking your teacher too.");
+  const d = doc();
+  const calls = [];
+  let answer = { kind: 'ok', body: { feedback: { ...FEEDBACK, items: [{ ...FEEDBACK.items[0], challenge: { outcome: 'kept', reason: 'It is fine.', reply: 'The question asks how far it worked.' } }] }, disclosure: null } };
+  const api = { challengeItem: async (...a) => { calls.push(a); return answer; } };
+  let fb = FEEDBACK;
+  const state = {};
+  const ch = challengeFor({ api, doc: d, taskId: 'task_1', feedbackId: 'feedback_x', id: 'c', state, onFeedback: (v) => { fb = v; } });
+  let card = feedbackCard(d, fb, { challenge: ch });
+  const link = card.find((e) => e.tagName === 'BUTTON' && e.textContent === DRAFT_TEXT.disagree);
+  link.listeners.click();
+  card = feedbackCard(d, fb, { challenge: ch });
+  const form = card.find((e) => e.tagName === 'FORM');
+  assert.ok(form.textContent.includes('What makes you think so?'));
+  const area = form.find((e) => e.tagName === 'TEXTAREA');
+  assert.deepEqual([area.attributes.id, area.attributes.maxlength], ['c-r1', '1000']);
+  await form.listeners.submit({ preventDefault() {} });
+  assert.equal(state.error, DRAFT_TEXT.disagreeNeed);
+  area.value = 'It is fine.';
+  area.listeners.input();
+  await form.listeners.submit({ preventDefault() {} });
+  assert.deepEqual(calls, [['task_1', 'feedback_x', { itemId: 'fi_1', reason: 'It is fine.' }]]);
+  card = feedbackCard(d, fb, { challenge: ch });
+  const text = card.textContent;
+  for (const bit of ['You questioned this', 'You said: “It is fine.”', 'The question asks how far it worked.', DRAFT_TEXT.yourCall]) assert.ok(text.includes(bit), bit);
+  assert.ok(!card.find((e) => e.tagName === 'BUTTON' && e.textContent === DRAFT_TEXT.disagree), 'once per point');
+  // withdrawn: labelled, struck through
+  const w = feedbackCard(d, { ...FEEDBACK, items: [{ ...FEEDBACK.items[0], challenge: { outcome: 'withdrawn', reason: 'r', reply: 'Fair point.' } }] }, { challenge: ch });
+  assert.ok(w.textContent.includes('Withdrawn') && w.find((e) => e.tagName === 'LI').className === 'is-withdrawn');
+  // level 3: the reply once, with the helplines; the point stays open
+  answer = { kind: 'ok', body: { feedback: FEEDBACK, disclosure: { reply: 'Please tell a trusted adult now.', wellbeingLevel: 3 } } };
+  fb = FEEDBACK;
+  ch.start('fi_1', 1);
+  state.text = 'something personal';
+  await ch.send('fi_1');
+  card = feedbackCard(d, fb, { challenge: ch });
+  assert.ok(card.textContent.includes('Please tell a trusted adult now.') && card.textContent.includes('Childline'));
+  assert.ok(card.find((e) => e.tagName === 'BUTTON' && e.textContent === DRAFT_TEXT.disagree), 'still open');
+  // without a controller (older feedback), no link
+  assert.ok(!feedbackCard(d, FEEDBACK).find((e) => e.tagName === 'BUTTON' && e.textContent === DRAFT_TEXT.disagree));
 });

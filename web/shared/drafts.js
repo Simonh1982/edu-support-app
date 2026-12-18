@@ -5,6 +5,7 @@ import { whenLabel } from "./menu.js";
 
 export const DRAFT_MAX = 60_000;
 export const DRAFT_FILES = 10;
+export const REASON_MAX = 1000; // copy of DRAFT_LIMITS.reason
 export const DRAFT_POLL = Object.freeze({ stepMs: 4000, limitMs: 5 * 60_000 });
 
 export const DRAFT_TEXT = Object.freeze({
@@ -40,6 +41,18 @@ export const DRAFT_TEXT = Object.freeze({
   closeHint: "These sentences are very close to something the tutor or an AI summary wrote for this task. Put them in your own words before you hand it in.",
   closeLine: (m) => `“${m.excerpt}” (close to ${m.from})`,
   askHint: "Ask about any of this in the chat. Spelling has its own check.",
+  // WP-165 (A-040 §4): I don't agree, once per point
+  disagree: "I don't agree",
+  disagreeLabel: "What makes you think so?",
+  disagreeHint: "Say why, in your own words. You can do this once for each point.",
+  disagreeSend: "Send",
+  disagreeNeed: "Write your reason first.",
+  disagreeTooLong: `Keep it under ${REASON_MAX.toLocaleString("en-GB")} characters.`,
+  weighing: "The tutor is weighing up your reason…",
+  withdrawn: "Withdrawn",
+  questioned: "You questioned this",
+  youSaid: (r) => `You said: “${r}”`,
+  yourCall: "Your call. It's worth asking your teacher too.",
   // WP-164 (A-040 §3): comparing drafts
   sinceHeading: (v) => `Since your last draft (draft ${v})`,
   verdicts: Object.freeze({ addressed: "Addressed", partly: "Partly", "not-yet": "Not yet" }),
@@ -105,6 +118,7 @@ export function feedbackParts(f) {
       title: i.ao ? `${i.title} (${i.ao})` : i.title,
       detail: i.detail || "",
       action: i.action ? `${DRAFT_TEXT.tryThis} ${i.action}` : "",
+      challenge: i.challenge && ["withdrawn", "kept"].includes(i.challenge.outcome) ? i.challenge : null,
     })),
     illustration: f.illustration || null,
     message: f.message || null,

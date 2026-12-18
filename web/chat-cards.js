@@ -7,7 +7,7 @@
 // draft and its feedback are what the server keeps. Built with textContent only.
 import { CAPTURE_MESSAGES, FILE_ACCEPT, failureMessage, newClientId, prepareCapture, sendCapture, uploadIdFor } from "./shared/capture.js";
 import { DRAFT_MAX, DRAFT_POLL, DRAFT_TEXT, draftInput } from "./shared/drafts.js";
-import { feedbackCard, pinnedFor } from "./task-drafts.js";
+import { feedbackCard, pinnedFor, challengeFor } from "./task-drafts.js";
 import { createSpellCheck } from "./spelling.js";
 import {
   ANCHOR_LABELS, CHECK_MESSAGES, KIND_LABELS, OFFERED_KINDS, WORK_TYPES, WORK_TYPE_LABELS, checkPlan, chipText, confirmationBody,
@@ -209,6 +209,7 @@ export function createChatCards({
     card.state = "feedback";
     card.feedback = r.body.feedback;
     card.pin = {};
+    card.challenge = {};
     change();
     onReviewed(card.taskId);
   }
@@ -315,7 +316,13 @@ export function createChatCards({
     // WP-163 (A-040 §2): his draft with the improvements pinned to his words, and the Word download
     card.pin ??= {};
     const pinned = card.draftId ? pinnedFor({ api, doc, taskId: card.taskId, draftId: card.draftId, id: `${card.key}-pin`, state: card.pin, redraw: change, failed: (r) => apiErrorMessage(r) }) : null;
-    box.append(feedbackCard(doc, card.feedback, { id: `${card.key}-fb`, pinned }));
+    // WP-165 (choice 2A): I don't agree on the latest draft's feedback only
+    card.challenge ??= {};
+    const newer = cards.some((c) => c !== card && c.taskId === card.taskId && c.feedback && c.feedback.version > (card.feedback?.version ?? 0));
+    const challenge = card.feedback?.id && card.feedback.outcome === "reviewed" && !newer
+      ? challengeFor({ api, doc, taskId: card.taskId, feedbackId: card.feedback.id, id: `${card.key}-ch`, state: card.challenge, redraw: change, failed: (r) => apiErrorMessage(r), onFeedback: (view) => { card.feedback = view; } })
+      : null;
+    box.append(feedbackCard(doc, card.feedback, { id: `${card.key}-fb`, pinned, challenge }));
     box.append(card.spell.render(doc, `${card.key}-spell`, { panel: true, body: { taskId: card.taskId, draftId: card.draftId } }));
     box.append(make(doc, "p", { className: "hint", text: DRAFT_TEXT.askHint }));
     const revise = make(doc, "button", { className: "secondary", text: DRAFT_TEXT.revise, attrs: { type: "button", id: `${card.key}-revise` } });

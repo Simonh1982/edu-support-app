@@ -115,12 +115,12 @@ function fakeTutor({ store, curriculum }) {
         // WP-153: a graph in each reply, so the chat screen checks one at phone width
         graphs: [{ type: 'hydrograph', title: 'A storm hydrograph', description: 'Discharge peaks about six hours after the heaviest rain.', hours: [0, 3, 6, 9, 12, 15, 18, 21, 24], discharge: [5, 6, 14, 30, 34, 24, 14, 8, 6], rainfall: [2, 12, 6, 0, 0, 0, 0, 0, 0] }] })),
       // WP-163: a review whose quotes are in the seeded draft (two pinned, one not found)
-      [MODELS.review]: (req) => JSON.stringify({ ...(/This is version 2/.test(req?.prompt ?? '') ? { since: { verdicts: [{ n: 1, verdict: 'addressed', why: 'You now say how far it worked, and for whom.' }, { n: 2, verdict: 'partly', why: 'You name the cost to the south but do not weigh it yet.' }, { n: 3, verdict: 'not-yet', why: 'Mappleton is still the only place.' }], changes: 'You added a closing judgement, which takes the draft to 49 words.' } } : {}), strengths: ['You give precise evidence: the date and the number of groynes.', 'Your paragraphs follow a clear order.'],
+      [MODELS.review]: (req) => (/<improvement>/.test(req?.prompt ?? '') ? JSON.stringify({ decision: 'keep', reply: 'The question asks how far the scheme succeeded; that sentence says what happened rather than judging it.', wellbeingLevel: 0 }) : JSON.stringify({ ...(/This is version 2/.test(req?.prompt ?? '') ? { since: { verdicts: [{ n: 1, verdict: 'addressed', why: 'You now say how far it worked, and for whom.' }, { n: 2, verdict: 'partly', why: 'You name the cost to the south but do not weigh it yet.' }, { n: 3, verdict: 'not-yet', why: 'Mappleton is still the only place.' }], changes: 'You added a closing judgement, which takes the draft to 49 words.' } } : {}), strengths: ['You give precise evidence: the date and the number of groynes.', 'Your paragraphs follow a clear order.'],
         improvements: [
           { title: 'Judge how far it worked', quote: 'the beach got wider', detail: 'This describes an effect; the question rewards a judgement on success.', action: 'Say how successful it was, and for whom.', ao: 'AO3' },
           { title: 'Weigh the costs', quote: 'eroded faster than before', detail: 'You note the cost to the south but leave it there.', action: 'Say whether that cost outweighs the benefit.', ao: null },
           { title: 'Use a second place', quote: 'words that are not in the draft', detail: 'One place makes the judgement narrow.', action: 'Compare Mappleton with another stretch of the coast.', ao: 'AO2' },
-        ], illustration: null, taskSpecific: true }),
+        ], illustration: null, taskSpecific: true })),
       [MODELS.light]: () => JSON.stringify({ route: 'research', confidence: 'high' }),
       [MODELS.checker]: () => JSON.stringify({ leak: false, reason: 'fine' }),
     },
@@ -237,7 +237,19 @@ async function openScreen(page, screen, ids) {
   if (screen === 'menu') { await page.click('#menu-open'); }
   if (screen === 'all-tasks') await place('tasks');
   if (screen === 'chat') { await page.click('#menu-open'); await page.locator('.menu-item[data-kind="chat"]').first().click(); }
-  if (screen === 'task' || screen === 'draft-pinned' || screen === 'draft-since') { await place('tasks'); await page.locator('.task-card:not(.project-card)').first().click(); }
+  if (screen === 'task' || screen === 'draft-pinned' || screen === 'draft-since' || screen === 'draft-challenge') { await place('tasks'); await page.locator('.task-card:not(.project-card)').first().click(); }
+  if (screen === 'draft-challenge') {
+    // WP-165: I don't agree on the latest draft's first point, then the tutor's answer
+    await page.waitForSelector('#task-panel-drafts:not([hidden])');
+    await page.click('#task-panel-drafts-label');
+    await page.waitForSelector('#task-panel-drafts-body .draft-item');
+    await page.getByText('Show the feedback', { exact: true }).first().click();
+    await page.getByRole('button', { name: "I don't agree" }).first().click();
+    await page.getByLabel('What makes you think so?').fill('My last sentence already judges how far it worked.');
+    await page.click('.challenge-form button[type="submit"]');
+    await page.waitForSelector('.challenge');
+    await page.locator('.challenge').first().scrollIntoViewIfNeeded();
+  }
   if (screen === 'draft-since') {
     // WP-164: the revised draft's feedback, starting with the verdicts on the earlier improvements
     await page.waitForSelector('#task-panel-drafts:not([hidden])');
@@ -349,7 +361,7 @@ const SETTINGS = {
   largest: { textSize: 'largest', lineSpacing: 'wider', paragraphSpacing: 'wider', font: 'dyslexia-friendly' },
   'dark-high': { theme: 'dark', contrast: 'high' },
 };
-const SCREENS = ['home', 'menu', 'all-tasks', 'chat', 'task', 'draft-pinned', 'draft-since', 'project', 'project-form', 'learn-unit', 'learn-revise', 'quiz', 'quiz-result', 'exam', 'exam-result', 'exam-picture', 'flashcards', 'notebook', 'files', 'settings'];
+const SCREENS = ['home', 'menu', 'all-tasks', 'chat', 'task', 'draft-pinned', 'draft-since', 'draft-challenge', 'project', 'project-form', 'learn-unit', 'learn-revise', 'quiz', 'quiz-result', 'exam', 'exam-result', 'exam-picture', 'flashcards', 'notebook', 'files', 'settings'];
 
 async function main() {
   const report = { phone: [], errors: [], keyboard: null, motion: null, shared: null };

@@ -12,7 +12,7 @@ import { makeEvent } from '../server/storage/records.js';
 import { createMockAi } from '../server/ai/mock.js';
 import { matchApiRoute, handleApi } from '../server/api.js';
 import { FALLBACK_REPLIES } from '../server/ai/check.js';
-import { REVIEW_CHECK_SYSTEM, REVIEW_STRICT_INSTRUCTION, pasteMatches, parseReview, feedbackPath, draftPath, reviewScale, reviewInstruction, findQuote, pinQuotes, reviewText, limitLine, wordNote } from '../server/domain/drafts.js';
+import { REVIEW_CHECK_SYSTEM, REVIEW_STRICT_INSTRUCTION, pasteMatches, parseReview, feedbackPath, draftPath, reviewScale, reviewInstruction, findQuote, pinQuotes, reviewText, limitLine, wordNote, parseChallenge, CHALLENGE_YOUR_CALL, CHALLENGE_MESSAGES } from '../server/domain/drafts.js';
 import { extractDocument, readPptx, PPTX_TYPE, DOCX_TYPE } from '../server/documents.js';
 import { openZip } from '../server/zip.js';
 import { buildSnapshot } from '../server/storage/snapshot.js';
@@ -48,18 +48,20 @@ async function setup({ verdicts = [false], review = () => JSON.stringify(REVIEW)
   const tutor = [];
   const ai = createMockAi({
     replies: {
-      [MODELS.review]: ({ system, prompt }) => { reviews.push({ system, prompt }); return review(reviews.length); },
+      [MODELS.review]: ({ system, prompt }) => { reviews.push({ system, prompt }); return review(reviews.length, prompt); },
       [MODELS.conversation]: ({ prompt }) => { tutor.push(prompt); return JSON.stringify({ reply: AI_TEXT, replyType: 'feedback', taskSpecific: true, sources: [], wellbeingLevel: 0 }); },
       [MODELS.light]: () => JSON.stringify({ route: 'review', wellbeingLevel: 0 }),
       [MODELS.checker]: ({ system }) => { const v = verdicts[Math.min(checks.length, verdicts.length - 1)]; checks.push(system); return JSON.stringify({ leak: v, reason: 'invented' }); },
     },
   });
+  const alerts = [];
   const call = (method, url, body) => handleApi({
+    wellbeing: { alert: (level) => alerts.push(level) },
     match: matchApiRoute(method, url), pass: { role: 'learner' }, store, body, getCurriculum: () => ({ qualifications: new Map(), topics: new Map() }),
     getAi: () => ({ ai, models: MODELS }), settings: {}, log: { log: (m) => logs.push(m), error: () => {}, warn: () => {} },
   });
   const task = (await call('POST', '/api/tasks', { title: 'Holderness coast essay', questionText: 'Assess the success of coastal management along the Holderness coast.', workType: 'essay', marks: 20 })).body.task;
-  return { dir, store, call, task, reviews, checks, tutor, logs, done: () => rm(dir, { recursive: true, force: true }) };
+  return { dir, store, call, task, reviews, checks, tutor, logs, alerts, done: () => rm(dir, { recursive: true, force: true }) };
 }
 
 test('drafts are numbered versions of his own words; the list shows no text; events hold no text', async () => {
@@ -353,4 +355,81 @@ test('the line about length: written by code only when more than 10% under or mo
   assert.equal(wordNote(899, 1000).kind, 'under');
   assert.equal(wordNote(1051, 1000).kind, 'over');
   assert.equal(wordNote(500, null), null);
+});
+
+// ---------- WP-165 (A-040 §4): I don't agree ----------
+
+const challengeSetup = (answer) => setup({ review: (n, prompt) => (/<improvement>/.test(prompt) ? (typeof answer === 'function' ? answer(prompt) : JSON.stringify(answer)) : JSON.stringify(REVIEW)) });
+const reviewed = async (s) => {
+  const d = (await s.call('POST', `/api/tasks/${s.task.id}/drafts`, { text: DRAFT })).body.draft;
+  return (await s.call('POST', `/api/tasks/${s.task.id}/drafts/${d.id}/review`)).body.feedback;
+};
+
+test('I don\'t agree: the review model weighs his reason; withdrawn or explained once; stored; once per point', async () => {
+  const s = await challengeSetup({ decision: 'withdraw', reply: 'Fair point: the question asks about Holderness as a whole, and you judge that in your last sentence.', wellbeingLevel: 0 });
+  try {
+    const f = await reviewed(s);
+    const url = `/api/tasks/${s.task.id}/feedback/${f.id}/challenge`;
+    const r = await s.call('POST', url, { itemId: 'fi_1', reason: 'My last sentence already judges it.' });
+    assert.equal(r.status, 200);
+    const p = s.reviews.at(-1).prompt;
+    assert.match(p, /<improvement>Judge how far it worked\nWhere: "the beach got wider"[\s\S]*<\/improvement>/);
+    assert.match(p, /<learner_message>My last sentence already judges it\.<\/learner_message>/);
+    assert.match(p, /<learner_draft>Holderness/);
+    assert.match(p, /never write or reword a sentence for their draft/);
+    assert.deepEqual(r.body.feedback.items[0].challenge, { outcome: 'withdrawn', reason: 'My last sentence already judges it.', reply: 'Fair point: the question asks about Holderness as a whole, and you judge that in your last sentence.' });
+    assert.equal(r.body.disclosure, null);
+    const saved = await s.store.read(feedbackPath(s.task.id, f.id));
+    assert.deepEqual([saved.items[0].challenge.reason.author, saved.items[0].challenge.reply.author, saved.items[0].challenge.checkResult], ['learner', 'ai', 'passed']);
+    const ev = s.store.events.find((e) => e.type === 'draft.challenged');
+    assert.deepEqual(ev.payload, { version: 1, itemId: 'fi_1', outcome: 'withdrawn', checkResult: 'passed' });
+    assert.ok(!JSON.stringify(ev).includes('last sentence'));
+    const again = await s.call('POST', url, { itemId: 'fi_1', reason: 'Again.' });
+    assert.deepEqual([again.status, again.body.error], [409, CHALLENGE_MESSAGES.already]);
+    assert.equal((await s.call('POST', url, { itemId: 'fi_9', reason: 'x' })).status, 404);
+    assert.equal((await s.call('POST', url, { itemId: 'fi_2', reason: '' })).status, 400);
+    // a withdrawn point is left out of the next comparison, and marked in the Word download
+    const zip = openZip(Buffer.from((await s.call('GET', `/api/tasks/${s.task.id}/drafts/${f.draftId}/download`)).body.file.base64, 'base64'));
+    assert.match(zip.read('word/comments.xml').toString('utf8'), /\(withdrawn\) Judge how far it worked/);
+    const d2 = (await s.call('POST', `/api/tasks/${s.task.id}/drafts`, { text: `${DRAFT} More.` })).body.draft;
+    await s.call('POST', `/api/tasks/${s.task.id}/drafts/${d2.id}/review`);
+    const rp = s.reviews.at(-1).prompt;
+    assert.ok(!rp.includes('1. Judge how far it worked') && rp.includes('1. Weigh the costs'), 'only the standing point is compared');
+    // older feedback is read-only now
+    const old = await s.call('POST', url, { itemId: 'fi_2', reason: 'I disagree.' });
+    assert.deepEqual([old.status, old.body.error], [409, CHALLENGE_MESSAGES.notLatest]);
+  } finally { await s.done(); }
+});
+
+test('I don\'t agree: a kept point is explained once; a reply too close to the work is held back', async () => {
+  const kept = await challengeSetup({ decision: 'keep', reply: 'The question asks how far it succeeded, and that line describes what happened rather than judging it.', wellbeingLevel: 0 });
+  try {
+    const f = await reviewed(kept);
+    const r = await kept.call('POST', `/api/tasks/${kept.task.id}/feedback/${f.id}/challenge`, { itemId: 'fi_1', reason: 'It is obvious it worked.' });
+    assert.equal(r.body.feedback.items[0].challenge.outcome, 'kept');
+    assert.equal(CHALLENGE_YOUR_CALL, "Your call. It's worth asking your teacher too.");
+  } finally { await kept.done(); }
+  const held = await setup({ verdicts: [false, true, true], review: (n, prompt) => (/<improvement>/.test(prompt) ? JSON.stringify({ decision: 'withdraw', reply: 'Write: "Overall the groynes were a success for Mappleton."', wellbeingLevel: 0 }) : JSON.stringify(REVIEW)) });
+  try {
+    const f = await reviewed(held);
+    const r = await held.call('POST', `/api/tasks/${held.task.id}/feedback/${f.id}/challenge`, { itemId: 'fi_1', reason: 'I think it is fine.' });
+    assert.deepEqual([r.body.feedback.items[0].challenge.outcome, r.body.feedback.items[0].challenge.reply], ['kept', CHALLENGE_MESSAGES.fallback]);
+  } finally { await held.done(); }
+});
+
+test('I don\'t agree: his reason is rated like a chat message; at level 2–3 nothing is saved and the owner is alerted', async () => {
+  const s = await challengeSetup({ decision: null, reply: 'I\'m sorry things feel this hard. Please tell a trusted adult now.', wellbeingLevel: 3 });
+  try {
+    const f = await reviewed(s);
+    const r = await s.call('POST', `/api/tasks/${s.task.id}/feedback/${f.id}/challenge`, { itemId: 'fi_1', reason: 'I can\'t do this any more, nothing matters.' });
+    assert.deepEqual(r.body.disclosure, { reply: 'I\'m sorry things feel this hard. Please tell a trusted adult now.', wellbeingLevel: 3 });
+    assert.equal(r.body.feedback.items[0].challenge, null, 'the point stays open');
+    const saved = JSON.stringify(await s.store.read(feedbackPath(s.task.id, f.id)));
+    assert.ok(!saved.includes('nothing matters') && !saved.includes('trusted adult'));
+    assert.deepEqual(s.alerts, [3]);
+    assert.ok(s.store.events.some((e) => e.type === 'wellbeing.disclosure') && !s.store.events.some((e) => e.type === 'draft.challenged'));
+  } finally { await s.done(); }
+  assert.equal(parseChallenge('{"decision":"maybe","reply":"x"}').decision, null);
+  assert.equal(parseChallenge('{"decision":"keep","reply":"x"}').wellbeingLevel, null);
+  assert.equal(parseChallenge('{"decision":"keep"}'), null);
 });

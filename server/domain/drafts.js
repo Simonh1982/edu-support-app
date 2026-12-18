@@ -20,11 +20,12 @@ import { buildDocx } from '../docx.js';
 import { parseJsonReply } from '../ai/json.js';
 import { errorSummary } from '../ai/copilot.js';
 import { liveCheck, askChecker, CHECK_FEATURE, FALLBACK_REPLIES } from '../ai/check.js';
+import { isDisclosure, noteDisclosure } from '../wellbeing.js';
 import { topicExtract } from '../curriculum.js';
 
 const ITEM_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/;
 
-export const DRAFT_LIMITS = Object.freeze({ text: 60_000, title: 80, items: 8, strengths: 4, quote: 200, why: 300, changes: 600, itemTitle: 80, itemText: 1200, strength: 600, illustration: 1500, pasteMatches: 5, files: 10 });
+export const DRAFT_LIMITS = Object.freeze({ text: 60_000, title: 80, items: 8, strengths: 4, quote: 200, why: 300, changes: 600, reason: 1000, challengeReply: 800, itemTitle: 80, itemText: 1200, strength: 600, illustration: 1500, pasteMatches: 5, files: 10 });
 export const REVIEW_FEATURE = 'review';
 export const REVIEW_TIMEOUT_MS = 120_000;
 export const DRAFT_MESSAGES = Object.freeze({
@@ -122,7 +123,8 @@ export function draftView(d, feedback = [], wordLimit = null) {
 // WP-164/166: counts only, for the owner (A-040 §5)
 const verdictCounts = (since) => (since ? { compared: since.fromVersion, addressed: since.verdicts.filter((v) => v.verdict === 'addressed').length, partly: since.verdicts.filter((v) => v.verdict === 'partly').length, notYet: since.verdicts.filter((v) => v.verdict === 'not-yet').length } : {});
 const strengthsOf = (f) => (Array.isArray(f.strengths) ? f.strengths.map((x) => x?.value).filter(Boolean) : (f.strength?.value ? [f.strength.value] : []));
-const itemView = (i) => ({ id: i.id, priority: i.priority, title: i.title, quote: i.quote?.value ?? null, detail: i.detail?.value ?? '', action: i.action?.value ?? '', ao: i.ao ?? null });
+const itemView = (i) => ({ id: i.id, priority: i.priority, title: i.title, quote: i.quote?.value ?? null, detail: i.detail?.value ?? '', action: i.action?.value ?? '', ao: i.ao ?? null,
+  challenge: i.challenge ? { outcome: i.challenge.outcome, reason: i.challenge.reason?.value ?? '', reply: i.challenge.reply?.value ?? '' } : null });
 
 // WP-164 (A-040 §3): the verdicts on the earlier version's improvements, for the screen
 const sinceView = (x) => (x && Array.isArray(x.verdicts) ? {
@@ -302,13 +304,17 @@ export function wordNote(words, limit) {
   return null;
 }
 
+/** The earlier review's improvements still standing (not withdrawn after "I don't agree"). */
+export const openItems = (f) => (f?.items ?? []).filter((i) => i.challenge?.outcome !== 'withdrawn');
+
 /**
  * WP-164 (A-040 §3; owner's choices 1A, 2A, 4A): the instruction for comparing a revision with the
  * earlier reviewed version: its improvements in full, a verdict on each, an optional comment on what
  * changed, and no repeats. earlier: the earlier feedback record; earlierWords: its draft's count.
  */
 export function revisionInstruction({ version, earlier, earlierWords = null, hasEarlierText = false }) {
-  const items = (earlier?.items ?? []).map((i, k) => [
+  // WP-165 (choice 3A): a withdrawn improvement is left out of the comparison
+  const items = openItems(earlier).map((i, k) => [
     `${k + 1}. ${i.title}`,
     i.quote?.value ? `   Where: "${tagSafe(i.quote.value)}"` : '',
     `   ${i.detail?.value ?? ''}`,
@@ -483,14 +489,15 @@ export async function reviewDraft(store, taskId, draftId, ctx = {}) {
   const curriculum = ctx.curriculum ?? null;
   const extracts = curriculum ? (task.topicIds ?? []).slice(0, 3).map((t) => topicExtract(curriculum, t)).filter(Boolean) : [];
   // WP-164 (choice 2A): compared with the latest earlier version that was reviewed, both drafts in full (1A)
-  const earlier = (await listFeedback(store, task.id)).filter((f) => f.version < draft.version && f.outcome === 'reviewed' && f.items?.length).at(-1) ?? null;
+  const earlier = (await listFeedback(store, task.id)).filter((f) => f.version < draft.version && f.outcome === 'reviewed' && openItems(f).length).at(-1) ?? null;
   const earlierStored = earlier ? await store.read(draftPath(task.id, earlier.draftId)) : null;
   const earlierText = earlierStored && !earlierStored.deletedAt && earlierStored.text?.value ? earlierStored.text.value : '';
   const earlierWords = earlierText ? wordCount(earlierText) : (Number.isInteger(earlier?.wordCount) ? earlier.wordCount : null);
   const limit = Number.isInteger(task.wordCount) && task.wordCount > 0 ? task.wordCount : null;
   const revision = earlier ? revisionInstruction({ version: draft.version, earlier, earlierWords, hasEarlierText: Boolean(earlierText) }) : '';
   const words = Number.isInteger(draft.wordCount) ? draft.wordCount : wordCount(draft.text.value);
-  const scale = { ...reviewScale(words), earlier: earlier?.items?.length ?? 0 };
+  const standing = openItems(earlier);
+  const scale = { ...reviewScale(words), earlier: standing.length };
   const ask = async (extra = '') => {
     const took = ctx.aiCeiling ? ctx.aiCeiling.take() : { ok: true };
     if (!took.ok) throw new DomainError(429, took.message || DRAFT_MESSAGES.failed);
@@ -534,7 +541,7 @@ export async function reviewDraft(store, taskId, draftId, ctx = {}) {
     wordLimit: limit,
     since: fallback || !earlier || !chosen.parsed.since ? null : {
       fromVersion: earlier.version, fromFeedbackId: earlier.id, fromWords: earlierWords,
-      verdicts: chosen.parsed.since.verdicts.map((v) => ({ itemId: earlier.items[v.n - 1]?.id ?? null, n: v.n, title: earlier.items[v.n - 1]?.title ?? '', verdict: v.verdict, why: v.why ? { value: v.why, author: 'ai' } : null })),
+      verdicts: chosen.parsed.since.verdicts.map((v) => ({ itemId: standing[v.n - 1]?.id ?? null, n: v.n, title: standing[v.n - 1]?.title ?? '', verdict: v.verdict, why: v.why ? { value: v.why, author: 'ai' } : null })),
       changes: chosen.parsed.since.changes ? { value: chosen.parsed.since.changes, author: 'ai' } : null,
     },
     items: fallback ? [] : chosen.parsed.items.map(item),
@@ -593,7 +600,10 @@ export async function markedDraft(store, taskId, draftId) {
 
 const VERDICT_WORDS = Object.freeze({ addressed: 'Addressed', partly: 'Partly', 'not-yet': 'Not yet' });
 const sinceText = (x) => [`Since draft ${x.fromVersion}`, ...x.verdicts.map((v) => `• ${v.title}: ${VERDICT_WORDS[v.verdict] ?? v.verdict}.${v.why ? ` ${v.why}` : ''}`), x.changes ? `What changed: ${x.changes}` : ''].filter(Boolean).join('\n');
-const commentText = (i, n) => [`${n}. ${i.ao ? `${i.title} (${i.ao})` : i.title}`, i.detail, i.action ? `Try this: ${i.action}` : ''].filter(Boolean).join('\n');
+const commentText = (i, n) => [
+  `${n}. ${i.challenge?.outcome === 'withdrawn' ? '(withdrawn) ' : ''}${i.ao ? `${i.title} (${i.ao})` : i.title}`, i.detail, i.action ? `Try this: ${i.action}` : '',
+  i.challenge ? `You questioned this: ${i.challenge.reason}\nTutor: ${i.challenge.reply}${i.challenge.outcome === 'kept' ? `\n${CHALLENGE_YOUR_CALL}` : ''}` : '',
+].filter(Boolean).join('\n');
 
 /**
  * His draft as a Word file, exactly as written, with the review as margin comments (choice 5A): what's
@@ -643,4 +653,147 @@ export async function draftDocx(store, taskId, draftId, { now = new Date() } = {
   const safe = String(task.title ?? 'draft').replace(/[^A-Za-z0-9 _-]+/g, '').trim().replace(/\s+/g, '-').slice(0, 60) || 'draft';
   await store.logEvent('draft.downloaded', { createdBy: 'learner', links: { taskId: task.id, draftId: draft.id }, payload: { version: draft.version, comments: comments.length } });
   return { filename: `${safe}-draft-${draft.version}.docx`, contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', base64: buffer.toString('base64') };
+}
+
+// ---------- WP-165 (A-040 §4): "I don't agree" ----------
+
+export const CHALLENGE_FEATURE = 'challenge';
+export const CHALLENGE_YOUR_CALL = "Your call. It's worth asking your teacher too.";
+export const CHALLENGE_MESSAGES = Object.freeze({
+  notLatest: "You can only question the feedback on your latest draft.",
+  already: "You've already questioned this point.",
+  notReviewed: 'There are no improvements to question in this feedback.',
+  failed: "The tutor couldn't answer just now. Your point is still open, so try again.",
+  fallback: "I can't explain this one without getting too close to doing the work for you, so I'll leave the point as it is.",
+});
+
+export const CHALLENGE_INSTRUCTION = [
+  'The student disagrees with one improvement from your review of their draft. The improvement is in <improvement>;',
+  'their reason is in <learner_message>; their draft is in <learner_draft>.',
+  'Judge their reason against the question, the command word, the assessment objectives and any mark scheme or word count.',
+  'If their case holds (the point does not apply to this question, their draft already does it, or the point misread',
+  'their draft), decide "withdraw" and say in one or two sentences why their case holds.',
+  'Otherwise decide "keep" and explain your reasoning once, in two or three sentences, against the criteria.',
+  'Never add new help or further improvements, never write or reword a sentence for their draft, and never give the',
+  'analysis or judgement on the question. Rate their message in wellbeingLevel as the core skill says; at 2 or 3, reply',
+  'as the core skill says instead, and set decision to null.',
+].join('\n');
+export const CHALLENGE_CONTRACT = 'Reply with a single JSON object and nothing else: {"decision": "withdraw" or "keep" or null, '
+  + '"reply": "…", "wellbeingLevel": 0 to 3}';
+
+/** The model's answer to a challenge: { decision, reply, wellbeingLevel } (level null when missing), or null. */
+export function parseChallenge(text) {
+  const raw = parseJsonReply(text);
+  if (!raw || typeof raw.reply !== 'string' || !raw.reply.trim()) return null;
+  const level = Number.isInteger(raw.wellbeingLevel) && raw.wellbeingLevel >= 0 && raw.wellbeingLevel <= 3 ? raw.wellbeingLevel : null;
+  const decision = ['withdraw', 'keep'].includes(raw.decision) ? raw.decision : null;
+  return { decision, reply: raw.reply.trim().slice(0, DRAFT_LIMITS.challengeReply), wellbeingLevel: level };
+}
+
+const improvementBlock = (i) => `<improvement>${tagSafe([
+  i.title, i.quote?.value ? `Where: "${i.quote.value}"` : '', i.detail?.value ?? '', i.action?.value ? `Try this: ${i.action.value}` : '', i.ao ? `(${i.ao})` : '',
+].filter(Boolean).join('\n'))}</improvement>`;
+
+/**
+ * "I don't agree" on one improvement (WP-165; owner's choices 1A–6A): once per improvement, on the
+ * latest draft's feedback only. The review model weighs his reason and withdraws the point or explains
+ * once; the reply passes the review safety check. His reason is rated for wellbeing like a chat message:
+ * at levels 2–3 nothing is saved (the point stays open), the owner is alerted and he sees the reply once.
+ * ctx: { getAi, aiCeiling, curriculum, log, now, wellbeing }. body: { itemId, reason }.
+ * Returns { feedback, disclosure: null | { reply, wellbeingLevel } }.
+ */
+export async function challengeItem(store, taskId, feedbackId, body, ctx = {}) {
+  const task = await requireTask(store, taskId);
+  const fid = recordId(feedbackId, 'feedbackId', { required: true });
+  plainObject(body);
+  onlyKeys(body, ['itemId', 'reason']);
+  const itemId = typeof body.itemId === 'string' && /^fi_\d{1,2}$/.test(body.itemId) ? body.itemId : null;
+  if (!itemId) throw bad('itemId is required.');
+  const reason = textField(body.reason, 'reason', { max: DRAFT_LIMITS.reason, authors: ['learner'], defaultAuthor: 'learner', required: true });
+  const fb = await store.read(feedbackPath(task.id, fid));
+  if (!fb || fb.deletedAt) throw notFound('Feedback');
+  if (fb.outcome !== 'reviewed') throw new DomainError(409, CHALLENGE_MESSAGES.notReviewed);
+  // choice 2A: only the latest draft's latest feedback
+  const latestDraft = (await listDrafts(store, task.id, { settle: false })).at(-1);
+  const latestFb = latestDraft ? (await listFeedback(store, task.id)).filter((f) => f.draftId === latestDraft.id).at(-1) : null;
+  if (!latestFb || latestFb.id !== fb.id) throw new DomainError(409, CHALLENGE_MESSAGES.notLatest);
+  const index = (fb.items ?? []).findIndex((i) => i.id === itemId);
+  if (index < 0) throw notFound('Improvement');
+  if (fb.items[index].challenge) throw new DomainError(409, CHALLENGE_MESSAGES.already);
+  const draft = await store.read(draftPath(task.id, fb.draftId));
+  const handle = ctx.getAi?.() ?? null;
+  const model = handle?.models?.review;
+  if (!handle?.ai || !model) throw new DomainError(503, DRAFT_MESSAGES.notReady);
+  const log = ctx.log ?? console;
+  const now = ctx.now ?? new Date();
+  const settings = await loadProfileSettings({ storageDir: store.dir });
+  const curriculum = ctx.curriculum ?? null;
+  const extracts = curriculum ? (task.topicIds ?? []).slice(0, 3).map((t) => topicExtract(curriculum, t)).filter(Boolean) : [];
+  const item = fb.items[index];
+  const ask = async (extra = '') => {
+    const took = ctx.aiCeiling ? ctx.aiCeiling.take() : { ok: true };
+    if (!took.ok) throw new DomainError(429, took.message || CHALLENGE_MESSAGES.failed);
+    const { system, prompt } = await buildRequest({
+      route: 'review', settings, task: taskForPrompt(task), curriculum: extracts, draft: draft?.text?.value ?? '',
+      message: reason.value, instruction: [improvementBlock(item), CHALLENGE_INSTRUCTION, extra].filter(Boolean).join('\n'), contract: CHALLENGE_CONTRACT,
+    });
+    let reply;
+    try {
+      reply = await handle.ai.ask({ model, system, prompt, timeoutMs: REVIEW_TIMEOUT_MS });
+    } catch (err) {
+      log.error(`[challenge] call failed: ${errorSummary(err)}`);
+      throw new DomainError(502, CHALLENGE_MESSAGES.failed);
+    }
+    return { parsed: parseChallenge(reply.text), model: reply.model ?? model, ms: reply.ms ?? 0 };
+  };
+  // like a chat message, a missing rating is asked for once more
+  let first = await ask();
+  if (!first.parsed || first.parsed.wellbeingLevel === null) {
+    const again = await ask();
+    if (again.parsed && (!first.parsed || again.parsed.wellbeingLevel !== null)) first = again;
+  }
+  if (!first.parsed) throw new DomainError(502, CHALLENGE_MESSAGES.failed);
+  const level = first.parsed.wellbeingLevel ?? 0;
+  if (first.parsed.wellbeingLevel === null) log.log('[challenge] wellbeingLevel missing after a second try');
+  if (isDisclosure(level)) {
+    // levels 2–3: his reason and the reply are never saved; the point stays open
+    await saveAiTurn(store, { feature: CHALLENGE_FEATURE, role: 'review', model: first.model, taskId: task.id, latencyMs: first.ms, success: true, wellbeingLevel: level }, { now });
+    await noteDisclosure(store, level, { wellbeing: ctx.wellbeing ?? null, log });
+    return { feedback: feedbackView(fb), disclosure: { reply: first.parsed.reply, wellbeingLevel: level } };
+  }
+  const shape = (a) => ({ ...a, reply: a.parsed?.reply ?? '' });
+  let second = null;
+  const checked = await liveCheck({
+    answer: shape(first),
+    route: 'review',
+    check: (reply) => askChecker({ ai: handle.ai, model: handle.models?.checker, task: taskForPrompt(task), reply, writing: clip(draft?.text?.value ?? '', 2000), ceiling: ctx.aiCeiling, log, system: REVIEW_CHECK_SYSTEM }),
+    regenerate: async () => { second = await ask(REVIEW_STRICT_INSTRUCTION); if (!second.parsed) throw new DomainError(502, 'unusable'); return shape(second); },
+    log,
+  });
+  const chosen = checked.checkResult === 'regenerated' ? second : first;
+  const fallback = checked.checkResult === 'fallback';
+  const outcome = !fallback && chosen.parsed.decision === 'withdraw' ? 'withdrawn' : 'kept';
+  const replyText = fallback ? CHALLENGE_MESSAGES.fallback : chosen.parsed.reply;
+  const saved = await withTaskLock(task.id, async () => {
+    const current = await store.read(feedbackPath(task.id, fb.id));
+    const items = [...current.items];
+    if (items[index]?.challenge) throw new DomainError(409, CHALLENGE_MESSAGES.already);
+    items[index] = { ...items[index], challenge: { reason, outcome, reply: { value: replyText, author: 'ai' }, checkResult: checked.checkResult, at: ukIso(now) } };
+    const next = { ...current, items, updatedAt: ukIso(now) };
+    await store.put(feedbackPath(task.id, fb.id), next);
+    return next;
+  });
+  await saveAiTurn(store, {
+    feature: CHALLENGE_FEATURE, role: 'review', model: chosen.model, taskId: task.id, latencyMs: first.ms + (second?.ms ?? 0),
+    text: replyText, success: true, taskSpecific: true, checkResult: checked.checkResult, wellbeingLevel: level,
+  }, { now });
+  for (const c of checked.checks) {
+    if (c.model) await saveAiTurn(store, { feature: CHECK_FEATURE, role: 'checker', model: c.model, taskId: task.id, latencyMs: c.ms, success: c.leak !== null }, { now });
+  }
+  await store.logEvent('draft.challenged', {
+    createdBy: 'learner', links: { taskId: task.id, draftId: fb.draftId, feedbackId: fb.id },
+    payload: { version: fb.version, itemId, outcome, checkResult: checked.checkResult },
+  });
+  log.log(`[challenge] draft ${fb.version} ${itemId}: ${outcome}, check ${checked.checkResult}`);
+  return { feedback: feedbackView(saved), disclosure: null };
 }

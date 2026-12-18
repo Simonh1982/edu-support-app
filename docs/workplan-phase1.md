@@ -188,7 +188,7 @@ Rules set out and choices made 16 Dec 2026. Each package sets out its detailed r
 | 162b | public | Project page and log: screens | Rules agreed 17 Dec (1A "Your EPQ project" card on Tasks, 3A, topics dropped, Check this entry): the project page (stages, log, tasks); add and edit entries; Check this entry (feedback against the heading's AO, mark bands from the private curriculum); Word download; server: project topics removed, questions become feedback | 162a, private EPQ mark bands | Done (STATE v137) |
 | 163 | public | Feedback pinned to his text | Highlighted, numbered quotes in a reviewed draft, linked both ways; Word download with the improvements as comments. Owner's choices 17 Dec: 1A–5A (A-040 §2); feedback scales with length (A-042, draft) | A-040 approved | Done (STATE v138) |
 | 164 | public | Comparing drafts | Addressed, Partly or Not yet for each earlier improvement, with a line on why; the model's comment on what changed where sensible; word counts by code (given to the model and shown against the limit); no code-worked sentence changes | 163 | Done (STATE v139); owner's choices 1A–5A (18 Dec) |
-| 165 | public | "I don't agree" | Once per improvement; accept (withdrawn) or explain once; review safety check; outcome recorded, counts for the owner | 163 | To do |
+| 165 | public | "I don't agree" | Once per improvement; accept (withdrawn) or explain once; review safety check; outcome recorded, counts for the owner | 163 | Done (STATE v141); owner's choices 1A–6A (18 Dec) |
 | 166 | public | Independence counts | Record only: improvements he addressed, challenges upheld or withdrawn, help steps per chat over time | 164, 165 | To do |
 
 ### WP-114f live check (17 Nov 2026, laptop; Simon short of time)
