@@ -20,6 +20,7 @@
     "storage:check": "node scripts/storage-check.js",
     "alert:check": "node scripts/alert-check.js",
     "privacy:scan": "node scripts/privacy-scan.js",
+    "independence": "node scripts/independence.js",
     "evals": "node evals/run.js"
   },
   "dependencies": {
