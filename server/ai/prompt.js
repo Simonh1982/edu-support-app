@@ -279,11 +279,11 @@ const wrap = (tag, text, max) => {
  * @param {object[]} [parts.notebook] notebook entries ({ title, text: { value, author }, source? })
  * @param {{role: 'learner'|'tutor', text: string}[]} [parts.conversation] recent turns, oldest first
  * @param {string} [parts.plan] his saved plan (WP-136)   @param {string} [parts.earlier] his words from earlier chats (WP-136)
- * @param {string} [parts.attempt] his attempt   @param {string} [parts.draft] his draft
+ * @param {string} [parts.attempt] his attempt   @param {string} [parts.draft] his draft   @param {string} [parts.earlierDraft] his earlier version
  * @param {string} [parts.sourceText] text from a source   @param {string} [parts.message] his new message
  * @param {string} [parts.instruction] a fixed server instruction (never learner text)
  */
-export function buildPrompt({ task, curriculum, notebook, plan, earlier, conversation, attempt, draft, sourceText, sourceLimit, message, instruction, contract = REPLY_CONTRACT } = {}) {
+export function buildPrompt({ task, curriculum, notebook, plan, earlier, conversation, attempt, draft, earlierDraft, sourceText, sourceLimit, message, instruction, contract = REPLY_CONTRACT } = {}) {
   // sourceLimit (WP-114f): a longer limit for a copy of a source he attached; never above 120,000 (A-012)
   // characters (A-011, WP-114g)
   const sourceMax = Math.min(Number.isInteger(sourceLimit) && sourceLimit > 0 ? sourceLimit : LIMITS.sourceChars, 120_000);
@@ -295,6 +295,8 @@ export function buildPrompt({ task, curriculum, notebook, plan, earlier, convers
     wrap('earlier_learner_words', earlier, LIMITS.earlierChars),
     conversationBlock(conversation),
     wrap('learner_attempt', attempt, LIMITS.attemptChars),
+    // WP-164 (A-040 §3): the earlier version, when a revision is compared with it
+    wrap('learner_earlier_draft', earlierDraft, LIMITS.draftChars),
     wrap('learner_draft', draft, LIMITS.draftChars),
     wrap('source_text', sourceText, sourceMax),
     wrap('learner_message', message, LIMITS.messageChars),

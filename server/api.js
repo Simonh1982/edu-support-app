@@ -260,7 +260,7 @@ const HANDLERS = {
     const task = await readTask(store, id);
     if (!task || task.deletedAt) return { status: 404, body: { error: 'Task not found.' } };
     const feedback = await listFeedback(store, id);
-    return { status: 200, body: { drafts: (await listDrafts(store, id)).map((d) => draftView(d, feedback)), feedback: feedback.map(feedbackView) } };
+    return { status: 200, body: { drafts: (await listDrafts(store, id)).map((d) => draftView(d, feedback, task.wordCount)), feedback: feedback.map(feedbackView) } };
   },
   async addDraft({ store, params: [id], body }) {
     return { status: 201, body: { draft: await addDraft(store, id, object(body)) } };

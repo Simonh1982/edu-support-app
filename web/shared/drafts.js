@@ -40,6 +40,11 @@ export const DRAFT_TEXT = Object.freeze({
   closeHint: "These sentences are very close to something the tutor or an AI summary wrote for this task. Put them in your own words before you hand it in.",
   closeLine: (m) => `“${m.excerpt}” (close to ${m.from})`,
   askHint: "Ask about any of this in the chat. Spelling has its own check.",
+  // WP-164 (A-040 §3): comparing drafts
+  sinceHeading: (v) => `Since your last draft (draft ${v})`,
+  verdicts: Object.freeze({ addressed: "Addressed", partly: "Partly", "not-yet": "Not yet" }),
+  changes: "What changed",
+  words: (n, limit) => `${n === 1 ? "1 word" : `${n.toLocaleString("en-GB")} words`}${Number.isInteger(limit) ? ` (limit ${limit.toLocaleString("en-GB")})` : ""}`,
   // WP-163 (A-040 §2): the feedback pinned to his words
   showMarked: "Show my draft with feedback",
   markedHint: "Your words, unchanged. Each number marks where an improvement applies; select it to read the improvement.",
@@ -69,7 +74,7 @@ export const DRAFT_TEXT = Object.freeze({
 
 /** "Draft 2 · 640 words · Today": a line for the task panel's list. */
 export function draftLine(d, now = new Date()) {
-  const words = Number.isInteger(d?.wordCount) ? (d.wordCount === 1 ? "1 word" : `${d.wordCount.toLocaleString("en-GB")} words`) : null;
+  const words = Number.isInteger(d?.wordCount) ? DRAFT_TEXT.words(d.wordCount, d.wordLimit) : null;
   return [d?.title ?? `Draft ${d?.version ?? ""}`.trim(), words, whenLabel(d?.createdAt, now)].filter(Boolean).join(" · ");
 }
 
@@ -103,6 +108,13 @@ export function feedbackParts(f) {
     })),
     illustration: f.illustration || null,
     message: f.message || null,
+    // WP-164: the word count against the limit, and the verdicts on the earlier version's improvements
+    words: Number.isInteger(f.wordCount) ? DRAFT_TEXT.words(f.wordCount, f.wordLimit) : null,
+    since: f.since && Array.isArray(f.since.verdicts) ? {
+      heading: DRAFT_TEXT.sinceHeading(f.since.fromVersion),
+      verdicts: f.since.verdicts.filter((v) => DRAFT_TEXT.verdicts[v.verdict]).map((v) => ({ verdict: v.verdict, label: DRAFT_TEXT.verdicts[v.verdict], title: v.title || "", why: v.why || "" })),
+      changes: f.since.changes || null,
+    } : null,
     close: (Array.isArray(f.pasteMatches) ? f.pasteMatches : []).map(DRAFT_TEXT.closeLine),
   };
 }

@@ -12,7 +12,7 @@ import { makeEvent } from '../server/storage/records.js';
 import { createMockAi } from '../server/ai/mock.js';
 import { matchApiRoute, handleApi } from '../server/api.js';
 import { FALLBACK_REPLIES } from '../server/ai/check.js';
-import { REVIEW_CHECK_SYSTEM, REVIEW_STRICT_INSTRUCTION, pasteMatches, parseReview, feedbackPath, draftPath, reviewScale, reviewInstruction, findQuote, pinQuotes } from '../server/domain/drafts.js';
+import { REVIEW_CHECK_SYSTEM, REVIEW_STRICT_INSTRUCTION, pasteMatches, parseReview, feedbackPath, draftPath, reviewScale, reviewInstruction, findQuote, pinQuotes, reviewText, limitLine } from '../server/domain/drafts.js';
 import { extractDocument, readPptx, PPTX_TYPE, DOCX_TYPE } from '../server/documents.js';
 import { openZip } from '../server/zip.js';
 import { buildSnapshot } from '../server/storage/snapshot.js';
@@ -131,16 +131,49 @@ test('the review: one Opus call with the question, his plan and draft; strength,
   } finally { await s.done(); }
 });
 
-test('a revision is reviewed against the earlier improvements', async () => {
-  const s = await setup();
+test('WP-164: a revision is compared with the latest reviewed version: both drafts, verdicts, what changed, the limit by code', async () => {
+  const revised = { ...REVIEW, improvements: [{ title: 'Use a second place', quote: 'Overall it was a partial success', detail: 'One place makes the judgement narrow.', action: 'Compare with Hornsea.', ao: 'AO2' }],
+    since: { verdicts: [{ n: 1, verdict: 'addressed', why: 'You now judge how far it worked.' }, { n: 2, verdict: 'not-yet', why: 'The cost to the south is still left there.' }, { n: 2, verdict: 'partly', why: 'duplicate' }, { n: 9, verdict: 'partly', why: 'no such point' }],
+      changes: 'You added a closing judgement, which takes it to 49 words.' } };
+  const s = await setup({ review: (n) => JSON.stringify(n === 1 ? REVIEW : revised) });
   try {
+    await s.call('PATCH', `/api/tasks/${s.task.id}`, { wordCount: 45 });
     const d1 = (await s.call('POST', `/api/tasks/${s.task.id}/drafts`, { text: DRAFT })).body.draft;
     await s.call('POST', `/api/tasks/${s.task.id}/drafts/${d1.id}/review`);
-    const d2 = (await s.call('POST', `/api/tasks/${s.task.id}/drafts`, { text: `${DRAFT} Overall it was a partial success.` })).body.draft;
-    await s.call('POST', `/api/tasks/${s.task.id}/drafts/${d2.id}/review`);
-    assert.match(s.reviews[1].prompt, /This is version 2\. The improvements suggested for version 1 were: Judge how far it worked; Weigh the costs\./);
-    assert.ok(!s.reviews[0].prompt.includes('This is version'));
+    await s.call('POST', `/api/tasks/${s.task.id}/drafts`, { text: `${DRAFT} Revised once.` }); // version 2: never reviewed
+    const d3 = (await s.call('POST', `/api/tasks/${s.task.id}/drafts`, { text: `${DRAFT} Overall it was a partial success.` })).body.draft;
+    const f = (await s.call('POST', `/api/tasks/${s.task.id}/drafts/${d3.id}/review`)).body.feedback;
+    const first = s.reviews[0].prompt;
+    const p = s.reviews[1].prompt;
+    assert.ok(!first.includes('This is version') && !first.includes('<learner_earlier_draft>'));
+    assert.match(first, /The draft is 43 words[\s\S]*The task's word limit is 45, so it is 2 words under\./);
+    assert.match(p, /<learner_earlier_draft>Holderness is the fastest[\s\S]*<\/learner_earlier_draft>/);
+    assert.match(p, /This is version 3, a revision of version 1 \(given in <learner_earlier_draft>\)\.\nVersion 1 was 43 words/);
+    assert.match(p, /1\. Judge how far it worked\n   Where: "the beach got wider"\n   "the beach got wider" describes[\s\S]*Try this: Add a sentence/);
+    assert.match(p, /so it is 4 words over\./);
+    assert.match(p, /Do not repeat any of these as a new improvement/);
+    assert.match(p, /"since": \{"verdicts"/);
+    assert.deepEqual(f.since.verdicts.map((v) => [v.n, v.itemId, v.title, v.verdict]), [[1, 'fi_1', 'Judge how far it worked', 'addressed'], [2, 'fi_2', 'Weigh the costs', 'not-yet']]);
+    assert.deepEqual([f.since.fromVersion, f.since.fromWords, f.since.changes, f.wordCount, f.wordLimit], [1, 43, 'You added a closing judgement, which takes it to 49 words.', 49, 45]);
+    const saved = await s.store.read(feedbackPath(s.task.id, f.id));
+    assert.deepEqual([saved.since.verdicts[0].why.author, saved.since.changes.author], ['ai', 'ai']);
+    const ev = s.store.events.filter((e) => e.type === 'draft.reviewed').at(-1);
+    assert.deepEqual([ev.payload.compared, ev.payload.addressed, ev.payload.partly, ev.payload.notYet], [1, 1, 0, 1]);
+    const list = (await s.call('GET', `/api/tasks/${s.task.id}/drafts`)).body;
+    assert.deepEqual(list.drafts.map((d) => [d.version, d.wordLimit]), [[1, 45], [2, 45], [3, 45]]);
+    const zip = openZip(Buffer.from((await s.call('GET', `/api/tasks/${s.task.id}/drafts/${d3.id}/download`)).body.file.base64, 'base64'));
+    assert.match(zip.read('word/comments.xml').toString('utf8'), /Since draft 1[\s\S]*Judge how far it worked: Addressed\. You now judge[\s\S]*What changed: You added/);
+    assert.ok(!JSON.stringify(s.store.events).includes('closing judgement'), 'events hold counts only');
   } finally { await s.done(); }
+});
+
+test('WP-164: a held-back or first review has no comparison; the verdicts are checked like the rest', async () => {
+  assert.equal(parseReview(JSON.stringify({ ...REVIEW, since: { verdicts: [{ n: 1, verdict: 'addressed', why: 'x' }] } })).since, null, 'no earlier review, no verdicts');
+  const p = parseReview(JSON.stringify({ ...REVIEW, since: { verdicts: [{ n: 1, verdict: 'done' }, { n: 2, verdict: 'partly' }], changes: '' } }), { earlier: 2 });
+  assert.deepEqual(p.since, { verdicts: [{ n: 2, verdict: 'partly', why: '' }], changes: null });
+  assert.match(reviewText(p), /Earlier point 2: partly/);
+  assert.equal(limitLine(1180, 1000), "The task's word limit is 1,000, so it is 180 words over.");
+  assert.equal(limitLine(1000, 1000), "The task's word limit is 1,000, so it is exactly at the limit.");
 });
 
 test('a review that fails its check is written again with stricter instructions; twice, the fixed reply is saved instead', async () => {

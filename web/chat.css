@@ -2549,3 +2549,35 @@ button.danger {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
+
+/* WP-164 (A-040 §3): since the last draft: a verdict on each earlier improvement */
+.feedback-since {
+  margin: 0.4rem 0 0.6rem;
+  padding: 0.5rem 0.7rem;
+  border-left: 4px solid var(--accent);
+  background: var(--card, transparent);
+}
+.feedback-since ul {
+  margin: 0.2rem 0;
+  padding-left: 0;
+  list-style: none;
+}
+.feedback-since li + li {
+  margin-top: 0.5rem;
+}
+.verdict {
+  display: inline-block;
+  padding: 0 0.5em;
+  border: var(--border-width) solid currentColor;
+  border-radius: 1em;
+  font-size: 0.85em;
+  font-weight: 700;
+}
+.verdict[data-verdict="addressed"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+}
+.verdict[data-verdict="not-yet"] {
+  border-style: dashed;
+}
