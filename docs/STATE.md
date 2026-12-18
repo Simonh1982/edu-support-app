@@ -1,6 +1,6 @@
-STATE version: 142
+STATE version: 143
 Updated: 2026-12-18 (UK time)
-Last work package applied: WP-166 (independence counts; A-040 §5)
+Last work package applied: WP-167 (share to the app; A-043)
 
 ## File tree
 ```
@@ -165,6 +165,7 @@ test/own-sources.test.js
 test/plan.test.js
 test/project-screen.test.js
 test/independence.test.js
+test/share.test.js
 test/projects.test.js
 test/facts-actions.test.js
 test/fading.test.js
@@ -252,6 +253,7 @@ web/shared/notebook.js
 web/shared/plan.js
 web/shared/spelling.js
 web/shared/settings.js
+web/shared/share.js
 web/shared/task-check.js
 web/shared/task-panel.js
 web/shared/upcoming.js
@@ -259,6 +261,7 @@ web/shared/wake.js
 web/source-parts.js
 web/spelling.js
 web/side-menu.js
+web/sw.js
 web/task-notes.js
 web/task-details.js
 web/task-mock.js
@@ -365,6 +368,7 @@ web/task-panel.js
 - `server/domain/sources.js` (WP-114a): `SUMMARY_FEATURE` (`source-summary`), `MAX_SOURCE_FILES` (1000), `SOURCE_MESSAGES` (WP-114g adds `readOriginalNoLink`: no "Open the link" when there is none; an attached copy gets `ATTACH_MESSAGES.readOriginal`; a cut copy's entry text ends with its coverage note), `sourcePath(id)`, `notebookPath(id)`, `readSource(store, id)`, `listSources(store, { taskId? })`, `saveSource(store, { turnId, index }, ctx?)` → `{ source, duplicate }`, `summariseSource(store, id, ctx?)` → `{ outcome: saved|read-original|unavailable|too-close, message, entry, checkResult }` WP-114e: `OWN_SOURCE_LIMITS` (title 200, author 120), `addOwnSource(store, { title, author?, url?, taskId? }, ctx?)` → `{ source, duplicate }` (one record per link); `summariseSource(store, id, ctx?, body?)` takes `{ text }` pasted from the source; the pasted text goes only into the prompt as `<source_text>` and is never stored, logged or put in an event. WP-114f (file replaced; only the attachment parts changed): `attachToSource(store, id, { attachments }, ctx?)` → `{ source }`; `addOwnSource` also takes `attachments`; a summary with body `{}` reads attached copies instead of the page (no web tools).
 - `scripts/source-check.js` (WP-114d): `USAGE`, `parseArgs(argv)`, `verdictFor(facts, kind)`, `reportLines({ url, model, seconds, facts, kind })`
 - `server/derived/fading.js` (WP-138, A-015 §3; pure, never stored): `FADE_AFTER` (3), `planRun(turns, group, groupOf)` → `{ run, faded }`: over saved Plan my answer replies of one kind-of-work group, oldest first, a `planCovers: true` verdict adds one; `false`, or a reply to "I'm stuck" (`stuck: true`), starts again.
+- `web/shared/share.js` (WP-167, A-043; no DOM): `SHARE_CACHE` ("shared-files"), `SHARE_FIELD` ("shots"), `SHARE_ACTION` ("share-target"), `SHARE_MAX` (3), `SHARE_GAP` (16), `SHARE_TEXT`, `joinLayout(sizes, maxEdge?, gap?)` → `{ width, height, layout: "row" | "column", places }` (whichever keeps the writing larger; never enlarges), `takeShared(caches)` → `{ files, extra }`, `clearShared(caches)`. `web/sw.js`: the service worker (no imports; the three names copied and checked by `test/share.test.js`): receives the manifest's `share_target` POST, keeps up to 10 images (and a count) in Cache Storage, replacing an unsent share, and redirects to `./?shared=1`; every other request is left to the network. `web/capture.js` `joinImages(files)` → a PNG `File`. `web/chat-cards.js` `addFiles(files, source, { label?, excerpt? })` now returns `{ sent }`. `web/chat-app.js` registers `sw.js`, tidies `?shared=1` from the address, and after sign-in `pickUpShared()` sends the share as one brief (source `gallery`) on a new chat, then clears it; signing out clears it too.
 - `server/derived/independence.js` (WP-166, A-040 §5; pure, never stored, never shown to him): `ukWeek(when)` (the UK Monday, YYYY-MM-DD), `HELP_TYPES` (hint, breakdown, pointer, explanation), `independenceCounts({ events, conversations, replyTypes, since? })` → weekly rows `{ week, revisions, addressed, partly, notYet, challenged, kept, withdrawn, chats, helpSteps, helpPerChat }` (revisions: `draft.reviewed` with `compared`; challenges: `draft.challenged`; help: a chat's `support` turns and tutor replies of a help kind, over chats started that week with a reply), `independenceTable(rows)`. `scripts/independence.js` (`npm run independence [-- YYYY-MM-DD]`): reads the storage clone (events, conversations, AI turns' `replyType` only) and prints the table; counts only.
 - `server/derived/buildup.js` (WP-139, A-015 §6; pure, never stored): `RELAX_AFTER` (3), `BUILDUP_ROUTES` (`research, review`), `stepBackActive(turns)` (since the chat's last reply with `buildUp: true`, fewer than three replies have passed the safety check), `recentReplies(turns, { limit? })` (the tutor's research and review replies on a task, newest first). `server/derived/tally.js` (the per-task help limit) was removed.
 - `server/domain/conversations.js` (WP-111a; WP-114h adds `RESUME_DAYS` (60) and `latestConversation(store, { taskId, route }, { now?, days?, disengageAfter? })`, which reads only the months in the window): `FIRST_PAIR` (`hint, breakdown`), `SECOND_PAIR` (`pointer, explanation`), `CONVERSATION_LIMITS`, `ROUTE_FEATURE` (`route-choice`), `STATE_MESSAGES`, `conversationPath(id)`, `offeredSupport(state)`, `advance(state, step)`, `newConversation(body, opts?)`, `conversationView(conv, { disengageAfter? })`, `readConversation(store, id)`, `startConversation(store, body, opts?)`, `openConversation(store, id, { disengageAfter? })`, `sendMessage(store, id, body, ctx?)` (WP-134b: `requestSupport` and `voteOnTurn` removed), `suggestRoute(store, body, ctx?)` WP-114a: also exports `taskForPrompt(task)` (used by `server/domain/sources.js`; WP-135: also carries `details`: kind of work, what it's for, marks, word count and mark scheme, shown in the `<task>` block, the mark scheme clipped to 2,000 characters) and (WP-135) `detailsInstruction(missing)`: on the Plan route, while the task has no `detailsAskedAt`, the tutor is told to ask once, briefly, about the missing details; it is then recorded (not after a level-2/3 reply or the fixed fallback); research conversations offer the web tools on the first try only.
@@ -706,6 +710,7 @@ Case files are JSON arrays in `evals/cases/`, generic and invented only. Each ca
 - WP-120 fix (live check, 1 Dec: a white screen): `web/chat-app.js` made the units section before `api` existed, so the page script stopped on load. It is now made after `api`; a test checks the order, and the page was loaded in Chromium with no errors.
 
 ## Known issues
+- WP-167 (A-043 draft; owner's choices 1A, 2B, 3A, 4A, 18 Dec): see Exports. `web/manifest.webmanifest` adds `share_target` (POST, multipart, `shots`, images only). Front end only. `npm test` 986 pass (9 new in `test/share.test.js`, the service worker run with a fake cache); browser check: through the real service worker, four 1,080 × 2,400 screenshots shared → one card "3 shared screenshots", the "first 3" note, one inbox send (brief, JPEG 1,598 × 1,161, writing clearly readable), the share cleared; shared-computer sign-out still leaves no caches; no page errors; privacy scan clean. Joining is side by side for phone screenshots (top to bottom would shrink the writing to about a fifth). Not yet seen on his phone: Android must see the new manifest, so the app is removed from the home screen and added again once. Also recorded (owner, 18 Dec): `npm run independence` worked in the Codespace; the EPQ Word log download worked; the shorter Check this entry for Aims worked as expected.
 - WP-166 (A-040 §5; owner's choice A, 18 Dec: a Codespace command, nothing on a page): see Exports and Settings. `npm test` 977 pass; the command run on a copy of the storage clone printed the table (test data only so far). Not yet run in the Codespace. WP-165 live check (owner, 18 Dec): I don't agree worked; on valid points the tutor kept them with a sensible explanation (for example, that a statement could be made more accurate without adding much to the word count); a withdrawal wasn't seen, to be watched in real use.
 - WP-165 (A-040 §4; owner's choices 1A–6A, 18 Dec): see Exports and Routes. `POST /api/tasks/:id/feedback/:feedbackId/challenge` (`{ itemId, reason }` → `{ feedback, disclosure }`; 409 not the latest or already questioned; 404 unknown point; 503/429/502 as reviews). `npm test` 974 pass; browser check 63 screens (adds `draft-challenge`), no sideways scrolling, no small tap targets, no page errors; privacy scan clean. Not run on the real AI. Needs a server restart.
 - WP-164 follow-up (owner, 18 Dec 2026): the code-written line about length (see Exports). `npm test` 970 pass; browser check of the task and draft screens clean; privacy scan clean. WP-164 live check (owner, 18 Dec): the revision's count was right (175 words: the reply's "about 290" was Claude's own estimate, wrong); the verdicts looked right.

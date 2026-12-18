@@ -470,6 +470,58 @@ async function main() {
       const tap = await zpage.evaluate(() => { const r = document.getElementById('tutor-check').getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; });
       report.sleep = { before, resting, after: after2, samePlace: after2.card === before, tap };
       await zctx.close();
+
+      // WP-167 (A-043): three phone screenshots shared from Android's share menu, through the real
+      // service worker, arrive as one joined picture in one brief card
+      const hctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+      const hpage = await hctx.newPage();
+      hpage.on('pageerror', (e) => report.errors.push(`share: ${e.message}`));
+      await wire(hpage, { call, ...data });
+      const inbox = [];
+      await hpage.route((u) => u.href.startsWith(`${config.workerUrl}/inbox?`), async (route) => {
+        const req = route.request();
+        const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*' };
+        if (req.method() !== 'POST') return route.fulfill({ status: 204, headers });
+        const q = new URL(req.url()).searchParams;
+        inbox.push({ contentKind: q.get('kind'), mimeType: q.get('type'), source: q.get('source'), base64: req.postData() });
+        return route.fulfill({ status: 200, contentType: 'application/json', headers, body: JSON.stringify({ clientId: q.get('clientId') }) });
+      });
+      await hpage.goto(`${origin}/index.html#pass=${pass(false)}`);
+      await hpage.waitForSelector('#shell:not([hidden])', { timeout: 15000 });
+      await hpage.evaluate(() => navigator.serviceWorker.ready);
+      // as Android does: POST the screenshots to the share target, then open where it sends us
+      const landed = await hpage.evaluate(async () => {
+        const shot = async (n) => {
+          const c = document.createElement('canvas'); c.width = 1080; c.height = 2400;
+          const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 1080, 2400); g.fillStyle = '#222'; g.font = '44px sans-serif';
+          const lines = ['Geography homework', 'Due: Friday', 'Coastal management at Mappleton:', 'explain how the 1991 rock groynes', 'changed erosion further south.', 'Use one map and 400 words.'];
+          lines.forEach((t, i) => g.fillText(`${t} (${n})`, 60, 200 + i * 90));
+          return new File([await new Promise((r) => c.toBlob(r, 'image/png'))], `shot${n}.png`, { type: 'image/png' });
+        };
+        const form = new FormData();
+        for (const n of [1, 2, 3, 4]) form.append('shots', await shot(n));
+        const r = await fetch('share-target', { method: 'POST', body: form });
+        return r.url;
+      });
+      await hpage.goto(landed);
+      await hpage.waitForFunction(() => document.querySelector('.chat-card, .card, [class*="card"]') && /shared screenshots/.test(document.body.textContent), null, { timeout: 15000 }).catch(() => {});
+      await hpage.waitForTimeout(800);
+      const shareSeen = await hpage.evaluate(async () => ({
+        url: location.search, note: document.getElementById('composer-note')?.textContent ?? '',
+        label: /3 shared screenshots/.test(document.body.textContent), left: (await caches.keys()).includes('shared-files'),
+      }));
+      const sent = inbox[0];
+      let size = null;
+      if (sent?.base64) {
+        const bytes = Buffer.from(sent.base64, 'base64');
+        // JPEG: find the SOF0/SOF2 marker for width and height
+        for (let i = 2; i < bytes.length - 9; i += 1) {
+          if (bytes[i] === 0xff && (bytes[i + 1] === 0xc0 || bytes[i + 1] === 0xc2)) { size = [bytes.readUInt16BE(i + 7), bytes.readUInt16BE(i + 5)]; break; }
+        }
+        if (process.env.SHOTS) await writeFile(path.join(process.env.SHOTS, 'share-joined.jpg'), bytes);
+      }
+      report.share = { ...shareSeen, sent: inbox.length, kind: sent?.contentKind ?? null, mime: sent?.mimeType ?? null, source: sent?.source ?? null, size };
+      await hctx.close();
       await rm(data.dir, { recursive: true, force: true });
     }
   } finally {

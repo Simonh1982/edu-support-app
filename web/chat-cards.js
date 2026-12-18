@@ -145,10 +145,12 @@ export function createChatCards({
     return { ok: true };
   }
 
-  async function addFiles(files, source) {
+  // WP-167: label (a shared screenshot) and the count sent, so a share is cleared only once it's gone
+  async function addFiles(files, source, { label, excerpt } = {}) {
+    let sentCount = 0;
     for (const file of Array.from(files ?? [])) {
       const clientId = newClientId({ source });
-      const card = newCard({ kind: "task", label: source === "file" ? CARD_TEXT.file : CARD_TEXT.photo, excerpt: file?.name ?? "" });
+      const card = newCard({ kind: "task", label: label ?? (source === "file" ? CARD_TEXT.file : CARD_TEXT.photo), excerpt: excerpt ?? file?.name ?? "" });
       let prepared;
       try { prepared = await prepareCapture({ file, resizeImage }); } catch { prepared = { error: "unreadable" }; }
       if (prepared?.error) { card.state = "note"; card.message = CAPTURE_MESSAGES[prepared.error] ?? CAPTURE_MESSAGES.unreadable; change(); continue; }
@@ -158,8 +160,10 @@ export function createChatCards({
       });
       if (sent.kind !== "ok") { card.state = "note"; card.message = sent.kind === "tooBig" ? CAPTURE_MESSAGES.tooBig : sent.kind === "auth" ? apiErrorMessage(sent) : CARD_TEXT.sendFailed; change(); continue; }
       card.uploadId = uploadIdFor(clientId);
+      sentCount += 1;
       follow(card);
     }
+    return { sent: sentCount };
   }
 
   // WP-134a: a photo or file sent earlier (from Photos & files), followed to Check the details

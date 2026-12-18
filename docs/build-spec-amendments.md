@@ -621,6 +621,17 @@ Build spec generated from master specification **v3.7** (31 October 2026). Curre
 2. **Code does the counting.** The model is given the code's word count and told to use it, never its own (as A-040 §3).
 3. **Unchanged.** Each improvement's form (where, what, one action, the AO when it helps), the eight-word quote limit, the illustration on a different topic, the review safety check, the paste check and the never-write-his-work rule.
 
+### A-043: Sharing screenshots into the app
+**Decided:** 18 December 2026 (owner, when setting out WP-167). **Status:** draft, awaiting the owner's approval. **Changes:** adds a way to capture a brief (build spec §8.1); A-002's image limits still apply. **Workplan:** WP-167.
+
+The school's homework app only shares a title and a link that doesn't open, so he takes a screenshot of the homework and shares that. His phone is Android.
+
+1. **The app is a share target for pictures.** Once the app is added to the home screen, it appears in Android's share menu for images (owner's choice 4A: images only, no PDFs). iPhone isn't covered.
+2. **It sends straight away** (owner's choice 1A). The app opens on a new chat and the picture goes to the Worker inbox as a brief, like a photo from the "+" menu. He still checks the details before a task is made.
+3. **Up to three screenshots make one brief** (owner's choice 2B). They are joined into one picture on the phone, side by side or top to bottom, whichever keeps the writing larger within 1,600 px (A-002). Phone screenshots are tall, so they usually go side by side; top to bottom would shrink the writing to about a fifth. If more than three are shared, the first three are used and he is told.
+4. **Kept on the phone until he's signed in** (owner's choice 3A). A share waits in the browser's own storage until he's signed in, then is sent and removed. A new share replaces one not yet sent. Signing out removes it. If the tutor is asleep, the Worker inbox holds it, as for any photo.
+5. **A service worker** receives the share. It caches nothing else, so pages and scripts still come fresh from the network.
+
 ## Folded into the build spec
 
 | Amendment | Decision | Now in |

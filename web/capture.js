@@ -10,8 +10,10 @@ import {
   encodeWithinLimits,
   formatBytes,
   prepareCapture,
+  RESIZE,
   shortTime,
 } from "./shared/capture.js";
+import { joinLayout } from "./shared/share.js";
 
 function setText(element, text) {
   if (element.textContent !== text) element.textContent = text;
@@ -39,6 +41,34 @@ async function decodeImage(file) {
     };
     img.src = url;
   });
+}
+
+/**
+ * WP-167 (A-043): joins shared screenshots into one picture (side by side or top to bottom, see
+ * joinLayout), already within A-002's long edge, on white. Returns a PNG File for prepareCapture.
+ */
+export async function joinImages(files) {
+  const pictures = [];
+  try {
+    for (const f of files) pictures.push(await decodeImage(f));
+    const plan = joinLayout(pictures.map((p) => ({ width: p.width, height: p.height })), RESIZE.maxEdge);
+    if (!plan) throw new Error("nothing to join");
+    const canvas = document.createElement("canvas");
+    canvas.width = plan.width;
+    canvas.height = plan.height;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("no canvas");
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, plan.width, plan.height);
+    context.imageSmoothingQuality = "high";
+    plan.places.forEach((p, i) => context.drawImage(pictures[i], p.x, p.y, p.w, p.h));
+    const blob = await new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("no picture"))), "image/png"));
+    canvas.width = 0;
+    canvas.height = 0;
+    return new File([blob], "shared-screenshots.png", { type: "image/png" });
+  } finally {
+    for (const p of pictures) p.close?.();
+  }
 }
 
 /**

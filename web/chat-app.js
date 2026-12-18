@@ -28,7 +28,8 @@ import { LEARN_TEXT, learnStart, questionCard, markLine } from "./learn-parts.js
 import { UNITS_TEXT, createUnitsPage, incompleteSubjects } from "./units.js";
 import { createDeleter } from "./delete.js";
 import { createTopicNotes, TOPIC_TEXT } from "./chat-topic.js";
-import { createCaptureScreen, resizeImage } from "./capture.js";
+import { createCaptureScreen, resizeImage, joinImages } from "./capture.js";
+import { SHARE_TEXT, takeShared, clearShared } from "./shared/share.js";
 import { createNotebook } from "./notebook.js";
 import { createProjectPage, projectCard, PROJECT_STAGE_NAMES } from "./project.js";
 import { renderGraphs } from "./graph.js";
@@ -1594,6 +1595,7 @@ export function initChat({ doc = document, win = window } = {}) {
   }
   function signedOut(reason = "revoked") {
     clearPass({ role: ROLE, local, session });
+    clearShared(win.caches); // WP-167: nothing shared stays behind on signing out
     showSignIn(typeof reason === "string" ? reason : "revoked", { focus: true });
   }
   function askSignOut() {
@@ -1728,6 +1730,36 @@ export function initChat({ doc = document, win = window } = {}) {
     sleepTimer = win.setInterval?.(() => checkAsleep(), SLEEP_CHECK_MS) ?? null;
   }
 
+  // WP-167 (A-043): screenshots shared from Android's share menu wait in the service worker's cache
+  // until he's signed in (owner's choice 3A), then go straight off as one brief (1A, 2B, 4A). He
+  // still checks the details before a task is made.
+  let sharing = false;
+  async function pickUpShared() {
+    if (sharing || !win.caches) return;
+    sharing = true;
+    try {
+      const { files, extra } = await takeShared(win.caches);
+      if (!files.length || !token) return;
+      newChat();
+      render();
+      let file = files[0];
+      if (files.length > 1) {
+        try { file = await joinImages(files); } catch { file = null; }
+      }
+      if (!file) { setText(els.note, SHARE_TEXT.unreadable); await clearShared(win.caches); return; }
+      const label = files.length > 1 ? SHARE_TEXT.labelJoined(files.length) : SHARE_TEXT.label;
+      const { sent } = await cards.addFiles([file], "gallery", { label, excerpt: "" });
+      if (sent) await clearShared(win.caches);
+      if (extra) setText(els.note, SHARE_TEXT.tooMany);
+    } finally {
+      sharing = false;
+    }
+  }
+
+  // WP-167: the service worker receives screenshots shared from Android's share menu
+  win.navigator?.serviceWorker?.register?.("sw.js")?.catch?.(() => {});
+  // the share opens ./?shared=1; tidy the address so a reload doesn't look like a new share
+  if (/[?&]shared=1\b/.test(win.location?.search ?? "")) win.history?.replaceState?.(null, "", win.location.pathname + (win.location.hash ?? ""));
   // coming back from sign-in: take the pass (or error) out of the address bar straight away
   const fragment = readFragment(win.location?.hash ?? "");
   if (fragment) {
@@ -1743,6 +1775,7 @@ export function initChat({ doc = document, win = window } = {}) {
     return { state: () => ({ view, ready }) };
   }
   startSession(pass);
+  pickUpShared();
   return { state: () => ({ view, ready, conv, menu: menuData }) };
 }
 
