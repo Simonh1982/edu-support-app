@@ -2581,3 +2581,14 @@ button.danger {
 .verdict[data-verdict="not-yet"] {
   border-style: dashed;
 }
+
+/* WP-164 follow-up: the code's line about length */
+.feedback-word-note {
+  padding: 0.4rem 0.6rem;
+  border: var(--border-width) solid var(--accent);
+  border-radius: 0.5rem;
+  font-weight: 600;
+}
+.feedback-word-note[data-kind="over"] {
+  border-color: var(--warn);
+}

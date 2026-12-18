@@ -12,7 +12,7 @@ import { makeEvent } from '../server/storage/records.js';
 import { createMockAi } from '../server/ai/mock.js';
 import { matchApiRoute, handleApi } from '../server/api.js';
 import { FALLBACK_REPLIES } from '../server/ai/check.js';
-import { REVIEW_CHECK_SYSTEM, REVIEW_STRICT_INSTRUCTION, pasteMatches, parseReview, feedbackPath, draftPath, reviewScale, reviewInstruction, findQuote, pinQuotes, reviewText, limitLine } from '../server/domain/drafts.js';
+import { REVIEW_CHECK_SYSTEM, REVIEW_STRICT_INSTRUCTION, pasteMatches, parseReview, feedbackPath, draftPath, reviewScale, reviewInstruction, findQuote, pinQuotes, reviewText, limitLine, wordNote } from '../server/domain/drafts.js';
 import { extractDocument, readPptx, PPTX_TYPE, DOCX_TYPE } from '../server/documents.js';
 import { openZip } from '../server/zip.js';
 import { buildSnapshot } from '../server/storage/snapshot.js';
@@ -151,6 +151,9 @@ test('WP-164: a revision is compared with the latest reviewed version: both draf
     assert.match(p, /This is version 3, a revision of version 1 \(given in <learner_earlier_draft>\)\.\nVersion 1 was 43 words/);
     assert.match(p, /1\. Judge how far it worked\n   Where: "the beach got wider"\n   "the beach got wider" describes[\s\S]*Try this: Add a sentence/);
     assert.match(p, /so it is 4 words over\./);
+    assert.ok(!first.includes('this line about length'), 'within 10% under: no line');
+    assert.match(p, /The app shows them this line about length: "You're 4 words over your limit of 45\. Tighten[\s\S]*what to tighten or cut/);
+    assert.deepEqual(f.wordNote, { kind: 'over', text: "You're 4 words over your limit of 45. Tighten your writing so you don't lose marks: cut repetition and anything that doesn't answer the question." });
     assert.match(p, /Do not repeat any of these as a new improvement/);
     assert.match(p, /"since": \{"verdicts"/);
     assert.deepEqual(f.since.verdicts.map((v) => [v.n, v.itemId, v.title, v.verdict]), [[1, 'fi_1', 'Judge how far it worked', 'addressed'], [2, 'fi_2', 'Weigh the costs', 'not-yet']]);
@@ -341,4 +344,13 @@ test('the marked draft and its Word download: his words exactly, the review as c
     assert.ok(s.store.events.some((e) => e.type === 'draft.downloaded' && !JSON.stringify(e).includes('Mappleton')));
     assert.equal((await s.call('GET', `/api/tasks/${s.task.id}/drafts/nope/marked`)).status, 404);
   } finally { await s.done(); }
+});
+
+test('the line about length: written by code only when more than 10% under or more than 5% over', () => {
+  assert.equal(wordNote(175, 250).text, 'You have 75 words left within your limit of 250. Use them to develop your answer, starting with the points below.');
+  assert.equal(wordNote(1100, 1000).text, "You're 100 words over your limit of 1,000. Tighten your writing so you don't lose marks: cut repetition and anything that doesn't answer the question.");
+  for (const w of [900, 950, 1000, 1050]) assert.equal(wordNote(w, 1000), null, String(w));
+  assert.equal(wordNote(899, 1000).kind, 'under');
+  assert.equal(wordNote(1051, 1000).kind, 'over');
+  assert.equal(wordNote(500, null), null);
 });

@@ -144,6 +144,7 @@ export function feedbackView(f) {
     pasteMatches: f.pasteMatches ?? [],
     wordCount: Number.isInteger(f.wordCount) ? f.wordCount : null,
     wordLimit: Number.isInteger(f.wordLimit) ? f.wordLimit : null,
+    wordNote: f.outcome === 'reviewed' ? wordNote(f.wordCount, f.wordLimit) : null,
     since: sinceView(f.since),
     createdAt: f.createdAt,
   };
@@ -291,6 +292,17 @@ export function limitLine(words, limit) {
 }
 
 /**
+ * WP-164 follow-up (owner, 18 Dec 2026): a line written by code when the draft is more than 10% under or
+ * more than 5% over the task's limit; otherwise null. Worked out, never stored.
+ */
+export function wordNote(words, limit) {
+  if (!Number.isInteger(words) || !Number.isInteger(limit) || limit <= 0) return null;
+  if (words < limit * 0.9) return { kind: 'under', text: `You have ${fmt(limit - words)} words left within your limit of ${fmt(limit)}. Use them to develop your answer, starting with the points below.` };
+  if (words > limit * 1.05) return { kind: 'over', text: `You're ${fmt(words - limit)} words over your limit of ${fmt(limit)}. Tighten your writing so you don't lose marks: cut repetition and anything that doesn't answer the question.` };
+  return null;
+}
+
+/**
  * WP-164 (A-040 §3; owner's choices 1A, 2A, 4A): the instruction for comparing a revision with the
  * earlier reviewed version: its improvements in full, a verdict on each, an optional comment on what
  * changed, and no repeats. earlier: the earlier feedback record; earlierWords: its draft's count.
@@ -324,6 +336,7 @@ export function reviewInstruction(words, { limit = null } = {}) {
     'leaves something out. Ignore spelling, punctuation and grammar.',
     `The draft is ${words} words (counted by the app; use this figure, never your own count).`,
     ...(Number.isInteger(limit) && limit > 0 ? [limitLine(words, limit)] : []),
+    ...(wordNote(words, limit) ? [`The app shows them this line about length: "${wordNote(words, limit).text}" Let your improvements fit it (${wordNote(words, limit).kind === 'under' ? 'what to develop' : 'what to tighten or cut'}), without repeating the numbers.`] : []),
     `Give ${say(strengths, 'one specific strength', 'specific strengths, each about a different part or quality of the draft')},`,
     `then up to ${items} improvements, the most important first; give fewer if fewer are worth making. For each: a short title;`,
     'a quote of no more than eight of their words, copied exactly from the draft, showing where it applies; what the problem',
@@ -596,6 +609,7 @@ export async function draftDocx(store, taskId, draftId, { now = new Date() } = {
   const add = (body) => { const id = comments.length; comments.push({ id, author: 'Tutor', initials: 'T', date, text: body }); return id; };
   if (feedback?.strengths?.length) titleComments.push(add(`What's working\n${feedback.strengths.map((x) => `• ${x}`).join('\n')}`));
   if (feedback?.message) titleComments.push(add(feedback.message));
+  if (feedback?.wordNote) titleComments.push(add(feedback.wordNote.text));
   if (feedback?.since) titleComments.push(add(sinceText(feedback.since)));
   const marks = feedback ? pinQuotes(text, feedback.items) : [];
   const markOf = new Map(marks.map((m) => [m.n, { ...m, id: add(commentText(feedback.items[m.n - 1], m.n)) }]));

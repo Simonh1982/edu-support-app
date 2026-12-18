@@ -110,6 +110,7 @@ export function feedbackParts(f) {
     message: f.message || null,
     // WP-164: the word count against the limit, and the verdicts on the earlier version's improvements
     words: Number.isInteger(f.wordCount) ? DRAFT_TEXT.words(f.wordCount, f.wordLimit) : null,
+    wordNote: f.wordNote && typeof f.wordNote.text === "string" ? f.wordNote : null,
     since: f.since && Array.isArray(f.since.verdicts) ? {
       heading: DRAFT_TEXT.sinceHeading(f.since.fromVersion),
       verdicts: f.since.verdicts.filter((v) => DRAFT_TEXT.verdicts[v.verdict]).map((v) => ({ verdict: v.verdict, label: DRAFT_TEXT.verdicts[v.verdict], title: v.title || "", why: v.why || "" })),

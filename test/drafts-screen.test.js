@@ -243,13 +243,13 @@ test('the feedback card lists several strengths, and pins each improvement to hi
 
 test('the feedback shows the count against the limit and, first, what happened to the earlier improvements', () => {
   assert.equal(draftLine({ title: 'Draft 3', wordCount: 1180, wordLimit: 1000, createdAt: '2026-11-29T10:00:00Z' }, new Date('2026-11-29T12:00:00Z')), 'Draft 3 · 1,180 words (limit 1,000) · Today');
-  const fb = { ...FEEDBACK, version: 3, wordCount: 1180, wordLimit: 1000,
+  const fb = { ...FEEDBACK, version: 3, wordCount: 1180, wordLimit: 1000, wordNote: { kind: 'over', text: "You're 180 words over your limit of 1,000." },
     since: { fromVersion: 1, verdicts: [{ n: 1, title: 'Judge how far it worked', verdict: 'addressed', why: 'You now judge it.' }, { n: 2, title: 'Weigh the costs', verdict: 'not-yet', why: '' }, { n: 3, title: 'Bad', verdict: 'maybe', why: '' }], changes: 'You tightened the conclusion.' } };
   const parts = feedbackParts(fb);
   assert.deepEqual(parts.since.verdicts.map((v) => [v.label, v.title]), [['Addressed', 'Judge how far it worked'], ['Not yet', 'Weigh the costs']]);
   const card = feedbackCard(doc(), fb);
   const text = card.textContent;
-  for (const bit of ['1,180 words (limit 1,000)', 'Since your last draft (draft 1)', 'Addressed Judge how far it worked', 'You now judge it.', 'Not yet Weigh the costs', 'What changed', 'You tightened the conclusion.']) assert.ok(text.includes(bit), bit);
+  for (const bit of ['1,180 words (limit 1,000)', "You're 180 words over", 'Since your last draft (draft 1)', 'Addressed Judge how far it worked', 'You now judge it.', 'Not yet Weigh the costs', 'What changed', 'You tightened the conclusion.']) assert.ok(text.includes(bit), bit);
   assert.ok(text.indexOf('Since your last draft') < text.indexOf("What's working"), 'the verdicts come first');
   assert.ok(!feedbackCard(doc(), FEEDBACK).textContent.includes('Since your last draft'));
 });
