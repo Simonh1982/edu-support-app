@@ -119,6 +119,8 @@ export function feedbackCard(doc, feedback, { headingLevel = "h3", id = null, pi
   if (!parts) return box;
   box.append(make(doc, headingLevel, { text: parts.heading, attrs: id ? { id: `${id}-h` } : {} }));
   if (parts.words) box.append(make(doc, "p", { className: "hint feedback-words", text: parts.words }));
+  // WP-164 follow-up: the code's line when he is well under or over the limit
+  if (parts.wordNote) box.append(make(doc, "p", { className: "feedback-word-note", text: parts.wordNote.text, attrs: { "data-kind": parts.wordNote.kind } }));
   if (parts.message) box.append(make(doc, "p", { text: parts.message }));
   // WP-164 (choice 3A): what happened to the earlier version's improvements, first
   if (parts.since && (parts.since.verdicts.length || parts.since.changes)) {
