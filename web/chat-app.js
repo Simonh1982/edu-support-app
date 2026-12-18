@@ -11,6 +11,8 @@ import { createApi } from "./shared/api.js";
 import { createAccessibility } from "./shared/accessibility.js";
 import { SETTINGS_TEXT } from "./shared/settings.js";
 import { createSettingsPage, settingsFolds } from "./settings.js";
+import { createWeekSetup } from "./week-setup.js";
+import { AVAILABILITY_TEXT } from "./shared/availability.js";
 import { createQuizPage } from "./quiz.js";
 import { createExamPage } from "./exam.js";
 import { createFlashcardsPage } from "./flashcards.js";
@@ -162,7 +164,9 @@ export function initChat({ doc = document, win = window } = {}) {
   // WP-121: Settings' Accessibility, How the tutor presents things, and What the app knows about you
   const settingsPage = createSettingsPage({ api, doc, onAccessibility: (a) => accessibility.use(a), failed: pageFailed });
   // Simon's request (1 Dec 2026): each Settings section folds, so the page opens as a short list
-  const folds = settingsFolds(doc, settingsPage, unitsPage.element, UNITS_TEXT.heading);
+  // WP-168 (A-044 §9): When you study, its own fold in Settings
+  const weekSetup = createWeekSetup({ api, doc, resizeImage, failed: pageFailed });
+  const folds = settingsFolds(doc, settingsPage, unitsPage.element, UNITS_TEXT.heading, weekSetup.element, AVAILABILITY_TEXT.heading);
   const phone = () => win.matchMedia?.("(max-width: 719px)").matches === true;
   const cards = createChatCards({
     doc, api, workerUrl: config.workerUrl, getToken: () => token, isReady: () => ready, resizeImage,
@@ -373,7 +377,7 @@ export function initChat({ doc = document, win = window } = {}) {
     if (next.kind === "task") panelFor(next.id);
     if (next.kind === "topic") topicNotes.load(next.id);
     if (next.kind === "notebook") notebook?.show();
-    if (next.kind === "settings") { settingsPage.load(); unitsPage.load(); }
+    if (next.kind === "settings") { settingsPage.load(); unitsPage.load(); weekSetup.load(); }
     if (next.kind === "quiz") quizPage.load(next.id);
     renaming = false;
     setText(els.note, "");
@@ -1100,7 +1104,7 @@ export function initChat({ doc = document, win = window } = {}) {
     if (sharedComputer) col.append(make(doc, "p", { className: "hint", text: CHAT_TEXT.sharedNote }));
     // WP-121 (B1): Accessibility, How the tutor presents things, Your subjects and units (WP-120),
     // What the app knows about you
-    col.append(folds.access, folds.present, folds.units, folds.knows);
+    col.append(folds.access, folds.present, folds.units, folds.week, folds.knows);
     return [col];
   }
 
@@ -1572,6 +1576,7 @@ export function initChat({ doc = document, win = window } = {}) {
     cards.clear();
     sources.clear();
     topicNotes.clear();
+    weekSetup.clear();
     closeSide();
     panel?.show(null);
     panelTask = null;

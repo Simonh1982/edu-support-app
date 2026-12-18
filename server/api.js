@@ -24,6 +24,7 @@ import {
 import { listUnits, updateUnits, topicsByUnit } from './domain/units.js';
 import { deleteItem } from './domain/deletion.js';
 import { getSettings, updateSettings } from './domain/settings.js';
+import { getAvailability, updateAvailability, readWeek } from './domain/availability.js';
 import { startQuiz, getQuiz, answerQuiz, quizOptions } from './domain/quiz.js';
 import { examQuestions, startExam, getExam, answerExam, examFigure } from './domain/exam.js';
 import { pictureFile } from './domain/pictures.js';
@@ -32,7 +33,9 @@ import { listFlashcards, listFlashcardSet, flashcardTopics, createFlashcard, upd
 
 const ID = '([A-Za-z0-9][A-Za-z0-9_-]{0,99})';
 const LEARNER = Object.freeze(['learner']);
-const route = (method, pattern, name) => Object.freeze({ method, path: new RegExp(`^${pattern}$`), name, roles: LEARNER });
+// bodyLimit: a larger JSON body for the few routes that take pictures (WP-168); others use the server's default
+const route = (method, pattern, name, { bodyLimit = null } = {}) => Object.freeze({ method, path: new RegExp(`^${pattern}$`), name, roles: LEARNER, bodyLimit });
+export const PICTURE_BODY_LIMIT = 4 * 1024 * 1024; // three pictures of up to 1 MB each, as base64
 
 export const API_ROUTES = Object.freeze([
   route('GET', '/api/tasks', 'listTasks'),
@@ -83,6 +86,10 @@ export const API_ROUTES = Object.freeze([
   // WP-121: his accessibility and presentation choices, and what the app keeps (learner only)
   route('GET', '/api/settings', 'getSettings'),
   route('PATCH', '/api/settings', 'updateSettings'),
+  // WP-168 (A-044 §9): his availability; Read my week takes up to three pictures (nothing saved until he confirms)
+  route('GET', '/api/availability', 'getAvailability'),
+  route('PATCH', '/api/availability', 'updateAvailability'),
+  route('POST', '/api/availability/read', 'readWeek', { bodyLimit: PICTURE_BODY_LIMIT }),
   // WP-151 (A-027 §4): quizzes from the question banks (learner only)
   route('GET', '/api/quiz/options', 'quizOptions'),
   route('POST', '/api/quizzes', 'startQuiz'),
@@ -160,6 +167,16 @@ const object = (body) => {
 };
 
 const HANDLERS = {
+  // WP-168 (A-044 §9)
+  async getAvailability({ store }) {
+    return { status: 200, body: { availability: await getAvailability(store) } };
+  },
+  async updateAvailability({ store, body }) {
+    return { status: 200, body: { availability: await updateAvailability(store, object(body)) } };
+  },
+  async readWeek({ store, body, ctx }) {
+    return { status: 200, body: await readWeek(store, object(body), ctx) };
+  },
   // WP-162a (A-040 §1)
   async listProjects({ store, curriculum }) {
     return { status: 200, body: { projects: await listProjects(store, curriculum) } };

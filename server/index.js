@@ -174,7 +174,7 @@ export function createHandler({
         const auth = await checkPass(req, authSettings, log);
         if (!auth.pass) return sendJson(res, auth.status, auth.body);
         if (overLimit(res, auth.pass)) return undefined;
-        const body = req.method === 'POST' || req.method === 'PATCH' ? await readJson(req, config.jsonBodyLimit) : null;
+        const body = req.method === 'POST' || req.method === 'PATCH' ? await readJson(req, match.route.bodyLimit ?? config.jsonBodyLimit) : null;
         const result = await handleApi({
           match, pass: auth.pass, store: getStore(), body, query: url.searchParams, getCurriculum,
           getAi, aiCeiling, wellbeing, log,

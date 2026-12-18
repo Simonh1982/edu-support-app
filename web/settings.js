@@ -20,9 +20,10 @@ export function settingsFold(doc, { id, heading, body }) {
   return fold;
 }
 
-/** The four folds in page order: Accessibility, presentation, subjects and units, what the app knows. */
-export function settingsFolds(doc, settingsPage, unitsElement, unitsHeading) {
+/** The folds in page order: Accessibility, presentation, subjects and units, when you study (WP-168), what the app knows. */
+export function settingsFolds(doc, settingsPage, unitsElement, unitsHeading, weekElement = null, weekHeading = "") {
   return {
+    ...(weekElement ? { week: settingsFold(doc, { id: "settings-week-h", heading: weekHeading, body: weekElement }) } : {}),
     access: settingsFold(doc, { id: "settings-access-h", heading: SETTINGS_TEXT.accessHeading, body: settingsPage.access }),
     present: settingsFold(doc, { id: "settings-present-h", heading: SETTINGS_TEXT.presentHeading, body: settingsPage.present }),
     units: settingsFold(doc, { id: "units-h", heading: unitsHeading, body: unitsElement }),

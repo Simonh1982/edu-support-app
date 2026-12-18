@@ -53,6 +53,7 @@ export const SETTINGS_TEXT = Object.freeze({
     "Your chats with the tutor.",
     "Photos and files you send.",
     "Your subjects, units and these settings.",
+    "When you're busy and when you study, if you add them. Timetable screenshots are read once and not kept.",
   ],
   keptWhere: "They're kept in a private store that only the app and the person who looks after it can open.",
   tutorHeading: "What the tutor is sent",

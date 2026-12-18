@@ -2622,3 +2622,101 @@ button.danger {
   box-sizing: border-box;
   font: inherit;
 }
+
+/* WP-168 (A-044 §9): Settings' When you study */
+.settings-week h3 {
+  margin: 1.1rem 0 0.3rem;
+  font-size: 1em;
+}
+.settings-week h4 {
+  margin: 0.7rem 0 0.2rem;
+  font-size: 0.95em;
+}
+.settings-week input[type="text"],
+.settings-week input[type="time"],
+.settings-week input[type="date"],
+.settings-week textarea,
+.settings-week select {
+  width: 100%;
+  max-width: 24rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.6rem;
+  border: var(--border-width) solid var(--muted);
+  border-radius: 0.5rem;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-size: max(16px, 1em);
+}
+.settings-week input[type="file"] {
+  max-width: 100%;
+  min-height: 2.75rem;
+}
+.settings-week .button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.7rem;
+}
+.week-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.week-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--muted) 30%, transparent);
+}
+.week-item {
+  flex: 1 1 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.week-times {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 0.6rem;
+  max-width: 24rem;
+}
+.week-form,
+.week-check {
+  margin-top: 0.6rem;
+}
+.week-check {
+  padding: 0.6rem 0.8rem 0.8rem;
+  border: var(--border-width) solid var(--accent);
+  border-radius: 0.8rem;
+}
+.week-check h3:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.week-day {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.week-day legend {
+  padding: 0;
+  font-weight: 600;
+}
+.week-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.25rem;
+}
+.week-parts .chip[aria-pressed="true"] {
+  border: 3px solid var(--accent);
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-weight: 700;
+}
+.week-parts .chip[aria-pressed="true"]::before {
+  content: "✓ ";
+}

@@ -111,7 +111,7 @@ function fakeTutor({ store, curriculum }) {
   const ai = createMockAi({
     replies: {
       // WP-162b: Check this entry on the project page gets feedback; everything else a chat reply
-      [MODELS.conversation]: (req) => (/extended project log/.test(req?.system ?? '') ? JSON.stringify({ strength: 'You give a clear reason for your choice of focus.', suggestions: ['Say which sources led you to this question.', 'Note how this links to your aims.'], questions: ['Why this case rather than another?'] }) : JSON.stringify({ reply: 'Start with what the question asks you to judge. Which two places on the Holderness coast will you compare?', replyType: 'clarification', taskSpecific: true, sources: [], wellbeingLevel: 0,
+      [MODELS.conversation]: (req) => (/usual week/.test(req?.prompt ?? '') ? JSON.stringify({ busy: [{ day: 'mon', start: '08:40', end: '15:20', label: 'School', kind: 'school' }, { day: 'tue', start: '16:00', end: '18:00', label: 'Football training', kind: 'activity' }, { day: 'sat', start: '09:30', end: '11:30', label: 'Guitar lesson', kind: 'activity' }], unclear: 'I guessed the guitar lesson lasts two hours.', wellbeingLevel: 0 }) : /extended project log/.test(req?.system ?? '') ? JSON.stringify({ strength: 'You give a clear reason for your choice of focus.', suggestions: ['Say which sources led you to this question.', 'Note how this links to your aims.'], questions: ['Why this case rather than another?'] }) : JSON.stringify({ reply: 'Start with what the question asks you to judge. Which two places on the Holderness coast will you compare?', replyType: 'clarification', taskSpecific: true, sources: [], wellbeingLevel: 0,
         // WP-153: a graph in each reply, so the chat screen checks one at phone width
         graphs: [{ type: 'hydrograph', title: 'A storm hydrograph', description: 'Discharge peaks about six hours after the heaviest rain.', hours: [0, 3, 6, 9, 12, 15, 18, 21, 24], discharge: [5, 6, 14, 30, 34, 24, 14, 8, 6], rainfall: [2, 12, 6, 0, 0, 0, 0, 0, 0] }] })),
       // WP-163: a review whose quotes are in the seeded draft (two pinned, one not found)
@@ -337,6 +337,26 @@ async function openScreen(page, screen, ids) {
   }
   if (screen === 'notebook') await place('notebook');
   if (screen === 'files') await foot(screen);
+  // WP-168: When you study; Read my week from his words, then Check your week
+  if (screen === 'settings-week') {
+    await foot('settings');
+    await page.click('details.settings-fold:has(#settings-week-h) > summary');
+    await page.fill('#week-words', 'Football Tuesday 4 to 6, guitar Saturday morning');
+    await page.click('#week-read');
+    await page.waitForSelector('#week-check-h', { timeout: 10000 });
+  }
+  if (screen === 'settings-week-saved') {
+    await foot('settings');
+    await page.click('details.settings-fold:has(#settings-week-h) > summary');
+    await page.fill('#week-words', 'Football Tuesday 4 to 6, guitar Saturday morning');
+    await page.click('#week-read');
+    await page.waitForSelector('#week-check-h', { timeout: 10000 });
+    await page.click('#week-save');
+    await page.waitForSelector('#week-add-saved', { timeout: 10000 });
+    await page.click('#week-sat-morning');
+    await page.waitForSelector('#week-sat-morning[aria-pressed="true"]', { timeout: 10000 });
+    await page.click('#week-add-saved');
+  }
   if (screen === 'settings') { await foot('settings'); await page.evaluate(() => document.querySelectorAll('details.settings-fold').forEach((d) => { d.open = true; })); }
   await page.waitForTimeout(700);
 }
@@ -361,7 +381,7 @@ const SETTINGS = {
   largest: { textSize: 'largest', lineSpacing: 'wider', paragraphSpacing: 'wider', font: 'dyslexia-friendly' },
   'dark-high': { theme: 'dark', contrast: 'high' },
 };
-const SCREENS = ['home', 'menu', 'all-tasks', 'chat', 'task', 'draft-pinned', 'draft-since', 'draft-challenge', 'project', 'project-form', 'learn-unit', 'learn-revise', 'quiz', 'quiz-result', 'exam', 'exam-result', 'exam-picture', 'flashcards', 'notebook', 'files', 'settings'];
+const SCREENS = ['home', 'menu', 'all-tasks', 'chat', 'task', 'draft-pinned', 'draft-since', 'draft-challenge', 'project', 'project-form', 'learn-unit', 'learn-revise', 'quiz', 'quiz-result', 'exam', 'exam-result', 'exam-picture', 'flashcards', 'notebook', 'files', 'settings', 'settings-week', 'settings-week-saved'];
 
 async function main() {
   const report = { phone: [], errors: [], keyboard: null, motion: null, shared: null };
