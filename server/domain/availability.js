@@ -13,7 +13,8 @@ import { parseJsonReply } from '../ai/json.js';
 import { errorSummary } from '../ai/copilot.js';
 import { isDisclosure, noteDisclosure } from '../wellbeing.js';
 import {
-  DAYS, PARTS, SESSION_LENGTHS, BUSY_KINDS, AVAILABILITY_LIMITS, AVAILABILITY_DEFAULTS, TIME_PATTERN, minutes,
+  DAYS, PARTS, SESSION_LENGTHS, BUSY_KINDS, WEEKS, AVAILABILITY_LIMITS, AVAILABILITY_DEFAULTS, TIME_PATTERN, minutes,
+  mondayOf, addDays, weekOf,
 } from '../../web/shared/availability.js';
 
 export const AVAILABILITY_FILE = 'planner/availability.json';
@@ -31,15 +32,16 @@ export const AVAILABILITY_MESSAGES = Object.freeze({
 export const READ_WEEK_INSTRUCTION = [
   "Read the student's usual week from the attached pictures (usually a school timetable) and from what they wrote in <learner_message>, if anything.",
   'List the times they are busy in a normal week. Rules:',
-  '- School or college: one block per day, from the start of the first lesson or registration to the end of the last lesson, labelled "School" (kind "school"). Free periods inside the school day stay part of that block.',
-  '- Every other commitment (clubs, sport, music, a job, travel they mention) is its own block with a short label in their words (kind "activity", or "work" for a job, or "other").',
+  '- School or college: one block for each lesson, plus lunch, registration, mentor or tutor time and assemblies (kind "school"), labelled with the subject or what it is ("Geography", "Lunch", "Mentor time"). Back-to-back lessons may be one block. Free periods and empty slots are NOT busy: leave them out.',
+  '- Two-week timetables: if the pictures show a Week A and a Week B (or Week 1 and Week 2), mark each school block "weeks": "A" or "B". Everything else, and a timetable with one week, is "weeks": "both".',
+  '- Every other commitment (clubs, sport, music, a job, travel they mention) is its own block with a short label in their words (kind "activity", or "work" for a job, or "other"), "weeks": "both" unless they say otherwise.',
   '- Use 24-hour times (HH:MM) and the days mon, tue, wed, thu, fri, sat, sun. If something happens on several days, give one block for each day.',
   '- When a time is vague ("after school", "Saturday morning"), choose a sensible time and say so in "unclear".',
   '- Never invent commitments that are not in the pictures or the message.',
   '- In "unclear", note anything you guessed or could not read, in one or two short sentences for the student, or null.',
 ].join('\n');
-export const READ_WEEK_CONTRACT = 'Reply with a single JSON object and nothing else: {"busy": [{"day": "mon", "start": "08:40", '
-  + '"end": "15:20", "label": "School", "kind": "school"}], "unclear": "…" or null, "wellbeingLevel": 0 to 3}';
+export const READ_WEEK_CONTRACT = 'Reply with a single JSON object and nothing else: {"busy": [{"day": "mon", "start": "08:45", '
+  + '"end": "10:05", "label": "Geography", "kind": "school", "weeks": "A"}], "unclear": "…" or null, "wellbeingLevel": 0 to 3}';
 
 const RECORD_KEYS = ['id', 'createdAt', 'updatedAt', 'createdBy', 'schemaVersion'];
 
@@ -50,13 +52,14 @@ function cleanBusy(list, name, { strict = true } = {}) {
   for (const [i, item] of list.entries()) {
     try {
       plainObject(item, `${name}[${i}]`);
-      onlyKeys(item, ['id', 'day', 'start', 'end', 'label', 'kind'], `${name}[${i}]`);
+      onlyKeys(item, ['id', 'day', 'start', 'end', 'label', 'kind', 'weeks'], `${name}[${i}]`);
       const day = oneOf(item.day, `${name}[${i}].day`, DAYS, { required: true });
       if (!TIME_PATTERN.test(item.start ?? '') || !TIME_PATTERN.test(item.end ?? '')) throw bad(`${name}[${i}] needs start and end times (HH:MM)`);
       if (minutes(item.end) <= minutes(item.start)) throw bad(`${name}[${i}] must end after it starts`);
       const label = shortString(item.label, `${name}[${i}].label`, { max: AVAILABILITY_LIMITS.label, required: true });
       const kind = oneOf(item.kind ?? 'other', `${name}[${i}].kind`, BUSY_KINDS, { required: true });
-      out.push({ day, start: item.start, end: item.end, label, kind });
+      const weeks = oneOf(item.weeks ?? 'both', `${name}[${i}].weeks`, WEEKS, { required: true });
+      out.push({ day, start: item.start, end: item.end, label, kind, weeks });
     } catch (err) {
       if (strict) throw err;
     }
@@ -92,11 +95,37 @@ function cleanBlocked(list) {
   return [...seen.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
 
+function cleanHolidays(list) {
+  if (!Array.isArray(list)) throw bad('holidays must be a list');
+  if (list.length > AVAILABILITY_LIMITS.holidays) throw bad(`holidays has more than ${AVAILABILITY_LIMITS.holidays} entries`);
+  const out = list.map((item, i) => {
+    plainObject(item, `holidays[${i}]`);
+    onlyKeys(item, ['start', 'end', 'label'], `holidays[${i}]`);
+    const start = ukDate(item.start, `holidays[${i}].start`);
+    const end = ukDate(item.end, `holidays[${i}].end`);
+    if (!start || !end) throw bad(`holidays[${i}] needs a first and last day`);
+    if (end < start || addDays(start, AVAILABILITY_LIMITS.holidayDays) < end) throw bad(`holidays[${i}] must end on or after its first day, within ${AVAILABILITY_LIMITS.holidayDays} days`);
+    return { start, end, label: shortString(item.label, `holidays[${i}].label`, { max: AVAILABILITY_LIMITS.label }) };
+  });
+  return out.sort((a, b) => a.start.localeCompare(b.start));
+}
+
+const ukToday = (now) => ukIso(now).slice(0, 10);
+
 /** His availability with the defaults filled in; set is false until he has saved it once. */
-export function availabilityView(record) {
+export function availabilityView(record, { now = new Date() } = {}) {
+  const cycle = record?.cycle && ['A', 'B'].includes(record.cycle.week) && typeof record.cycle.anchor === 'string' ? record.cycle : null;
+  const holidays = Array.isArray(record?.holidays) ? record.holidays : [];
+  const today = ukToday(now);
+  const twoWeeks = (record?.busy ?? []).some((b) => b.weeks === 'A' || b.weeks === 'B');
   return {
+    cycle,
+    holidays,
+    twoWeeks,
+    weekNow: weekOf({ cycle, holidays }, today),
+    weekNext: weekOf({ cycle, holidays }, addDays(mondayOf(today), 7)),
     set: Boolean(record),
-    busy: Array.isArray(record?.busy) ? record.busy : [],
+    busy: Array.isArray(record?.busy) ? record.busy.map((b) => ({ weeks: 'both', ...b })) : [],
     study: record?.study ?? structuredClone(AVAILABILITY_DEFAULTS.study),
     length: SESSION_LENGTHS.includes(record?.length) ? record.length : AVAILABILITY_DEFAULTS.length,
     perDay: Number.isInteger(record?.perDay) ? record.perDay : AVAILABILITY_DEFAULTS.perDay,
@@ -105,14 +134,17 @@ export function availabilityView(record) {
   };
 }
 
-export async function getAvailability(store) {
-  return availabilityView(await store.read(AVAILABILITY_FILE));
+export async function getAvailability(store, { now = new Date() } = {}) {
+  return availabilityView(await store.read(AVAILABILITY_FILE), { now });
 }
 
-/** body: any of { busy, study, length, perDay, blocked, weekChecked }; each replaces that part. */
+/**
+ * body: any of { busy, study, length, perDay, blocked, holidays, weekChecked, thisWeek }; each replaces
+ * that part. thisWeek ('A' or 'B') says which week this one is: the count starts again from this Monday.
+ */
 export async function updateAvailability(store, body, { now = new Date() } = {}) {
   plainObject(body, 'availability');
-  onlyKeys(body, ['busy', 'study', 'length', 'perDay', 'blocked', 'weekChecked'], 'availability');
+  onlyKeys(body, ['busy', 'study', 'length', 'perDay', 'blocked', 'holidays', 'weekChecked', 'thisWeek'], 'availability');
   const next = {};
   if (body.busy !== undefined) next.busy = cleanBusy(body.busy, 'busy');
   if (body.study !== undefined) next.study = cleanStudy(body.study);
@@ -125,25 +157,27 @@ export async function updateAvailability(store, body, { now = new Date() } = {})
     next.perDay = body.perDay;
   }
   if (body.blocked !== undefined) next.blocked = cleanBlocked(body.blocked);
+  if (body.holidays !== undefined) next.holidays = cleanHolidays(body.holidays);
+  if (body.thisWeek !== undefined) next.cycle = { anchor: mondayOf(ukToday(now)), week: oneOf(body.thisWeek, 'thisWeek', ['A', 'B'], { required: true }) };
   if (body.weekChecked !== undefined) next.weekChecked = body.weekChecked === null ? null : ukDate(body.weekChecked, 'weekChecked');
   const current = await store.read(AVAILABILITY_FILE);
-  const view = availabilityView(current);
+  const view = availabilityView(current, { now });
   const record = {
     id: current?.id ?? 'availability',
     createdAt: current?.createdAt ?? ukIso(now),
     updatedAt: ukIso(now),
     createdBy: current?.createdBy ?? 'learner',
     schemaVersion: current?.schemaVersion ?? SCHEMA_VERSION,
-    busy: view.busy, study: view.study, length: view.length, perDay: view.perDay, blocked: view.blocked, weekChecked: view.weekChecked,
+    busy: view.busy, study: view.study, length: view.length, perDay: view.perDay, blocked: view.blocked, holidays: view.holidays, cycle: view.cycle, weekChecked: view.weekChecked,
     ...next,
   };
   for (const k of RECORD_KEYS) record[k] ??= null;
   await store.put(AVAILABILITY_FILE, record);
   await store.logEvent('availability.updated', {
     createdBy: 'learner', links: {},
-    payload: { changed: Object.keys(next), busy: record.busy.length, blocked: record.blocked.length },
+    payload: { changed: Object.keys(next), busy: record.busy.length, blocked: record.blocked.length, holidays: record.holidays.length },
   });
-  return availabilityView(record);
+  return availabilityView(record, { now });
 }
 
 function cleanImages(images) {

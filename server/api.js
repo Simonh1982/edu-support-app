@@ -168,11 +168,11 @@ const object = (body) => {
 
 const HANDLERS = {
   // WP-168 (A-044 §9)
-  async getAvailability({ store }) {
-    return { status: 200, body: { availability: await getAvailability(store) } };
+  async getAvailability({ store, ctx }) {
+    return { status: 200, body: { availability: await getAvailability(store, { now: ctx.now }) } };
   },
-  async updateAvailability({ store, body }) {
-    return { status: 200, body: { availability: await updateAvailability(store, object(body)) } };
+  async updateAvailability({ store, body, ctx }) {
+    return { status: 200, body: { availability: await updateAvailability(store, object(body), { now: ctx.now }) } };
   },
   async readWeek({ store, body, ctx }) {
     return { status: 200, body: await readWeek(store, object(body), ctx) };
