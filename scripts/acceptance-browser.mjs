@@ -111,7 +111,7 @@ function fakeTutor({ store, curriculum }) {
   const ai = createMockAi({
     replies: {
       // WP-162b: Check this entry on the project page gets feedback; everything else a chat reply
-      [MODELS.conversation]: (req) => (/usual week/.test(req?.prompt ?? '') ? JSON.stringify({ busy: [{ day: 'mon', start: '08:40', end: '15:20', label: 'School', kind: 'school' }, { day: 'tue', start: '16:00', end: '18:00', label: 'Football training', kind: 'activity' }, { day: 'sat', start: '09:30', end: '11:30', label: 'Guitar lesson', kind: 'activity' }], unclear: 'I guessed the guitar lesson lasts two hours.', wellbeingLevel: 0 }) : /extended project log/.test(req?.system ?? '') ? JSON.stringify({ strength: 'You give a clear reason for your choice of focus.', suggestions: ['Say which sources led you to this question.', 'Note how this links to your aims.'], questions: ['Why this case rather than another?'] }) : JSON.stringify({ reply: 'Start with what the question asks you to judge. Which two places on the Holderness coast will you compare?', replyType: 'clarification', taskSpecific: true, sources: [], wellbeingLevel: 0,
+      [MODELS.conversation]: (req) => (/usual week/.test(req?.prompt ?? '') ? JSON.stringify({ busy: [{ day: 'mon', start: '08:45', end: '10:05', label: 'Geography', kind: 'school', weeks: 'A' }, { day: 'mon', start: '08:45', end: '10:05', label: 'Drama', kind: 'school', weeks: 'B' }, { day: 'mon', start: '12:05', end: '12:50', label: 'Lunch', kind: 'school', weeks: 'both' }, { day: 'tue', start: '16:00', end: '18:00', label: 'Football training', kind: 'activity' }, { day: 'sat', start: '09:30', end: '11:30', label: 'Guitar lesson', kind: 'activity' }], unclear: 'I guessed the guitar lesson lasts two hours.', wellbeingLevel: 0 }) : /extended project log/.test(req?.system ?? '') ? JSON.stringify({ strength: 'You give a clear reason for your choice of focus.', suggestions: ['Say which sources led you to this question.', 'Note how this links to your aims.'], questions: ['Why this case rather than another?'] }) : JSON.stringify({ reply: 'Start with what the question asks you to judge. Which two places on the Holderness coast will you compare?', replyType: 'clarification', taskSpecific: true, sources: [], wellbeingLevel: 0,
         // WP-153: a graph in each reply, so the chat screen checks one at phone width
         graphs: [{ type: 'hydrograph', title: 'A storm hydrograph', description: 'Discharge peaks about six hours after the heaviest rain.', hours: [0, 3, 6, 9, 12, 15, 18, 21, 24], discharge: [5, 6, 14, 30, 34, 24, 14, 8, 6], rainfall: [2, 12, 6, 0, 0, 0, 0, 0, 0] }] })),
       // WP-163: a review whose quotes are in the seeded draft (two pinned, one not found)
@@ -351,8 +351,15 @@ async function openScreen(page, screen, ids) {
     await page.fill('#week-words', 'Football Tuesday 4 to 6, guitar Saturday morning');
     await page.click('#week-read');
     await page.waitForSelector('#week-check-h', { timeout: 10000 });
+    await page.click('#week-cycle-A');
     await page.click('#week-save');
     await page.waitForSelector('#week-add-saved', { timeout: 10000 });
+    await page.waitForSelector('#week-cycle-A[aria-pressed="true"]', { timeout: 10000 });
+    await page.fill('#week-hol-start', '2027-02-15');
+    await page.fill('#week-hol-end', '2027-02-19');
+    await page.fill('#week-hol-what', 'February half term');
+    await page.click('form:has(#week-hol-start) button[type="submit"]');
+    await page.waitForSelector('text=February half term:', { timeout: 10000 });
     await page.click('#week-sat-morning');
     await page.waitForSelector('#week-sat-morning[aria-pressed="true"]', { timeout: 10000 });
     await page.click('#week-add-saved');

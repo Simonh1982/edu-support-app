@@ -7,8 +7,8 @@ import path from 'node:path';
 import { makeEvent } from '../server/storage/records.js';
 import { createMockAi } from '../server/ai/mock.js';
 import { matchApiRoute, handleApi, PICTURE_BODY_LIMIT } from '../server/api.js';
-import { AVAILABILITY_FILE, parseWeek, AVAILABILITY_MESSAGES } from '../server/domain/availability.js';
-import { freeParts, dayOf, AVAILABILITY_DEFAULTS } from '../web/shared/availability.js';
+import { AVAILABILITY_FILE, parseWeek, AVAILABILITY_MESSAGES, updateAvailability, getAvailability } from '../server/domain/availability.js';
+import { freeParts, dayOf, weekOf, busyOn, AVAILABILITY_DEFAULTS } from '../web/shared/availability.js';
 
 const MODELS = { conversation: 'conv-model', light: 'light-model', review: 'review-model', checker: 'checker-model' };
 const WEEK = {
@@ -164,4 +164,68 @@ test('freeParts: chosen parts with room once busy times are taken out', () => {
   assert.deepEqual(freeParts(a, '2026-12-29', 25), []);
   assert.deepEqual(freeParts(a, '2026-12-22', 25).map((p) => p.part), ['afternoon', 'evening']);
   assert.deepEqual(freeParts(a, 'not a date'), []);
+});
+
+test('Week A and B (owner, 18 Dec): busy times by week; this week set with one tap; holidays pause the swap', async () => {
+  const s = await setup();
+  try {
+    const r = await s.call('PATCH', '/api/availability', {
+      busy: [
+        { day: 'mon', start: '08:45', end: '10:05', label: 'Geography', kind: 'school', weeks: 'A' },
+        { day: 'mon', start: '08:45', end: '10:05', label: 'Drama', kind: 'school', weeks: 'B' },
+        { day: 'mon', start: '12:05', end: '12:50', label: 'Lunch', kind: 'school' },
+      ],
+      holidays: [{ start: '2027-02-15', end: '2027-02-19', label: 'February half term' }],
+    });
+    assert.equal(r.status, 200);
+    assert.equal(r.body.availability.twoWeeks, true);
+    assert.equal(r.body.availability.busy[2].weeks, 'both');
+    assert.equal(r.body.availability.holidays[0].label, 'February half term');
+  } finally { await s.done(); }
+});
+
+test('weekOf and busyOn: swap each Monday, pause over a whole holiday week, school drops out in holidays', () => {
+  const a = {
+    cycle: { anchor: '2027-01-04', week: 'A' },
+    holidays: [{ start: '2027-02-15', end: '2027-02-19' }],
+    busy: [
+      { day: 'mon', start: '08:45', end: '10:05', label: 'Geography', kind: 'school', weeks: 'A' },
+      { day: 'mon', start: '08:45', end: '10:05', label: 'Drama', kind: 'school', weeks: 'B' },
+      { day: 'mon', start: '17:00', end: '18:00', label: 'Football', kind: 'activity', weeks: 'both' },
+    ],
+    study: { mon: ['morning'] },
+  };
+  assert.equal(weekOf(a, '2027-01-06'), 'A');
+  assert.equal(weekOf(a, '2027-01-11'), 'B');
+  assert.equal(weekOf(a, '2027-02-08'), 'B'); // 5 weeks on
+  // half term (15–19 Feb) doesn't count: the week after carries on from the week before
+  assert.equal(weekOf(a, '2027-02-22'), 'A');
+  assert.equal(weekOf(a, '2026-12-28'), 'B'); // a week before
+  assert.equal(weekOf({ ...a, cycle: null }, '2027-01-06'), null);
+  assert.deepEqual(busyOn(a, '2027-01-04').map((b) => b.label), ['Geography', 'Football']);
+  assert.deepEqual(busyOn(a, '2027-01-11').map((b) => b.label), ['Drama', 'Football']);
+  // in a holiday, school times drop out and the rest stay
+  assert.deepEqual(busyOn(a, '2027-02-15').map((b) => b.label), ['Football']);
+  // not set: both weeks count, the safe way round
+  assert.equal(busyOn({ ...a, cycle: null }, '2027-01-04').length, 3);
+  // a free period is study time: Monday morning has 10:05–12:00 free
+  assert.deepEqual(freeParts(a, '2027-01-04', 25), [{ part: 'morning', gap: 115 }]);
+});
+
+test('thisWeek starts the count from this Monday; bad holidays are refused', async () => {
+  const s = await setup();
+  try {
+    const call = (body) => handleApi({
+      match: matchApiRoute('PATCH', '/api/availability'), pass: { role: 'learner' }, store: s.store, body, getCurriculum: () => null,
+      getAi: () => null, settings: {}, log: { log() {}, error() {}, warn() {} },
+    });
+    const r = await updateAvailability(s.store, { thisWeek: 'B' }, { now: new Date('2027-01-06T12:00:00Z') });
+    assert.deepEqual(r.cycle, { anchor: '2027-01-04', week: 'B' });
+    const later = await getAvailability(s.store, { now: new Date('2027-01-12T09:00:00Z') });
+    assert.deepEqual([later.weekNow, later.weekNext], ['A', 'B']);
+    for (const holidays of [[{ start: '2027-02-19', end: '2027-02-15' }], [{ start: '2027-01-01', end: '2027-12-31' }], [{ start: '2027-02-15' }]]) {
+      assert.equal((await call({ holidays })).status, 400);
+    }
+    assert.equal((await call({ thisWeek: 'C' })).status, 400);
+  } finally { await s.done(); }
 });

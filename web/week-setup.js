@@ -5,7 +5,7 @@
 import { make } from "./notebook-parts.js";
 import {
   AVAILABILITY_LIMITS, AVAILABILITY_TEXT as T, BUSY_KINDS, BUSY_KIND_NAMES, DAYS, DAY_NAMES, PARTS, PART_NAMES,
-  SESSION_LENGTHS, minutes,
+  SESSION_LENGTHS, WEEKS, WEEK_NAMES, addDays, minutes,
 } from "./shared/availability.js";
 import { HELPLINES, TALK_MESSAGES } from "./shared/conversation.js";
 import { prepareCapture } from "./shared/capture.js";
@@ -29,6 +29,7 @@ export function createWeekSetup({ api, doc = document, resizeImage, failed = () 
   let words = "";
   let readNote = "";
   let care = 0; // the wellbeing level of a disclosure in his words
+  let checkWeek = null; // which week this is, chosen while checking a two-week timetable
   let busyNow = false;
   const status = make(doc, "p", { className: "status", attrs: { role: "status" } });
   let queue = Promise.resolve();
@@ -146,15 +147,16 @@ export function createWeekSetup({ api, doc = document, resizeImage, failed = () 
     const end = make(doc, "input", { attrs: { type: "time", id: "week-f-end", value: v.end, step: "300" } });
     const label = make(doc, "input", { attrs: { type: "text", id: "week-f-label", maxlength: String(AVAILABILITY_LIMITS.label), value: v.label } });
     const kind = select("week-f-kind", BUSY_KINDS.map((k) => [k, BUSY_KIND_NAMES[k]]), v.kind);
+    const weeks = select("week-f-weeks", WEEKS.map((w) => [w, WEEK_NAMES[w]]), v.weeks ?? "both");
     const problem = make(doc, "p", { className: "hint", attrs: { role: "status" } });
     const times = make(doc, "div", { className: "week-times" });
     times.append(field("week-f-start", T.from, start), field("week-f-end", T.to, end));
     const row = make(doc, "div", { className: "button-row" });
     row.append(make(doc, "button", { className: "primary", text: T.save, attrs: { type: "submit" } }), button(T.cancel, { onClick: () => { editing = null; draw(); } }));
-    form.append(field("week-f-day", T.day, day), times, field("week-f-label", T.what, label), field("week-f-kind", T.kind, kind), problem, row);
+    form.append(field("week-f-day", T.day, day), times, field("week-f-label", T.what, label), field("week-f-kind", T.kind, kind), field("week-f-weeks", T.weeks, weeks), problem, row);
     form.addEventListener("submit", (e) => {
       e.preventDefault();
-      const next = { day: day.value, start: start.value, end: end.value, label: label.value.trim(), kind: kind.value };
+      const next = { day: day.value, start: start.value, end: end.value, label: label.value.trim(), kind: kind.value, weeks: weeks.value };
       if (!next.label) { problem.textContent = T.labelMissing; label.focus(); return; }
       if (!(minutes(next.end) > minutes(next.start))) { problem.textContent = T.timesWrong; end.focus(); return; }
       const items = [...list];
@@ -177,7 +179,7 @@ export function createWeekSetup({ api, doc = document, resizeImage, failed = () 
       const ul = make(doc, "ul", { className: "week-list" });
       for (const { b, i } of today) {
         const li = make(doc, "li");
-        li.append(make(doc, "span", { className: "week-item", text: `${b.label}, ${b.start} to ${b.end}` }));
+        li.append(make(doc, "span", { className: "week-item", text: `${b.label}${T.weekLabel(b.weeks)}, ${b.start} to ${b.end}` }));
         const change = button(T.change, { className: "quiet", onClick: () => { editing = { list: where, index: i, values: { ...b } }; draw(); doc.getElementById?.("week-f-day")?.focus?.(); } });
         change.setAttribute("aria-label", `${T.change} ${b.label}, ${DAY_NAMES[d]}`);
         const remove = button(T.remove, { className: "quiet", onClick: () => {
@@ -192,7 +194,7 @@ export function createWeekSetup({ api, doc = document, resizeImage, failed = () 
     }
     if (editing?.list === where) box.append(busyForm(list));
     else box.append(button(T.add, { id: `week-add-${where}`, onClick: () => {
-      editing = { list: where, index: -1, values: { day: "mon", start: "16:00", end: "17:00", label: "", kind: "activity" } };
+      editing = { list: where, index: -1, values: { day: "mon", start: "16:00", end: "17:00", label: "", kind: "activity", weeks: "both" } };
       draw(); doc.getElementById?.("week-f-day")?.focus?.();
     } }));
     return box;
@@ -203,12 +205,65 @@ export function createWeekSetup({ api, doc = document, resizeImage, failed = () 
     box.append(make(doc, "h3", { text: T.checkHeading, attrs: { id: "week-check-h", tabindex: "-1" } }), make(doc, "p", { text: T.checkIntro }));
     if (check.unclear) box.append(make(doc, "p", { className: "hint", text: `${T.unclear} ${check.unclear}` }));
     box.append(busyList(check.busy, "check"));
+    // a two-week timetable: which week is this one (owner's choice 1A, 18 Dec)
+    if (check.busy.some((b) => b.weeks === "A" || b.weeks === "B")) box.append(cyclePicker(checkWeek ?? data.weekNow, (w) => { checkWeek = w; draw(); doc.getElementById?.(`week-cycle-${w}`)?.focus?.(); }));
     const row = make(doc, "div", { className: "button-row" });
     row.append(
-      button(T.saveWeek, { className: "primary", id: "week-save", onClick: () => save({ busy: check.busy.map(({ id, ...b }) => b) }, () => { check = null; }) }),
+      button(T.saveWeek, { className: "primary", id: "week-save", onClick: () => save({ busy: check.busy.map(({ id, ...b }) => b), ...(checkWeek ? { thisWeek: checkWeek } : {}) }, () => { check = null; checkWeek = null; }) }),
       button(T.cancel, { onClick: () => { check = null; editing = null; draw(); } }),
     );
     box.append(row);
+    return box;
+  }
+
+  // ---------- Week A or B, and school holidays (owner's choices 1A, 3A, 18 Dec) ----------
+  function cyclePicker(current, choose) {
+    const set = make(doc, "fieldset", { className: "week-day week-cycle" });
+    set.append(make(doc, "legend", { text: T.cycleHeading }), make(doc, "p", { className: "hint", text: T.cycleHint }));
+    const chips = make(doc, "div", { className: "week-parts" });
+    for (const w of ["A", "B"]) {
+      const chip = button(T.thisWeek(w), { className: "chip", id: `week-cycle-${w}`, onClick: () => choose(w) });
+      chip.setAttribute("aria-pressed", current === w ? "true" : "false");
+      chips.append(chip);
+    }
+    set.append(chips);
+    if (!current) set.append(make(doc, "p", { className: "hint", text: T.cycleUnset }));
+    else set.append(make(doc, "p", { className: "hint", text: T.nextWeek(current === "A" ? "B" : "A") }));
+    return set;
+  }
+
+  function holidaysPart() {
+    const box = make(doc, "div", { className: "week-off" });
+    box.append(make(doc, "h3", { text: T.holidaysHeading }), make(doc, "p", { className: "hint", text: T.holidaysHint }));
+    if (!data.holidays.length) box.append(make(doc, "p", { className: "hint", text: T.holidaysNone }));
+    else {
+      const ul = make(doc, "ul", { className: "week-list" });
+      for (const h of data.holidays) {
+        const li = make(doc, "li");
+        const when = `${ukDateText(h.start)} to ${ukDateText(h.end)}`;
+        const remove = button(T.remove, { className: "quiet", onClick: () => save({ holidays: data.holidays.filter((x) => x !== h) }) });
+        remove.setAttribute("aria-label", `${T.remove} ${when}`);
+        li.append(make(doc, "span", { className: "week-item", text: h.label ? `${h.label}: ${when}` : when }), remove);
+        ul.append(li);
+      }
+      box.append(ul);
+    }
+    const form = make(doc, "form", { className: "week-form" });
+    const start = make(doc, "input", { attrs: { type: "date", id: "week-hol-start", required: "" } });
+    const end = make(doc, "input", { attrs: { type: "date", id: "week-hol-end", required: "" } });
+    const what = make(doc, "input", { attrs: { type: "text", id: "week-hol-what", maxlength: String(AVAILABILITY_LIMITS.label) } });
+    const problem = make(doc, "p", { className: "hint", attrs: { role: "status" } });
+    const times = make(doc, "div", { className: "week-times" });
+    times.append(field("week-hol-start", T.holidayFrom, start), field("week-hol-end", T.holidayTo, end));
+    form.append(times, field("week-hol-what", T.holidayWhat, what), problem, make(doc, "button", { className: "secondary", text: T.addHoliday, attrs: { type: "submit" } }));
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const ok = /^\d{4}-\d{2}-\d{2}$/.test(start.value) && /^\d{4}-\d{2}-\d{2}$/.test(end.value)
+        && end.value >= start.value && addDays(start.value, AVAILABILITY_LIMITS.holidayDays) >= end.value;
+      if (!ok) { problem.textContent = T.holidayWrong; end.focus(); return; }
+      save({ holidays: [...data.holidays, { start: start.value, end: end.value, ...(what.value.trim() ? { label: what.value.trim() } : {}) }] });
+    });
+    box.append(form);
     return box;
   }
 
@@ -278,7 +333,8 @@ export function createWeekSetup({ api, doc = document, resizeImage, failed = () 
     const parts = [make(doc, "p", { className: "hint", text: T.intro })];
     if (check) parts.push(checkPart());
     else parts.push(readPart(), make(doc, "h3", { text: T.busyHeading }), busyList(data.busy, "saved"));
-    parts.push(studyPart(), offPart(), status);
+    if (!check && data.twoWeeks) parts.push(cyclePicker(data.weekNow, (w) => save({ thisWeek: w }, () => doc.getElementById?.(`week-cycle-${w}`)?.focus?.())));
+    parts.push(studyPart(), offPart(), holidaysPart(), status);
     element.replaceChildren(...parts);
   }
 
@@ -291,5 +347,5 @@ export function createWeekSetup({ api, doc = document, resizeImage, failed = () 
   }
 
   draw();
-  return { element, load, clear() { data = null; note = ""; check = null; editing = null; pictures = []; words = ""; care = 0; draw(); } };
+  return { element, load, clear() { data = null; note = ""; check = null; checkWeek = null; editing = null; pictures = []; words = ""; care = 0; draw(); } };
 }
