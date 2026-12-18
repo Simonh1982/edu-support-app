@@ -115,7 +115,7 @@ function fakeTutor({ store, curriculum }) {
         // WP-153: a graph in each reply, so the chat screen checks one at phone width
         graphs: [{ type: 'hydrograph', title: 'A storm hydrograph', description: 'Discharge peaks about six hours after the heaviest rain.', hours: [0, 3, 6, 9, 12, 15, 18, 21, 24], discharge: [5, 6, 14, 30, 34, 24, 14, 8, 6], rainfall: [2, 12, 6, 0, 0, 0, 0, 0, 0] }] })),
       // WP-163: a review whose quotes are in the seeded draft (two pinned, one not found)
-      [MODELS.review]: () => JSON.stringify({ strengths: ['You give precise evidence: the date and the number of groynes.', 'Your paragraphs follow a clear order.'],
+      [MODELS.review]: (req) => JSON.stringify({ ...(/This is version 2/.test(req?.prompt ?? '') ? { since: { verdicts: [{ n: 1, verdict: 'addressed', why: 'You now say how far it worked, and for whom.' }, { n: 2, verdict: 'partly', why: 'You name the cost to the south but do not weigh it yet.' }, { n: 3, verdict: 'not-yet', why: 'Mappleton is still the only place.' }], changes: 'You added a closing judgement, which takes the draft to 49 words.' } } : {}), strengths: ['You give precise evidence: the date and the number of groynes.', 'Your paragraphs follow a clear order.'],
         improvements: [
           { title: 'Judge how far it worked', quote: 'the beach got wider', detail: 'This describes an effect; the question rewards a judgement on success.', action: 'Say how successful it was, and for whom.', ao: 'AO3' },
           { title: 'Weigh the costs', quote: 'eroded faster than before', detail: 'You note the cost to the south but leave it there.', action: 'Say whether that cost outweighs the benefit.', ao: null },
@@ -147,6 +147,10 @@ async function seed(call) {
   const draft = (await call('POST', new URL(`${BACKEND}/api/tasks/${ids[0]}/drafts`), { text: 'At Mappleton two rock groynes were built in 1991 to protect the village and the road.\n\nThe groynes trapped sand and the beach got wider. South of the groynes the cliffs eroded faster than before.' })).body?.draft;
   const reviewed = await call('POST', new URL(`${BACKEND}/api/tasks/${ids[0]}/drafts/${draft?.id}/review`));
   if (reviewed.status !== 200) throw new Error(`draft review seed failed: ${reviewed.status} ${JSON.stringify(reviewed.body)}`);
+  // WP-164: a revised version, compared with the first
+  const draft2 = (await call('POST', new URL(`${BACKEND}/api/tasks/${ids[0]}/drafts`), { text: 'At Mappleton two rock groynes were built in 1991 to protect the village and the road.\n\nThe groynes trapped sand and the beach got wider. South of the groynes the cliffs eroded faster than before. Overall the scheme worked for Mappleton but not for the coast to the south.' })).body?.draft;
+  const reviewed2 = await call('POST', new URL(`${BACKEND}/api/tasks/${ids[0]}/drafts/${draft2?.id}/review`));
+  if (!reviewed2.body?.feedback?.since) throw new Error(`revision review seed failed: ${reviewed2.status} ${JSON.stringify(reviewed2.body)}`);
   await call('PATCH', new URL(`${BACKEND}/api/tasks/${ids[0]}/plan`), { sections: { mainPoint: 'Management protected some towns but moved erosion south.' } });
   await call('POST', new URL(`${BACKEND}/api/notebook/notes`), { text: 'Mappleton: two rock groynes in 1991; erosion increased to the south.', taskId: ids[0] });
   return { taskId: ids[0], chatId: conv.id };
@@ -233,7 +237,15 @@ async function openScreen(page, screen, ids) {
   if (screen === 'menu') { await page.click('#menu-open'); }
   if (screen === 'all-tasks') await place('tasks');
   if (screen === 'chat') { await page.click('#menu-open'); await page.locator('.menu-item[data-kind="chat"]').first().click(); }
-  if (screen === 'task' || screen === 'draft-pinned') { await place('tasks'); await page.locator('.task-card:not(.project-card)').first().click(); }
+  if (screen === 'task' || screen === 'draft-pinned' || screen === 'draft-since') { await place('tasks'); await page.locator('.task-card:not(.project-card)').first().click(); }
+  if (screen === 'draft-since') {
+    // WP-164: the revised draft's feedback, starting with the verdicts on the earlier improvements
+    await page.waitForSelector('#task-panel-drafts:not([hidden])');
+    await page.click('#task-panel-drafts-label');
+    await page.waitForSelector('#task-panel-drafts-body .draft-item');
+    await page.getByText('Show the feedback', { exact: true }).first().click();
+    await page.locator('.feedback-since').first().scrollIntoViewIfNeeded();
+  }
   if (screen === 'draft-pinned') {
     // WP-163: the reviewed draft with its improvements pinned to his words
     await page.waitForSelector('#task-panel-drafts:not([hidden])');
@@ -337,7 +349,7 @@ const SETTINGS = {
   largest: { textSize: 'largest', lineSpacing: 'wider', paragraphSpacing: 'wider', font: 'dyslexia-friendly' },
   'dark-high': { theme: 'dark', contrast: 'high' },
 };
-const SCREENS = ['home', 'menu', 'all-tasks', 'chat', 'task', 'draft-pinned', 'project', 'project-form', 'learn-unit', 'learn-revise', 'quiz', 'quiz-result', 'exam', 'exam-result', 'exam-picture', 'flashcards', 'notebook', 'files', 'settings'];
+const SCREENS = ['home', 'menu', 'all-tasks', 'chat', 'task', 'draft-pinned', 'draft-since', 'project', 'project-form', 'learn-unit', 'learn-revise', 'quiz', 'quiz-result', 'exam', 'exam-result', 'exam-picture', 'flashcards', 'notebook', 'files', 'settings'];
 
 async function main() {
   const report = { phone: [], errors: [], keyboard: null, motion: null, shared: null };

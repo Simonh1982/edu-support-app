@@ -24,7 +24,7 @@ import { topicExtract } from '../curriculum.js';
 
 const ITEM_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/;
 
-export const DRAFT_LIMITS = Object.freeze({ text: 60_000, title: 80, items: 8, strengths: 4, quote: 200, itemTitle: 80, itemText: 1200, strength: 600, illustration: 1500, pasteMatches: 5, files: 10 });
+export const DRAFT_LIMITS = Object.freeze({ text: 60_000, title: 80, items: 8, strengths: 4, quote: 200, why: 300, changes: 600, itemTitle: 80, itemText: 1200, strength: 600, illustration: 1500, pasteMatches: 5, files: 10 });
 export const REVIEW_FEATURE = 'review';
 export const REVIEW_TIMEOUT_MS = 120_000;
 export const DRAFT_MESSAGES = Object.freeze({
@@ -110,17 +110,27 @@ export async function listFeedback(store, taskId) {
 }
 
 /** A draft for the screen: no text, just what it is (the text is opened with GET /api/item). */
-export function draftView(d, feedback = []) {
+export function draftView(d, feedback = [], wordLimit = null) {
   const mine = feedback.filter((f) => f.draftId === d.id).at(-1);
   return {
-    id: d.id, taskId: d.taskId, version: d.version, title: d.title, wordCount: d.wordCount ?? null, sourceUpload: d.sourceUpload ?? null,
+    id: d.id, taskId: d.taskId, version: d.version, title: d.title, wordCount: d.wordCount ?? null, wordLimit: Number.isInteger(wordLimit) ? wordLimit : null, sourceUpload: d.sourceUpload ?? null,
     files: Array.isArray(d.uploadIds) ? d.uploadIds.length : 0, state: d.state ?? (d.text?.value ? 'ready' : 'reading'), failureReason: d.failureReason ?? null,
     createdAt: d.createdAt, reviewed: Boolean(mine), feedbackId: mine?.id ?? null,
   };
 }
 
+// WP-164/166: counts only, for the owner (A-040 §5)
+const verdictCounts = (since) => (since ? { compared: since.fromVersion, addressed: since.verdicts.filter((v) => v.verdict === 'addressed').length, partly: since.verdicts.filter((v) => v.verdict === 'partly').length, notYet: since.verdicts.filter((v) => v.verdict === 'not-yet').length } : {});
 const strengthsOf = (f) => (Array.isArray(f.strengths) ? f.strengths.map((x) => x?.value).filter(Boolean) : (f.strength?.value ? [f.strength.value] : []));
 const itemView = (i) => ({ id: i.id, priority: i.priority, title: i.title, quote: i.quote?.value ?? null, detail: i.detail?.value ?? '', action: i.action?.value ?? '', ao: i.ao ?? null });
+
+// WP-164 (A-040 §3): the verdicts on the earlier version's improvements, for the screen
+const sinceView = (x) => (x && Array.isArray(x.verdicts) ? {
+  fromVersion: x.fromVersion ?? null,
+  fromWords: Number.isInteger(x.fromWords) ? x.fromWords : null,
+  verdicts: x.verdicts.map((v) => ({ itemId: v.itemId ?? null, n: v.n, title: v.title ?? '', verdict: v.verdict, why: v.why?.value ?? '' })),
+  changes: x.changes?.value ?? null,
+} : null);
 
 /** A review for the screen: its strength, improvements (title, detail, action, AO), illustration and paste matches. */
 export function feedbackView(f) {
@@ -132,6 +142,9 @@ export function feedbackView(f) {
     illustration: f.illustration?.value ?? null,
     message: f.message ?? null,
     pasteMatches: f.pasteMatches ?? [],
+    wordCount: Number.isInteger(f.wordCount) ? f.wordCount : null,
+    wordLimit: Number.isInteger(f.wordLimit) ? f.wordLimit : null,
+    since: sinceView(f.since),
     createdAt: f.createdAt,
   };
 }
@@ -269,8 +282,40 @@ export function reviewScale(words) {
   return { strengths: row.strengths, items: row.items };
 }
 
+const fmt = (n) => n.toLocaleString('en-GB');
+
+/** WP-164 (A-040 §3): the code's comparison of the count with the task's limit, for the model. */
+export function limitLine(words, limit) {
+  if (words === limit) return `The task's word limit is ${fmt(limit)}, so it is exactly at the limit.`;
+  return `The task's word limit is ${fmt(limit)}, so it is ${fmt(Math.abs(words - limit))} words ${words > limit ? 'over' : 'under'}.`;
+}
+
+/**
+ * WP-164 (A-040 §3; owner's choices 1A, 2A, 4A): the instruction for comparing a revision with the
+ * earlier reviewed version: its improvements in full, a verdict on each, an optional comment on what
+ * changed, and no repeats. earlier: the earlier feedback record; earlierWords: its draft's count.
+ */
+export function revisionInstruction({ version, earlier, earlierWords = null, hasEarlierText = false }) {
+  const items = (earlier?.items ?? []).map((i, k) => [
+    `${k + 1}. ${i.title}`,
+    i.quote?.value ? `   Where: "${tagSafe(i.quote.value)}"` : '',
+    `   ${i.detail?.value ?? ''}`,
+    i.action?.value ? `   Try this: ${i.action.value}` : '',
+  ].filter(Boolean).join('\n'));
+  return [
+    `This is version ${version}, a revision of version ${earlier.version}${hasEarlierText ? ' (given in <learner_earlier_draft>)' : ''}.`,
+    Number.isInteger(earlierWords) ? `Version ${earlier.version} was ${earlierWords} words (counted by the app).` : '',
+    `The improvements suggested for version ${earlier.version} were:`,
+    ...items,
+    'For each of these, judge the new draft and give a verdict: "addressed", "partly" or "not-yet", with one line on why.',
+    'Where it is sensible, add one or two sentences on what changed between the versions (for example, that a tightened',
+    'conclusion has brought it within the word limit), using the app\'s word counts. Describe his changes; never suggest wording.',
+    'Do not repeat any of these as a new improvement: the new improvements cover other things.',
+  ].filter(Boolean).join('\n');
+}
+
 /** The review's instruction for a draft of this many words (A-042: the amount scales with length). */
-export function reviewInstruction(words) {
+export function reviewInstruction(words, { limit = null } = {}) {
   const { strengths, items } = reviewScale(words);
   const say = (n, one, many) => (n === 1 ? one : `${n} ${many}`);
   return [
@@ -278,6 +323,7 @@ export function reviewInstruction(words) {
     'and any mark scheme or word count in <task>. If <learner_plan> is given, say briefly where the draft follows the plan or',
     'leaves something out. Ignore spelling, punctuation and grammar.',
     `The draft is ${words} words (counted by the app; use this figure, never your own count).`,
+    ...(Number.isInteger(limit) && limit > 0 ? [limitLine(words, limit)] : []),
     `Give ${say(strengths, 'one specific strength', 'specific strengths, each about a different part or quality of the draft')},`,
     `then up to ${items} improvements, the most important first; give fewer if fewer are worth making. For each: a short title;`,
     'a quote of no more than eight of their words, copied exactly from the draft, showing where it applies; what the problem',
@@ -295,8 +341,13 @@ export const REVIEW_CONTRACT = 'Reply with a single JSON object and nothing else
   + '[{"title": "…", "quote": "up to eight of their words, exactly as written", "detail": "…", "action": "…", "ao": "AO2 or null"}], '
   + '"illustration": "… or null", "taskSpecific": true}';
 
+/** WP-164: the contract when a revision is compared with an earlier version. */
+export const REVISION_CONTRACT = REVIEW_CONTRACT.replace('"taskSpecific": true}', '"since": {"verdicts": [{"n": 1, "verdict": "addressed or partly or not-yet", '
+  + '"why": "…"}], "changes": "… or null"}, "taskSpecific": true}');
+export const VERDICTS = Object.freeze(['addressed', 'partly', 'not-yet']);
+
 /** A usable review from the model's reply, or null. Up to `items` improvements and `strengths` strengths, each trimmed. */
-export function parseReview(text, { items: maxItems = DRAFT_LIMITS.items, strengths: maxStrengths = DRAFT_LIMITS.strengths } = {}) {
+export function parseReview(text, { items: maxItems = DRAFT_LIMITS.items, strengths: maxStrengths = DRAFT_LIMITS.strengths, earlier = 0 } = {}) {
   const raw = parseJsonReply(text);
   if (!raw || !Array.isArray(raw.improvements)) return null;
   const str = (v, max) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : '');
@@ -307,7 +358,18 @@ export function parseReview(text, { items: maxItems = DRAFT_LIMITS.items, streng
   const given = Array.isArray(raw.strengths) ? raw.strengths : [raw.strength];
   const strengths = given.map((x) => str(x, DRAFT_LIMITS.strength)).filter(Boolean).slice(0, Math.min(maxStrengths, DRAFT_LIMITS.strengths));
   if (!items.length && !strengths.length) return null;
-  return { strengths, items, illustration: str(raw.illustration, DRAFT_LIMITS.illustration) || null };
+  // WP-164: one verdict per earlier improvement (by number), with one line on why
+  let since = null;
+  if (earlier > 0 && raw.since && typeof raw.since === 'object') {
+    const seen = new Set();
+    const verdicts = (Array.isArray(raw.since.verdicts) ? raw.since.verdicts : [])
+      .map((v) => ({ n: Number(v?.n), verdict: VERDICTS.includes(v?.verdict) ? v.verdict : null, why: str(v?.why, DRAFT_LIMITS.why) }))
+      .filter((v) => Number.isInteger(v.n) && v.n >= 1 && v.n <= earlier && v.verdict && !seen.has(v.n) && seen.add(v.n))
+      .sort((a, b) => a.n - b.n);
+    const changes = str(raw.since.changes, DRAFT_LIMITS.changes) || null;
+    if (verdicts.length || changes) since = { verdicts, changes };
+  }
+  return { strengths, items, illustration: str(raw.illustration, DRAFT_LIMITS.illustration) || null, since };
 }
 
 /** The review as one text, for the safety check and the AI turn record. */
@@ -317,6 +379,8 @@ export function reviewText(r) {
     ...strengths.map((x) => `Strength: ${x}`),
     ...r.items.map((i, n) => `${n + 1}. ${i.title}${i.quote ? `\nWhere: "${i.quote}"` : ''}\n${i.detail}${i.action ? `\nTry this: ${i.action}` : ''}`),
     r.illustration ? `Illustration: ${r.illustration}` : '',
+    ...(r.since?.verdicts ?? []).map((v) => `Earlier point ${v.n}: ${v.verdict}${v.why ? `. ${v.why}` : ''}`),
+    r.since?.changes ? `What changed: ${r.since.changes}` : '',
   ].filter(Boolean).join('\n\n');
 }
 
@@ -405,18 +469,22 @@ export async function reviewDraft(store, taskId, draftId, ctx = {}) {
   const settings = await loadProfileSettings({ storageDir: store.dir });
   const curriculum = ctx.curriculum ?? null;
   const extracts = curriculum ? (task.topicIds ?? []).slice(0, 3).map((t) => topicExtract(curriculum, t)).filter(Boolean) : [];
-  const earlier = (await listFeedback(store, task.id)).filter((f) => f.version < draft.version).at(-1);
-  const revision = earlier?.items?.length
-    ? `This is version ${draft.version}. The improvements suggested for version ${earlier.version} were: ${earlier.items.map((i) => i.title).join('; ')}. Say briefly which of these this version has addressed.`
-    : '';
+  // WP-164 (choice 2A): compared with the latest earlier version that was reviewed, both drafts in full (1A)
+  const earlier = (await listFeedback(store, task.id)).filter((f) => f.version < draft.version && f.outcome === 'reviewed' && f.items?.length).at(-1) ?? null;
+  const earlierStored = earlier ? await store.read(draftPath(task.id, earlier.draftId)) : null;
+  const earlierText = earlierStored && !earlierStored.deletedAt && earlierStored.text?.value ? earlierStored.text.value : '';
+  const earlierWords = earlierText ? wordCount(earlierText) : (Number.isInteger(earlier?.wordCount) ? earlier.wordCount : null);
+  const limit = Number.isInteger(task.wordCount) && task.wordCount > 0 ? task.wordCount : null;
+  const revision = earlier ? revisionInstruction({ version: draft.version, earlier, earlierWords, hasEarlierText: Boolean(earlierText) }) : '';
   const words = Number.isInteger(draft.wordCount) ? draft.wordCount : wordCount(draft.text.value);
-  const scale = reviewScale(words);
+  const scale = { ...reviewScale(words), earlier: earlier?.items?.length ?? 0 };
   const ask = async (extra = '') => {
     const took = ctx.aiCeiling ? ctx.aiCeiling.take() : { ok: true };
     if (!took.ok) throw new DomainError(429, took.message || DRAFT_MESSAGES.failed);
     const { system, prompt } = await buildRequest({
       route: 'review', settings, task: taskForPrompt(task), curriculum: extracts, plan: planForTutor(await readPlan(store, task.id)),
-      draft: draft.text.value, instruction: [reviewInstruction(words), revision, extra].filter(Boolean).join('\n'), contract: REVIEW_CONTRACT,
+      draft: draft.text.value, earlierDraft: earlierText || undefined,
+      instruction: [reviewInstruction(words, { limit }), revision, extra].filter(Boolean).join('\n'), contract: earlier ? REVISION_CONTRACT : REVIEW_CONTRACT,
     });
     let reply;
     try {
@@ -450,6 +518,12 @@ export async function reviewDraft(store, taskId, draftId, ctx = {}) {
     outcome: fallback ? 'held-back' : 'reviewed',
     strengths: fallback ? [] : chosen.parsed.strengths.map((value) => ({ value, author: 'ai' })),
     wordCount: words,
+    wordLimit: limit,
+    since: fallback || !earlier || !chosen.parsed.since ? null : {
+      fromVersion: earlier.version, fromFeedbackId: earlier.id, fromWords: earlierWords,
+      verdicts: chosen.parsed.since.verdicts.map((v) => ({ itemId: earlier.items[v.n - 1]?.id ?? null, n: v.n, title: earlier.items[v.n - 1]?.title ?? '', verdict: v.verdict, why: v.why ? { value: v.why, author: 'ai' } : null })),
+      changes: chosen.parsed.since.changes ? { value: chosen.parsed.since.changes, author: 'ai' } : null,
+    },
     items: fallback ? [] : chosen.parsed.items.map(item),
     illustration: fallback || !chosen.parsed.illustration ? null : { value: chosen.parsed.illustration, author: 'ai' },
     message: fallback ? FALLBACK_REPLIES.review : null,
@@ -466,7 +540,7 @@ export async function reviewDraft(store, taskId, draftId, ctx = {}) {
   }
   await store.logEvent('draft.reviewed', {
     createdBy: 'learner', links: { taskId: task.id, draftId: draft.id, feedbackId: feedback.id },
-    payload: { version: draft.version, words, strengths: feedback.strengths.length, items: feedback.items.length, pinned: pinQuotes(draft.text.value, feedback.items.map(itemView)).length, pasteMatches: matches.length, checkResult: checked.checkResult },
+    payload: { version: draft.version, words, strengths: feedback.strengths.length, items: feedback.items.length, pinned: pinQuotes(draft.text.value, feedback.items.map(itemView)).length, ...verdictCounts(feedback.since), pasteMatches: matches.length, checkResult: checked.checkResult },
   });
   log.log(`[review] draft ${draft.version}: ${feedback.items.length} improvements, ${matches.length} close to AI text, check ${checked.checkResult}`);
   return { feedback: feedbackView(feedback) };
@@ -500,10 +574,12 @@ async function reviewedDraft(store, taskId, draftId) {
 
 /** His draft's text with the latest review's marks: { draft, text, marks: [{ n, itemId, start, end }], feedback }. */
 export async function markedDraft(store, taskId, draftId) {
-  const { draft, feedback } = await reviewedDraft(store, taskId, draftId);
-  return { draft: draftView(draft), text: draft.text.value, marks: feedback ? pinQuotes(draft.text.value, feedback.items) : [], feedback };
+  const { task, draft, feedback } = await reviewedDraft(store, taskId, draftId);
+  return { draft: draftView(draft, [], task.wordCount), text: draft.text.value, marks: feedback ? pinQuotes(draft.text.value, feedback.items) : [], feedback };
 }
 
+const VERDICT_WORDS = Object.freeze({ addressed: 'Addressed', partly: 'Partly', 'not-yet': 'Not yet' });
+const sinceText = (x) => [`Since draft ${x.fromVersion}`, ...x.verdicts.map((v) => `• ${v.title}: ${VERDICT_WORDS[v.verdict] ?? v.verdict}.${v.why ? ` ${v.why}` : ''}`), x.changes ? `What changed: ${x.changes}` : ''].filter(Boolean).join('\n');
 const commentText = (i, n) => [`${n}. ${i.ao ? `${i.title} (${i.ao})` : i.title}`, i.detail, i.action ? `Try this: ${i.action}` : ''].filter(Boolean).join('\n');
 
 /**
@@ -520,6 +596,7 @@ export async function draftDocx(store, taskId, draftId, { now = new Date() } = {
   const add = (body) => { const id = comments.length; comments.push({ id, author: 'Tutor', initials: 'T', date, text: body }); return id; };
   if (feedback?.strengths?.length) titleComments.push(add(`What's working\n${feedback.strengths.map((x) => `• ${x}`).join('\n')}`));
   if (feedback?.message) titleComments.push(add(feedback.message));
+  if (feedback?.since) titleComments.push(add(sinceText(feedback.since)));
   const marks = feedback ? pinQuotes(text, feedback.items) : [];
   const markOf = new Map(marks.map((m) => [m.n, { ...m, id: add(commentText(feedback.items[m.n - 1], m.n)) }]));
   (feedback?.items ?? []).forEach((i, k) => { if (!markOf.has(k + 1)) titleComments.push(add(commentText(i, k + 1))); });

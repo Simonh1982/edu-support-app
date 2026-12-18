@@ -118,7 +118,27 @@ export function feedbackCard(doc, feedback, { headingLevel = "h3", id = null, pi
   const box = make(doc, "section", { className: "feedback-card", attrs: id ? { "aria-labelledby": `${id}-h` } : {} });
   if (!parts) return box;
   box.append(make(doc, headingLevel, { text: parts.heading, attrs: id ? { id: `${id}-h` } : {} }));
+  if (parts.words) box.append(make(doc, "p", { className: "hint feedback-words", text: parts.words }));
   if (parts.message) box.append(make(doc, "p", { text: parts.message }));
+  // WP-164 (choice 3A): what happened to the earlier version's improvements, first
+  if (parts.since && (parts.since.verdicts.length || parts.since.changes)) {
+    const since = make(doc, "div", { className: "feedback-since" });
+    since.append(make(doc, "p", { className: "card-sub", text: parts.since.heading }));
+    if (parts.since.verdicts.length) {
+      const ul = make(doc, "ul");
+      for (const v of parts.since.verdicts) {
+        const li = make(doc, "li");
+        const top = make(doc, "p");
+        top.append(make(doc, "span", { className: "verdict", text: v.label, attrs: { "data-verdict": v.verdict } }), make(doc, "span", { className: "feedback-title", text: ` ${v.title}` }));
+        li.append(top);
+        if (v.why) li.append(make(doc, "p", { text: v.why }));
+        ul.append(li);
+      }
+      since.append(ul);
+    }
+    if (parts.since.changes) since.append(make(doc, "p", { className: "card-sub", text: DRAFT_TEXT.changes }), make(doc, "p", { text: parts.since.changes }));
+    box.append(since);
+  }
   if (parts.strengths.length) {
     box.append(make(doc, "p", { className: "card-sub", text: DRAFT_TEXT.strength }));
     if (parts.strengths.length === 1) box.append(make(doc, "p", { text: parts.strengths[0] }));
