@@ -15,6 +15,54 @@ const ukDateText = (iso) => {
   return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 };
 
+function fields(doc) {
+  return {
+    field(id, label, control) {
+      const row = make(doc, "div", { className: "settings-field" });
+      row.append(make(doc, "label", { text: label, attrs: { for: id } }), control);
+      return row;
+    },
+    select(id, options, value) {
+      const box = make(doc, "select", { attrs: { id } });
+      for (const [v, text] of options) {
+        const o = make(doc, "option", { text, attrs: { value: String(v) } });
+        if (String(v) === String(value)) o.setAttribute("selected", "");
+        box.append(o);
+      }
+      box.value = String(value);
+      return box;
+    },
+  };
+}
+
+/** The form for one busy time (Settings, and My week's dialog). onSave gets { day, start, end, label, kind, weeks }. */
+export function busyTimeForm({ doc, values: v, onSave, onCancel, id = "week-f" }) {
+  const { field, select } = fields(doc);
+  const form = make(doc, "form", { className: "week-form" });
+  const day = select(`${id}-day`, DAYS.map((d) => [d, DAY_NAMES[d]]), v.day);
+  const start = make(doc, "input", { attrs: { type: "time", id: `${id}-start`, value: v.start, step: "300" } });
+  const end = make(doc, "input", { attrs: { type: "time", id: `${id}-end`, value: v.end, step: "300" } });
+  const label = make(doc, "input", { attrs: { type: "text", id: `${id}-label`, maxlength: String(AVAILABILITY_LIMITS.label), value: v.label } });
+  const kind = select(`${id}-kind`, BUSY_KINDS.map((k) => [k, BUSY_KIND_NAMES[k]]), v.kind);
+  const weeks = select(`${id}-weeks`, WEEKS.map((w) => [w, WEEK_NAMES[w]]), v.weeks ?? "both");
+  const problem = make(doc, "p", { className: "hint", attrs: { role: "status" } });
+  const times = make(doc, "div", { className: "week-times" });
+  times.append(field(`${id}-start`, T.from, start), field(`${id}-end`, T.to, end));
+  const row = make(doc, "div", { className: "button-row" });
+  const cancel = make(doc, "button", { className: "secondary", text: T.cancel, attrs: { type: "button" } });
+  cancel.addEventListener("click", onCancel);
+  row.append(make(doc, "button", { className: "primary", text: T.save, attrs: { type: "submit" } }), cancel);
+  form.append(field(`${id}-day`, T.day, day), times, field(`${id}-label`, T.what, label), field(`${id}-kind`, T.kind, kind), field(`${id}-weeks`, T.weeks, weeks), problem, row);
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const next = { day: day.value, start: start.value, end: end.value, label: label.value.trim(), kind: kind.value, weeks: weeks.value };
+    if (!next.label) { problem.textContent = T.labelMissing; label.focus(); return; }
+    if (!(minutes(next.end) > minutes(next.start))) { problem.textContent = T.timesWrong; end.focus(); return; }
+    onSave(next);
+  });
+  return form;
+}
+
 /**
  * Returns { element, load(), clear() }. api: { getAvailability(), updateAvailability(body),
  * readWeek(body) }. resizeImage: the capture screen's (A-002). failed(result): error wording.
@@ -39,21 +87,7 @@ export function createWeekSetup({ api, doc = document, resizeImage, failed = () 
     if (onClick) b.addEventListener("click", onClick);
     return b;
   };
-  const field = (id, label, control) => {
-    const row = make(doc, "div", { className: "settings-field" });
-    row.append(make(doc, "label", { text: label, attrs: { for: id } }), control);
-    return row;
-  };
-  const select = (id, options, value) => {
-    const box = make(doc, "select", { attrs: { id } });
-    for (const [v, text] of options) {
-      const o = make(doc, "option", { text, attrs: { value: String(v) } });
-      if (String(v) === String(value)) o.setAttribute("selected", "");
-      box.append(o);
-    }
-    box.value = String(value);
-    return box;
-  };
+  const { field, select } = fields(doc);
 
   function save(changes, then) {
     status.textContent = T.saving;
@@ -140,33 +174,18 @@ export function createWeekSetup({ api, doc = document, resizeImage, failed = () 
 
   // ---------- busy times ----------
   function busyForm(list) {
-    const v = editing.values;
-    const form = make(doc, "form", { className: "week-form" });
-    const day = select("week-f-day", DAYS.map((d) => [d, DAY_NAMES[d]]), v.day);
-    const start = make(doc, "input", { attrs: { type: "time", id: "week-f-start", value: v.start, step: "300" } });
-    const end = make(doc, "input", { attrs: { type: "time", id: "week-f-end", value: v.end, step: "300" } });
-    const label = make(doc, "input", { attrs: { type: "text", id: "week-f-label", maxlength: String(AVAILABILITY_LIMITS.label), value: v.label } });
-    const kind = select("week-f-kind", BUSY_KINDS.map((k) => [k, BUSY_KIND_NAMES[k]]), v.kind);
-    const weeks = select("week-f-weeks", WEEKS.map((w) => [w, WEEK_NAMES[w]]), v.weeks ?? "both");
-    const problem = make(doc, "p", { className: "hint", attrs: { role: "status" } });
-    const times = make(doc, "div", { className: "week-times" });
-    times.append(field("week-f-start", T.from, start), field("week-f-end", T.to, end));
-    const row = make(doc, "div", { className: "button-row" });
-    row.append(make(doc, "button", { className: "primary", text: T.save, attrs: { type: "submit" } }), button(T.cancel, { onClick: () => { editing = null; draw(); } }));
-    form.append(field("week-f-day", T.day, day), times, field("week-f-label", T.what, label), field("week-f-kind", T.kind, kind), field("week-f-weeks", T.weeks, weeks), problem, row);
-    form.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const next = { day: day.value, start: start.value, end: end.value, label: label.value.trim(), kind: kind.value, weeks: weeks.value };
-      if (!next.label) { problem.textContent = T.labelMissing; label.focus(); return; }
-      if (!(minutes(next.end) > minutes(next.start))) { problem.textContent = T.timesWrong; end.focus(); return; }
-      const items = [...list];
-      if (editing.index >= 0) items[editing.index] = next; else items.push(next);
-      const where = editing.list;
-      editing = null;
-      if (where === "check") { check.busy = items; draw(); return; }
-      save({ busy: items.map(({ id, ...b }) => b) });
+    return busyTimeForm({
+      doc, values: editing.values,
+      onCancel: () => { editing = null; draw(); },
+      onSave: (next) => {
+        const items = [...list];
+        if (editing.index >= 0) items[editing.index] = next; else items.push(next);
+        const where = editing.list;
+        editing = null;
+        if (where === "check") { check.busy = items; draw(); return; }
+        save({ busy: items.map(({ id, ...b }) => b) });
+      },
     });
-    return form;
   }
 
   function busyList(list, where) {

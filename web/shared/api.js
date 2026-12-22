@@ -165,6 +165,10 @@ export function createApi({
     mockTopics: (taskId, qualId = null) => call(`api/revision/mocks/${encodeURIComponent(taskId)}${qualId ? `?qual=${encodeURIComponent(qualId)}` : ""}`),
     answerExam: (id, body) => call(`api/exams/${encodeURIComponent(id)}/answer`, { method: "POST", body, timeout: summaryTimeoutMs }),
     getSettings: () => call("api/settings"),
+    // WP-170 (A-044): his study plan, one change to a session, and Catch up
+    getStudyPlan: () => call("api/plan"),
+    changeSession: (id, body) => call(`api/plan/sessions/${encodeURIComponent(id)}`, { method: "PATCH", body }),
+    catchUp: () => call("api/plan/catch-up", { method: "POST", body: {} }),
     // WP-168 (A-044 §9): his availability; Read my week waits for the tutor to read the pictures
     getAvailability: () => call("api/availability"),
     updateAvailability: (body) => call("api/availability", { method: "PATCH", body }),

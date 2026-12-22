@@ -88,7 +88,7 @@ test('snapshot of an empty or missing clone is valid and empty', async () => {
   const dir = path.join(os.tmpdir(), 'snapshot-missing-folder-test');
   const snap = await buildSnapshot({ dir });
   assert.deepEqual(snap.learner, {
-    appName: null, upcoming: [], planStatus: null, nextSession: null,
+    appName: null, upcoming: [], planStatus: null, nextSession: null, plan: null,
     settings: { accessibility: {}, presentation: {}, units: {} }, recent: [], notebook: [], menu: { subjects: [], chats: [], tasks: [], topics: [] }, projects: [], inboxPending: 0,
   });
   assert.deepEqual(snap.parent, { appName: null, upcoming: [], planStatus: null, shared: [] });

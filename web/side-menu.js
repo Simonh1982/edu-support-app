@@ -24,7 +24,7 @@ function icon(doc, name) {
 
 /**
  * root: the menu's <nav>. onOpen(kind, id) opens a chat, task or topic; onNewChat(); onPlace(place)
- * for today | tasks | learn | notebook; onFoot(kind) for files | settings | sign-out; onDelete(kind,
+ * for today | tasks | learn | notebook; onFoot(kind) for week | files | settings | sign-out; onDelete(kind,
  * id, title, opener) asks before deleting a chat or task. Returns { setMenu, setCurrent, setPlace,
  * setAppName, render, state }.
  */
@@ -123,7 +123,7 @@ export function createSideMenu({ doc = document, root, onOpen = () => {}, onNewC
     const body = make(doc, "div", { className: "menu-body" });
     body.append(...lists());
     const foot = make(doc, "div", { className: "menu-foot" });
-    for (const [kind, label] of [["files", MENU_TEXT.files], ["settings", MENU_TEXT.settings], ["sign-out", MENU_TEXT.signOut]]) {
+    for (const [kind, label] of [["week", MENU_TEXT.week], ["files", MENU_TEXT.files], ["settings", MENU_TEXT.settings], ["sign-out", MENU_TEXT.signOut]]) {
       const b = make(doc, "button", { className: "menu-foot-item", text: label, attrs: { type: "button" } });
       b.dataset.foot = kind;
       b.addEventListener("click", () => onFoot(kind));

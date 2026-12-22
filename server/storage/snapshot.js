@@ -9,6 +9,7 @@ import { canReadItem } from '../auth.js';
 import { ITEM_ID_PATTERN } from './items.js';
 import { buildMenu, folderReader, MENU_LIMITS } from '../domain/menu.js';
 import { projectsForSnapshot } from '../domain/projects.js';
+import { snapshotPlan } from '../domain/planner.js';
 
 export const UPCOMING_LIMIT = 20;
 export const RECENT_LIMIT = 10;
@@ -162,6 +163,16 @@ function unitSettings(curriculum) {
   return out;
 }
 
+// WP-170 (A-044 §12): his plan while the tutor rests; null until the topics have loaded
+async function planFor(dir, curriculum, now) {
+  if (!curriculum?.topics) return null;
+  try {
+    return await snapshotPlan(folderReader(dir), { curriculum, now, log: { log() {}, warn() {}, error() {} } });
+  } catch {
+    return null; // never fatal, like the menu and projects
+  }
+}
+
 async function projectsFor(dir, curriculum) {
   try {
     return await projectsForSnapshot({ dir, read: (rel) => readJson(dir, rel) }, curriculum);
@@ -217,13 +228,15 @@ export async function buildSnapshot({ dir, now = new Date(), curriculum = null }
     .sort(byNewest('sharedAt'))
     .slice(0, SHARED_LIMIT);
 
+  const plan = await planFor(dir, curriculum, now);
   return {
     generatedAt: ukIso(now),
     learner: {
       appName,
       upcoming,
-      planStatus: null,
-      nextSession: null,
+      planStatus: plan?.status ?? null,
+      nextSession: plan?.next ? { date: plan.next.date, part: plan.next.part, length: plan.next.length, title: plan.next.title, what: plan.next.what } : null,
+      plan,
       // WP-120 (A-005; blueprint §4): his selected and current units per subject (never in the parent section)
       settings: { accessibility, presentation, units: unitSettings(curriculum) },
       recent,
