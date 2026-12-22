@@ -14,7 +14,8 @@ export const PLAN_RULES = Object.freeze({
   extraWords: 1000, // another drafting session for each of these words over the first
   extraMax: 6,
   statusDays: 7, // missed sessions count towards his status for this long
-  overdueDays: 21, // overdue work older than this no longer counts in his status, and Catch up leaves it
+  urgentDays: 2, // work due within this many days goes ahead of overdue work
+  overdueDays: 21, // overdue work older than this is left out of the plan and his status
   historyDays: 60,
 });
 
@@ -30,7 +31,7 @@ const SMALL_STEPS = Object.freeze({ 'not-started': ['start', 'finish'], reviewin
 export const STEP_TEXT = Object.freeze({
   understand: 'understand the task and start your research', research: 'research', plan: 'plan your answer',
   draft: 'work on your draft', make: 'work on the main part', check: 'check and improve it',
-  start: 'make a start', finish: 'finish it and hand it in',
+  start: 'make a start', carry: 'carry on with it', finish: 'finish it and hand it in',
 });
 const BIG_KINDS = new Set(['coursework', 'assignment']);
 const BIG_TYPES = new Set(['essay', 'report', 'investigation', 'presentation', 'performance', 'script', 'composition', 'production', 'portfolio', 'project']);
@@ -110,7 +111,9 @@ export function buildPlan({ today, nowMinutes = 0, availability, tasks = [], rev
     if (s.date < today) return false;
     if (s.ticked || s.state === 'done') return true;
     if (s.state === 'gone') return false;
-    if (s.taskId && (!open.has(s.taskId) || !(open.get(s.taskId).deadline >= s.date))) return false;
+    // an overdue task's sessions are all after its deadline, so only one still to come can rule a day out
+    const due = s.taskId ? open.get(s.taskId)?.deadline : null;
+    if (s.taskId && (!due || (due >= today && due < s.date))) return false;
     if (s.mockId && !mockIds.has(s.mockId)) return false;
     // today's session whose part of the day has gone: he may still do it late, so it isn't planned again
     if (s.date === today && !roomToday.has(s.part)) return !(availability.blocked ?? []).some((b) => b.date === today);
@@ -184,9 +187,15 @@ export function buildPlan({ today, nowMinutes = 0, availability, tasks = [], rev
     chunks.forEach((size, i) => {
       const at = Math.min(dates.length - 1, Math.floor((i * dates.length) / chunks.length));
       const order = [...dates.slice(at), ...dates.slice(0, at).reverse()];
-      const tryAll = (k, opts) => order.some((d) => put(d, item, k, { ...opts, catchUp }));
-      if (tryAll(size, {})) { done += size; return; }
-      for (let k = 0; k < size; k += 1) if (tryAll(1, {}) || (extra && tryAll(1, { extra: true }))) done += 1;
+      // side by side where both fit; otherwise a day with room for one takes one, and the next day the other
+      let left = size;
+      for (const opts of extra ? [{}, { extra: true }] : [{}]) {
+        for (const d of order) {
+          for (let k = left; k > 0; k -= 1) if (put(d, item, k, { ...opts, catchUp })) { left -= k; break; }
+          if (!left) break;
+        }
+      }
+      done += size - left;
     });
     return done;
   };
@@ -209,19 +218,23 @@ export function buildPlan({ today, nowMinutes = 0, availability, tasks = [], rev
     if (late) {
       const broughtBack = catchUpAt && t.deadline <= catchUpAt && today <= addDays(catchUpAt, R.catchUpDays) && t.deadline >= addDays(catchUpAt, -R.overdueDays);
       // much older work no longer counts against him: it stays on his task list only
-      if (!broughtBack) { if (t.deadline >= addDays(today, -R.overdueDays)) overdue.push(t.id); continue; }
+      if (!broughtBack) {
+        if (t.deadline < addDays(today, -R.overdueDays)) continue;
+        overdue.push(t.id);
+      }
     }
     const key = `task:${t.id}`;
     const byDate = activity.get(key) ?? new Map();
     const since = t.stageSince ?? 0;
     const dates = new Set([...byDate.keys(), ...history.filter((s) => s.ticked && sessionKey(s) === key).map((s) => s.date)]);
     let credit = 0;
-    if (!late) for (const d of dates) {
+    for (const d of dates) {
+      if (late && d <= t.deadline) continue;
       const ticks = history.filter((s) => s.ticked && s.date === d && sessionKey(s) === key && Date.parse(s.ticked) > since).length;
       credit += Math.max(ticks, unitsOf((byDate.get(d) ?? []).filter((ms) => ms > since), length));
     }
-    // overdue work brought back by Catch up gets two sessions at most: enough to finish it off
-    const all = late ? ['start', 'finish'] : taskSteps(t);
+    // overdue work gets two sessions at most, enough to finish it off, less what he has done since its deadline
+    const all = !late ? taskSteps(t) : t.stage === 'reviewing' ? ['finish'] : [t.stage === 'not-started' ? 'start' : 'carry', 'finish'];
     // until he hands it in there's always one session left, on the last free day (A-044 §5)
     const steps = all.slice(credit);
     const waiting = !steps.length;
@@ -230,10 +243,12 @@ export function buildPlan({ today, nowMinutes = 0, availability, tasks = [], rev
     const to = late ? addDays(today, R.catchUpDays) : t.deadline > today ? addDays(t.deadline, -1) : today;
     const need = Math.max(0, steps.length - reserved);
     const missed = late ? { n: 0 } : missedOn((s) => s.taskId === t.id);
-    jobs.push({ t, item: { taskId: t.id }, steps, need, waiting, to, back: Math.min(need, missed.n), backTo: missed.last ? addDays(missed.last, R.catchUpDays) : null, workedToday: byDate.has(today) });
+    jobs.push({ t, late, item: { taskId: t.id }, steps, need, waiting, to, back: Math.min(need, missed.n), backTo: missed.last ? addDays(missed.last, R.catchUpDays) : null, workedToday: byDate.has(today) });
   }
   const weight = (t) => (BIG_KINDS.has(t.kind) ? 0 : 1);
-  jobs.sort((a, b) => a.t.deadline.localeCompare(b.t.deadline) || weight(a.t) - weight(b.t) || a.t.id.localeCompare(b.t.id));
+  // due in the next two days, then overdue (latest first), then the rest by deadline (owner, 22 Dec)
+  const turn = (j) => (j.late ? 1 : j.t.deadline <= addDays(today, R.urgentDays) ? 0 : 2);
+  jobs.sort((a, b) => turn(a) - turn(b) || (a.late ? b.t.deadline.localeCompare(a.t.deadline) : 0) || a.t.deadline.localeCompare(b.t.deadline) || weight(a.t) - weight(b.t) || a.t.id.localeCompare(b.t.id));
 
   // ---------- a mock's run-up: one session a day, the weakest topics first ----------
   const runUp = (m, date) => date >= addDays(m.deadline, -R.mockRunUp) && date < m.deadline;
@@ -285,8 +300,9 @@ export function buildPlan({ today, nowMinutes = 0, availability, tasks = [], rev
     const dates = range(today, j.to < addDays(today, R.horizonDays) ? j.to : addDays(today, R.horizonDays));
     if (j.waiting) {
       // nothing more today if he has already worked on it today
-      const late = dates.filter((d) => !(j.workedToday && d === today)).reverse();
-      if (j.need && !late.some((d) => put(d, j.item, 1)) && !late.some((d) => put(d, j.item, 1, { extra: true })) && !j.workedToday) fitted.set(j, 0);
+      const last = dates.filter((d) => !(j.workedToday && d === today));
+      if (!j.late) last.reverse(); // overdue: the next free day instead
+      if (j.need && !last.some((d) => put(d, j.item, 1)) && !last.some((d) => put(d, j.item, 1, { extra: true })) && !j.workedToday) fitted.set(j, 0);
       else fitted.set(j, j.need);
       continue;
     }

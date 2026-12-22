@@ -6,7 +6,7 @@ export const DAY_NAMES = Object.freeze({ mon: "Monday", tue: "Tuesday", wed: "We
 export const PARTS = Object.freeze({
   morning: Object.freeze({ start: "07:00", end: "12:00" }),
   afternoon: Object.freeze({ start: "12:00", end: "17:00" }),
-  evening: Object.freeze({ start: "17:00", end: "21:30" }),
+  evening: Object.freeze({ start: "19:30", end: "22:30" }), // owner, 22 Dec,
 });
 export const PART_NAMES = Object.freeze({ morning: "Morning", afternoon: "Afternoon", evening: "Evening" });
 // Owner, 22 Dec: sessions go in evenings and at weekends only (free periods at school often have classes)
@@ -143,7 +143,7 @@ export const AVAILABILITY_TEXT = Object.freeze({
   kind: "Kind",
   save: "Save",
   studyHeading: "When you'll study",
-  studyHint: "Tap the parts of each day you're happy to study in. Sessions only go where you're free: evenings on weekdays, any time at weekends.",
+  studyHint: "Tap the parts of each day you're happy to study in. Sessions only go where you're free: evenings (7:30pm to 10:30pm) on weekdays, any part of the day at weekends.",
   length: "Usual session length",
   minutes: (n) => `${n} minutes`,
   perDay: "Sessions a day at most",

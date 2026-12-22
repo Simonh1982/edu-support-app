@@ -201,7 +201,7 @@ Choices made 18 Dec 2026. Exit check: a missed week can be recovered with one ac
 | WP | Repo | Title | Scope | Depends on | Status |
 |---|---|---|---|---|---|
 | 168 | public | His availability | Busy times read from a timetable screenshot and a sentence about his commitments, checked in Check your week; a week grid to change them; study days and parts of the day, session length, sessions a day, days off; in Settings | A-044 | **Done** (STATE v144); live check **passed**. Busy times edited as a list by day; tapping the calendar comes with WP-170 |
-| 169 | public | The planning rules | Sessions on tasks and revision topics up to each deadline or mock, placed in free evenings and weekends; missed sessions spread over ten days; done by matching activity or a tick; Move, Swap, Length, Skip kept; plan status; Catch up; `npm run plan` prints it | 168 | **Done** (STATE v145); PR open. No screens yet: they come with WP-170, with the snapshot's `planStatus` and `nextSession` |
+| 169 | public | The planning rules | Sessions on tasks and revision topics up to each deadline or mock, placed in free evenings and weekends; missed sessions spread over ten days; done by matching activity or a tick; Move, Swap, Length, Skip kept; plan status; Catch up; `npm run plan` prints it | 168 | **Done** (STATE v145; order and evening times changed in v146). No screens yet: they come with WP-170, with the snapshot's `planStatus` and `nextSession` |
 | 170 | public | My week and Today | The calendar (week view, coming weeks); session actions; Today's next session with Start | 169 | Not started |
 | 171 | public | Keeping it going | Welcome back after 4 days; the weekly "Anything different this week?" card; change cards from the chat | 170 | Not started |
 

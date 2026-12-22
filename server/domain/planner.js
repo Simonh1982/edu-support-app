@@ -202,7 +202,7 @@ export async function previewPlan(store, ctx = {}) {
   return view(await work(store, await store.read(PLAN_FILE), ctx));
 }
 
-/** Catch up (A-044 §6): missed sessions stop counting and overdue work comes back at the front. */
+/** Catch up (A-044 §6): missed sessions and overdue work stop counting against him, and the plan starts afresh. */
 export function catchUp(store, ctx = {}) {
   return inTurn(async () => {
     const plan = await rebuild(store, ctx, ({ today }) => ({ catchUpAt: today }));
@@ -264,7 +264,7 @@ export function changeSession(store, id, body, ctx = {}) {
           const t = tasks.get(taskId);
           if (!t) throw notFound('Task');
           if (FINISHED_STAGES.includes(t.stage)) throw new DomainError(409, PLAN_MESSAGES.notOpen);
-          if (t.deadline && t.deadline < s.date) throw new DomainError(409, PLAN_MESSAGES.afterDeadline);
+          if (t.deadline && t.deadline >= today && t.deadline < s.date) throw new DomainError(409, PLAN_MESSAGES.afterDeadline);
         }
         Object.assign(next, { taskId, topicId, mockId: null, activity: topicId ? activity ?? 'review' : null, step: null, catchUp: false, pinned: true });
       } else if (kind === 'skipped') next.skipped = body.skipped;
