@@ -56,16 +56,42 @@ test('work is spread evenly up to the day before the deadline, and no day passes
   assert.equal(p.sessions[0].taskId, 'task_sheet0001');
 });
 
-test('no deadline, no sessions; an overdue task is reported, not planned', () => {
+test('no deadline, no sessions; an overdue task is reported and planned; one over three weeks late is neither', () => {
   const p = plan({ tasks: [essay({ deadline: null }), sheet({ deadline: '2027-02-26' })] });
-  assert.equal(p.sessions.length, 0);
+  assert.deepEqual(p.sessions.map((s) => [s.taskId, s.date, s.step]), [['task_sheet0001', MON, 'start'], ['task_sheet0001', MON, 'finish']]);
   assert.deepEqual(p.overdue, ['task_sheet0001']);
-  assert.deepEqual(plan({ tasks: [sheet({ deadline: '2027-02-01' })] }).overdue, [], 'over three weeks old');
+  const old = plan({ tasks: [sheet({ deadline: '2027-02-01' })] });
+  assert.deepEqual([old.overdue, old.sessions], [[], []]);
+});
+
+test('order (owner, 22 Dec): due in two days, then overdue (latest first), then newer homework, then revision', () => {
+  const tasks = [
+    sheet({ id: 'task_new000001', deadline: '2027-03-12' }), sheet({ id: 'task_late00001', deadline: '2027-02-19' }),
+    sheet({ id: 'task_late00002', deadline: '2027-02-26' }), sheet({ id: 'task_soon00001', deadline: '2027-03-02' }),
+  ];
+  const revision = { topics: [{ topicId: 'geo-2b-5', activity: 'quiz' }], mocks: [] };
+  const p = plan({ tasks, revision });
+  assert.deepEqual([...new Set(p.sessions.map((s) => s.taskId ?? s.topicId))], ['task_soon00001', 'task_late00002', 'task_late00001', 'task_new000001', 'geo-2b-5']);
+  assert.deepEqual(p.sessions.slice(0, 8).map((s) => s.date), [MON, MON, '2027-03-02', '2027-03-02', '2027-03-03', '2027-03-03', '2027-03-04', '2027-03-04']);
+});
+
+test('late in the evening the one session left goes to homework, not a quiz; its other half is the next day', () => {
+  const revision = { topics: [{ topicId: 'geo-2b-5', activity: 'quiz' }], mocks: [] };
+  const p = plan({ tasks: [sheet({ deadline: '2027-03-12' })], revision, nowMinutes: 21 * 60 + 45 });
+  assert.deepEqual(p.sessions.slice(0, 2).map((s) => [s.date, s.taskId]), [[MON, 'task_sheet0001'], ['2027-03-02', 'task_sheet0001']]);
+});
+
+test('overdue work done since the deadline comes off; until it is handed in, one session on the next free day', () => {
+  const late = sheet({ deadline: '2027-02-26', stage: 'drafting' });
+  assert.deepEqual(plan({ tasks: [late], activity: acts('task:task_sheet0001', at('2027-02-20')) }).sessions.map((s) => s.step), ['carry', 'finish']);
+  assert.deepEqual(plan({ tasks: [late], activity: acts('task:task_sheet0001', at('2027-02-28')) }).sessions.map((s) => s.step), ['finish']);
+  const done = plan({ tasks: [late], activity: acts('task:task_sheet0001', at('2027-02-28'), at(MON, '15:00')) });
+  assert.deepEqual(done.sessions.map((s) => s.date), ['2027-03-02']);
 });
 
 test('busy evenings, days off and school-day mornings are left alone', () => {
   const p = plan({
-    availability: avail({ study: { ...every, wed: ['morning', 'evening'] }, busy: [{ id: 'b1', day: 'mon', start: '17:00', end: '21:30', label: 'Orchestra', kind: 'activity', weeks: 'both' }], blocked: [{ date: '2027-03-02' }] }),
+    availability: avail({ study: { ...every, wed: ['morning', 'evening'] }, busy: [{ id: 'b1', day: 'mon', start: '18:00', end: '22:30', label: 'Orchestra', kind: 'activity', weeks: 'both' }], blocked: [{ date: '2027-03-02' }] }),
     tasks: [sheet()],
   });
   assert.deepEqual([...new Set(p.sessions.map((s) => `${s.date} ${s.part}`))], ['2027-03-03 evening']);

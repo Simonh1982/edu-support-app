@@ -154,19 +154,19 @@ test('parseWeek drops bad entries and keeps good ones', () => {
 
 test('freeParts: chosen parts with room once busy times are taken out; weekdays have only their evening', () => {
   const a = {
-    busy: [{ day: 'mon', start: '17:00', end: '21:00' }, { day: 'sat', start: '13:00', end: '15:20' }, { day: 'tue', start: '16:00', end: '18:00' }],
+    busy: [{ day: 'mon', start: '17:00', end: '22:00' }, { day: 'sat', start: '13:00', end: '15:20' }, { day: 'tue', start: '16:00', end: '18:00' }],
     study: { mon: ['afternoon', 'evening'], tue: ['morning', 'evening'], sat: ['afternoon', 'evening'] },
     blocked: [{ date: '2026-12-29' }],
   };
   assert.equal(dayOf('2026-12-21'), 'mon');
   assert.deepEqual(freeParts(a, '2026-12-21', 30), [{ part: 'evening', gap: 30 }]);
   assert.deepEqual(freeParts(a, '2026-12-21', 45), []);
-  assert.deepEqual(freeParts(a, '2026-12-26', 30), [{ part: 'afternoon', gap: 100 }, { part: 'evening', gap: 270 }]);
+  assert.deepEqual(freeParts(a, '2026-12-26', 30), [{ part: 'afternoon', gap: 100 }, { part: 'evening', gap: 180 }]);
   // a blocked Tuesday has none; an ordinary Tuesday has its evening
   assert.deepEqual(freeParts(a, '2026-12-29', 30), []);
-  assert.deepEqual(freeParts(a, '2026-12-22', 30), [{ part: 'evening', gap: 210 }]);
+  assert.deepEqual(freeParts(a, '2026-12-22', 30), [{ part: 'evening', gap: 180 }]);
   // today, once some of it has gone; and every part of the day for a session he moves himself
-  assert.deepEqual(freeParts(a, '2026-12-22', 30, { after: 21 * 60 + 10 }), []);
+  assert.deepEqual(freeParts(a, '2026-12-22', 30, { after: 22 * 60 + 10 }), []);
   assert.deepEqual(freeParts(a, '2026-12-26', 30, { anyPart: true }).map((p) => p.part), ['morning', 'afternoon', 'evening']);
   assert.deepEqual(freeParts(a, 'not a date'), []);
 });
