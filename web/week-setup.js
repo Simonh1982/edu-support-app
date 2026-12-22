@@ -5,7 +5,7 @@
 import { make } from "./notebook-parts.js";
 import {
   AVAILABILITY_LIMITS, AVAILABILITY_TEXT as T, BUSY_KINDS, BUSY_KIND_NAMES, DAYS, DAY_NAMES, PARTS, PART_NAMES,
-  SESSION_LENGTHS, WEEKS, WEEK_NAMES, addDays, minutes,
+  DAY_PARTS, SESSION_LENGTHS, WEEKS, WEEK_NAMES, addDays, minutes,
 } from "./shared/availability.js";
 import { HELPLINES, TALK_MESSAGES } from "./shared/conversation.js";
 import { prepareCapture } from "./shared/capture.js";
@@ -275,7 +275,7 @@ export function createWeekSetup({ api, doc = document, resizeImage, failed = () 
       const set = make(doc, "fieldset", { className: "week-day" });
       set.append(make(doc, "legend", { text: DAY_NAMES[d] }));
       const chips = make(doc, "div", { className: "week-parts" });
-      for (const p of Object.keys(PARTS)) {
+      for (const p of DAY_PARTS[d]) {
         const on = (data.study[d] ?? []).includes(p);
         const chip = button(PART_NAMES[p], { className: "chip", id: `week-${d}-${p}`, onClick: () => {
           const parts = on ? data.study[d].filter((x) => x !== p) : [...(data.study[d] ?? []), p];

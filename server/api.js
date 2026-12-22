@@ -28,6 +28,7 @@ import { getAvailability, updateAvailability, readWeek } from './domain/availabi
 import { startQuiz, getQuiz, answerQuiz, quizOptions } from './domain/quiz.js';
 import { examQuestions, startExam, getExam, answerExam, examFigure } from './domain/exam.js';
 import { pictureFile } from './domain/pictures.js';
+import { getPlan, changeSession, catchUp } from './domain/planner.js';
 import { surpriseMe, mockTopics } from './domain/revision.js';
 import { listFlashcards, listFlashcardSet, flashcardTopics, createFlashcard, updateFlashcard, reviewFlashcard } from './domain/flashcards.js';
 
@@ -105,6 +106,10 @@ export const API_ROUTES = Object.freeze([
   // WP-153j (A-038): a library picture shown in a chat, as base64 JSON (learner only)
   route('GET', `/api/pictures/${ID}`, 'pictureFile'),
   // WP-155 (A-031): Surprise me, and the topics to tick for a mock (?qual= for a mock with no subject)
+  // WP-169 (A-044): his study plan (rebuilt on each read), one change to a session, and Catch up
+  route('GET', '/api/plan', 'getStudyPlan'),
+  route('PATCH', `/api/plan/sessions/${ID}`, 'changeSession'),
+  route('POST', '/api/plan/catch-up', 'catchUp'),
   route('GET', '/api/revision/surprise', 'surpriseMe'),
   route('GET', `/api/revision/mocks/${ID}`, 'mockTopics'),
   // WP-154 (A-032): flashcards (a topic's cards and today's session; his own; edits; Got it / Not yet)
@@ -167,6 +172,16 @@ const object = (body) => {
 };
 
 const HANDLERS = {
+  // WP-169 (A-044)
+  async getStudyPlan({ store, curriculum, ctx }) {
+    return { status: 200, body: { plan: await getPlan(store, { ...ctx, curriculum }) } };
+  },
+  async changeSession({ store, params, body, curriculum, ctx }) {
+    return { status: 200, body: { plan: await changeSession(store, params[0], object(body), { ...ctx, curriculum }) } };
+  },
+  async catchUp({ store, curriculum, ctx }) {
+    return { status: 200, body: { plan: await catchUp(store, { ...ctx, curriculum }) } };
+  },
   // WP-168 (A-044 §9)
   async getAvailability({ store, ctx }) {
     return { status: 200, body: { availability: await getAvailability(store, { now: ctx.now }) } };

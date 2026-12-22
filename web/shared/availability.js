@@ -9,7 +9,12 @@ export const PARTS = Object.freeze({
   evening: Object.freeze({ start: "17:00", end: "21:30" }),
 });
 export const PART_NAMES = Object.freeze({ morning: "Morning", afternoon: "Afternoon", evening: "Evening" });
-export const SESSION_LENGTHS = Object.freeze([15, 25, 45, 60]);
+// Owner, 22 Dec: sessions go in evenings and at weekends only (free periods at school often have classes)
+export const DAY_PARTS = Object.freeze({
+  mon: ["evening"], tue: ["evening"], wed: ["evening"], thu: ["evening"], fri: ["evening"],
+  sat: Object.keys(PARTS), sun: Object.keys(PARTS),
+});
+export const SESSION_LENGTHS = Object.freeze([20, 30, 45, 60]);
 export const BUSY_KINDS = Object.freeze(["school", "activity", "work", "other"]);
 export const BUSY_KIND_NAMES = Object.freeze({ school: "School or college", activity: "Club, sport or activity", work: "Work", other: "Something else" });
 export const WEEKS = Object.freeze(["both", "A", "B"]);
@@ -17,7 +22,7 @@ export const WEEK_NAMES = Object.freeze({ both: "Both weeks", A: "Week A", B: "W
 export const AVAILABILITY_LIMITS = Object.freeze({ holidays: 20, holidayDays: 120, busy: 80, label: 60, blocked: 60, text: 1500, images: 3, imageBytes: 1024 * 1024, perDayMax: 4 });
 export const AVAILABILITY_DEFAULTS = Object.freeze({
   study: Object.freeze({ mon: ["evening"], tue: ["evening"], wed: ["evening"], thu: ["evening"], fri: [], sat: ["afternoon"], sun: ["afternoon"] }),
-  length: 25,
+  length: 30,
   perDay: 2,
 });
 export const TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -81,20 +86,24 @@ export function busyOn(availability, date) {
 /**
  * The parts of a day he could study in (A-044 §10): each part he chose for that weekday, with the
  * longest gap left once his busy times are taken out. Only parts with room for a session of
- * `length` minutes. A blocked date has none. availability: { busy, study, blocked }.
+ * `length` minutes. A blocked date has none. availability: { busy, study, blocked }. Weekdays have only
+ * their evening (DAY_PARTS). after: minutes since midnight already gone (for today). anyPart: every part
+ * the day offers, not only the ones he chose (for a session he moves himself).
  * @returns {{ part, gap }[]} gap in minutes
  */
-export function freeParts(availability, date, length = availability?.length ?? AVAILABILITY_DEFAULTS.length) {
+export function freeParts(availability, date, length = availability?.length ?? AVAILABILITY_DEFAULTS.length, { after = 0, anyPart = false } = {}) {
   const day = dayOf(date);
   if (!day) return [];
   if ((availability?.blocked ?? []).some((b) => b.date === date)) return [];
-  const chosen = availability?.study?.[day] ?? [];
+  const chosen = DAY_PARTS[day].filter((p) => anyPart || (availability?.study?.[day] ?? []).includes(p));
   const busy = busyOn(availability, date)
     .map((b) => [minutes(b.start), minutes(b.end)]).filter(([s, e]) => s !== null && e !== null && e > s);
   const out = [];
   for (const part of Object.keys(PARTS)) {
     if (!chosen.includes(part)) continue;
-    let gaps = [[minutes(PARTS[part].start), minutes(PARTS[part].end)]];
+    const from = Math.max(after, minutes(PARTS[part].start));
+    if (from >= minutes(PARTS[part].end)) continue;
+    let gaps = [[from, minutes(PARTS[part].end)]];
     for (const [s, e] of busy) {
       gaps = gaps.flatMap(([a, b]) => (e <= a || s >= b ? [[a, b]] : [[a, Math.min(s, b)], [Math.max(e, a), b]].filter(([x, y]) => y > x)));
     }
@@ -134,7 +143,7 @@ export const AVAILABILITY_TEXT = Object.freeze({
   kind: "Kind",
   save: "Save",
   studyHeading: "When you'll study",
-  studyHint: "Tap the parts of each day you're happy to study in. Sessions only go where you're free.",
+  studyHint: "Tap the parts of each day you're happy to study in. Sessions only go where you're free: evenings on weekdays, any time at weekends.",
   length: "Usual session length",
   minutes: (n) => `${n} minutes`,
   perDay: "Sessions a day at most",

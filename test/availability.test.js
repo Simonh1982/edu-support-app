@@ -7,7 +7,7 @@ import path from 'node:path';
 import { makeEvent } from '../server/storage/records.js';
 import { createMockAi } from '../server/ai/mock.js';
 import { matchApiRoute, handleApi, PICTURE_BODY_LIMIT } from '../server/api.js';
-import { AVAILABILITY_FILE, parseWeek, AVAILABILITY_MESSAGES, updateAvailability, getAvailability } from '../server/domain/availability.js';
+import { AVAILABILITY_FILE, parseWeek, AVAILABILITY_MESSAGES, updateAvailability, getAvailability, availabilityView } from '../server/domain/availability.js';
 import { freeParts, dayOf, weekOf, busyOn, AVAILABILITY_DEFAULTS } from '../web/shared/availability.js';
 
 const MODELS = { conversation: 'conv-model', light: 'light-model', review: 'review-model', checker: 'checker-model' };
@@ -48,7 +48,7 @@ test('before he sets it, the defaults show and set is false', async () => {
     assert.equal(r.status, 200);
     assert.equal(r.body.availability.set, false);
     assert.deepEqual(r.body.availability.study, AVAILABILITY_DEFAULTS.study);
-    assert.equal(r.body.availability.length, 25);
+    assert.equal(r.body.availability.length, 30);
   } finally { await s.done(); }
 });
 
@@ -60,7 +60,7 @@ test('saving: busy times sorted with ids, study parts, length, blocked dates; th
         { day: 'tue', start: '16:00', end: '18:00', label: 'Football training', kind: 'activity' },
         { day: 'mon', start: '08:40', end: '15:20', label: 'School', kind: 'school' },
       ],
-      study: { mon: ['evening', 'afternoon'], sat: ['morning'] },
+      study: { mon: ['evening', 'afternoon'], sat: ['evening', 'morning'] },
       length: 45, perDay: 1,
       blocked: [{ date: '2026-12-25', label: 'Christmas' }, { date: '2026-12-24' }],
     });
@@ -68,7 +68,9 @@ test('saving: busy times sorted with ids, study parts, length, blocked dates; th
     const a = r.body.availability;
     assert.equal(a.set, true);
     assert.deepEqual(a.busy.map((b) => [b.id, b.day, b.label]), [['b1', 'mon', 'School'], ['b2', 'tue', 'Football training']]);
-    assert.deepEqual(a.study.mon, ['afternoon', 'evening']);
+    // weekdays keep only their evening (owner, 22 Dec)
+    assert.deepEqual(a.study.mon, ['evening']);
+    assert.deepEqual(a.study.sat, ['morning', 'evening']);
     assert.deepEqual(a.study.tue, []);
     assert.deepEqual([a.length, a.perDay], [45, 1]);
     assert.deepEqual(a.blocked.map((b) => b.date), ['2026-12-24', '2026-12-25']);
@@ -91,7 +93,7 @@ test('bad availability is refused without echoing his words', async () => {
       { busy: [{ day: 'mon', start: '15:00', end: '09:00', label: 'Backwards', kind: 'school' }] },
       { busy: [{ day: 'funday', start: '09:00', end: '10:00', label: 'x' }] },
       { busy: [{ day: 'mon', start: '09:00', end: '10:00' }] },
-      { length: 30 }, { perDay: 9 }, { study: { mon: ['night'] } }, { blocked: [{ date: '2026-02-30' }] }, { colour: 'red' },
+      { length: 25 }, { perDay: 9 }, { study: { mon: ['night'] } }, { blocked: [{ date: '2026-02-30' }] }, { colour: 'red' },
     ]) {
       const r = await s.call('PATCH', '/api/availability', body);
       assert.equal(r.status, 400, JSON.stringify(body));
@@ -150,20 +152,27 @@ test('parseWeek drops bad entries and keeps good ones', () => {
   assert.equal(parseWeek('not json'), null);
 });
 
-test('freeParts: chosen parts with room once busy times are taken out', () => {
+test('freeParts: chosen parts with room once busy times are taken out; weekdays have only their evening', () => {
   const a = {
-    busy: [{ day: 'mon', start: '08:40', end: '15:20' }, { day: 'mon', start: '17:00', end: '21:00' }, { day: 'tue', start: '16:00', end: '18:00' }],
-    study: { mon: ['afternoon', 'evening'], tue: ['afternoon', 'evening'] },
+    busy: [{ day: 'mon', start: '17:00', end: '21:00' }, { day: 'sat', start: '13:00', end: '15:20' }, { day: 'tue', start: '16:00', end: '18:00' }],
+    study: { mon: ['afternoon', 'evening'], tue: ['morning', 'evening'], sat: ['afternoon', 'evening'] },
     blocked: [{ date: '2026-12-29' }],
   };
   assert.equal(dayOf('2026-12-21'), 'mon');
-  // Monday: afternoon 15:20–17:00 (100 min); evening only 21:00–21:30 (30 min)
-  assert.deepEqual(freeParts(a, '2026-12-21', 25), [{ part: 'afternoon', gap: 100 }, { part: 'evening', gap: 30 }]);
-  assert.deepEqual(freeParts(a, '2026-12-21', 45), [{ part: 'afternoon', gap: 100 }]);
-  // a blocked Tuesday has none; an ordinary Tuesday has both
-  assert.deepEqual(freeParts(a, '2026-12-29', 25), []);
-  assert.deepEqual(freeParts(a, '2026-12-22', 25).map((p) => p.part), ['afternoon', 'evening']);
+  assert.deepEqual(freeParts(a, '2026-12-21', 30), [{ part: 'evening', gap: 30 }]);
+  assert.deepEqual(freeParts(a, '2026-12-21', 45), []);
+  assert.deepEqual(freeParts(a, '2026-12-26', 30), [{ part: 'afternoon', gap: 100 }, { part: 'evening', gap: 270 }]);
+  // a blocked Tuesday has none; an ordinary Tuesday has its evening
+  assert.deepEqual(freeParts(a, '2026-12-29', 30), []);
+  assert.deepEqual(freeParts(a, '2026-12-22', 30), [{ part: 'evening', gap: 210 }]);
+  // today, once some of it has gone; and every part of the day for a session he moves himself
+  assert.deepEqual(freeParts(a, '2026-12-22', 30, { after: 21 * 60 + 10 }), []);
+  assert.deepEqual(freeParts(a, '2026-12-26', 30, { anyPart: true }).map((p) => p.part), ['morning', 'afternoon', 'evening']);
   assert.deepEqual(freeParts(a, 'not a date'), []);
+});
+
+test('session lengths saved before 22 Dec map to the nearest one offered now', () => {
+  assert.deepEqual([15, 25, 45, 7].map((length) => availabilityView({ length }).length), [20, 30, 45, 30]);
 });
 
 test('Week A and B (owner, 18 Dec): busy times by week; this week set with one tap; holidays pause the swap', async () => {
@@ -208,8 +217,8 @@ test('weekOf and busyOn: swap each Monday, pause over a whole holiday week, scho
   assert.deepEqual(busyOn(a, '2027-02-15').map((b) => b.label), ['Football']);
   // not set: both weeks count, the safe way round
   assert.equal(busyOn({ ...a, cycle: null }, '2027-01-04').length, 3);
-  // a free period is study time: Monday morning has 10:05–12:00 free
-  assert.deepEqual(freeParts(a, '2027-01-04', 25), [{ part: 'morning', gap: 115 }]);
+  // a weekday morning is never offered, even with a free period (owner, 22 Dec)
+  assert.deepEqual(freeParts(a, '2027-01-04', 30), []);
 });
 
 test('thisWeek starts the count from this Monday; bad holidays are refused', async () => {
