@@ -51,7 +51,9 @@ const TASK_RULE = '"task": {"title": a short title of at most 8 words, "subject"
   + `"workType": the kind of work, one of ${WORK_TYPES.map((k) => `"${k}"`).join(', ')} or null, `
   + '"question": the exact question or task as written, "deadline": "YYYY-MM-DD" or null, "marks": a whole number or null, '
   + '"wordCount": a whole number or null, "markScheme": any mark scheme, level descriptors or success criteria shown, copied exactly, or null}. '
-  + 'Use null for anything the brief doesn\'t show. Never guess.';
+  + 'Use null for anything the brief doesn\'t show. Never guess. '
+  // owner, 22 Dec: homework apps default to a time nobody has checked
+  + 'Ignore any suggested or estimated time to complete (for example "30 minutes"): never put it in any field.';
 // WP-106 live check: named places were left out, so every kind of anchor is spelt out.
 const ANCHORS_RULE = '"anchors": what the work is tied to, as a list of {"type": …, "text": …}. '
   + 'Include one "question" anchor with the exact question or task. '

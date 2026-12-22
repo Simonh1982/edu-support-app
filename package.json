@@ -21,6 +21,7 @@
     "alert:check": "node scripts/alert-check.js",
     "privacy:scan": "node scripts/privacy-scan.js",
     "independence": "node scripts/independence.js",
+    "plan": "node scripts/plan.js",
     "evals": "node evals/run.js"
   },
   "dependencies": {

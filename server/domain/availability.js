@@ -13,7 +13,7 @@ import { parseJsonReply } from '../ai/json.js';
 import { errorSummary } from '../ai/copilot.js';
 import { isDisclosure, noteDisclosure } from '../wellbeing.js';
 import {
-  DAYS, PARTS, SESSION_LENGTHS, BUSY_KINDS, WEEKS, AVAILABILITY_LIMITS, AVAILABILITY_DEFAULTS, TIME_PATTERN, minutes,
+  DAYS, DAY_PARTS, PARTS, SESSION_LENGTHS, BUSY_KINDS, WEEKS, AVAILABILITY_LIMITS, AVAILABILITY_DEFAULTS, TIME_PATTERN, minutes,
   mondayOf, addDays, weekOf,
 } from '../../web/shared/availability.js';
 
@@ -76,10 +76,13 @@ function cleanStudy(study) {
   for (const day of DAYS) {
     const parts = study[day] ?? [];
     if (!Array.isArray(parts) || parts.some((p) => !Object.hasOwn(PARTS, p))) throw bad(`study.${day} must list parts of the day`);
-    out[day] = Object.keys(PARTS).filter((p) => parts.includes(p));
+    out[day] = DAY_PARTS[day].filter((p) => parts.includes(p));
   }
   return out;
 }
+
+// a week saved before weekday mornings and afternoons were taken out (owner, 22 Dec) loses them here
+const studyView = (study) => Object.fromEntries(DAYS.map((d) => [d, DAY_PARTS[d].filter((p) => (study?.[d] ?? []).includes(p))]));
 
 function cleanBlocked(list) {
   if (!Array.isArray(list)) throw bad('blocked must be a list');
@@ -112,6 +115,9 @@ function cleanHolidays(list) {
 
 const ukToday = (now) => ukIso(now).slice(0, 10);
 
+// lengths offered before 22 Dec, and what each is now
+const OLD_LENGTHS = Object.freeze({ 15: 20, 25: 30 });
+
 /** His availability with the defaults filled in; set is false until he has saved it once. */
 export function availabilityView(record, { now = new Date() } = {}) {
   const cycle = record?.cycle && ['A', 'B'].includes(record.cycle.week) && typeof record.cycle.anchor === 'string' ? record.cycle : null;
@@ -126,8 +132,8 @@ export function availabilityView(record, { now = new Date() } = {}) {
     weekNext: weekOf({ cycle, holidays }, addDays(mondayOf(today), 7)),
     set: Boolean(record),
     busy: Array.isArray(record?.busy) ? record.busy.map((b) => ({ weeks: 'both', ...b })) : [],
-    study: record?.study ?? structuredClone(AVAILABILITY_DEFAULTS.study),
-    length: SESSION_LENGTHS.includes(record?.length) ? record.length : AVAILABILITY_DEFAULTS.length,
+    study: studyView(record?.study ?? AVAILABILITY_DEFAULTS.study),
+    length: SESSION_LENGTHS.includes(record?.length) ? record.length : OLD_LENGTHS[record?.length] ?? AVAILABILITY_DEFAULTS.length,
     perDay: Number.isInteger(record?.perDay) ? record.perDay : AVAILABILITY_DEFAULTS.perDay,
     blocked: Array.isArray(record?.blocked) ? record.blocked : [],
     weekChecked: typeof record?.weekChecked === 'string' ? record.weekChecked : null,

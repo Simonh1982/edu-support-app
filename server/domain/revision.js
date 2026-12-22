@@ -166,23 +166,43 @@ export function surpriseActivity(e, { daysSince, has }) {
   return fallback('exam', 'quiz', 'review');
 }
 
+// Topics by how much each needs revising, most first: [{ id, label, daysSince, mockDays, need }].
+function rankTopics(g, ids) {
+  return ids.map((id) => {
+    const label = g.labels.get(id);
+    const last = Math.max(g.evidence.get(id)?.lastAt ?? 0, g.chatAt.get(id) ?? 0);
+    // a mock topic he has never revised counts as long overdue
+    const daysSince = last ? (g.nowMs - last) / DAY_MS : 999;
+    const mockDays = g.mockFor.get(id)?.days ?? null;
+    return { id, label, daysSince, mockDays, need: topicNeed(label, { daysSince: Math.min(daysSince, 90), mockDays }) };
+  }).sort((a, b) => b.need - a.need || a.id.localeCompare(b.id));
+}
+
+/**
+ * WP-169 (A-044 §1): for the plan, his revision topics in Surprise me's order, never at random:
+ * { topics: [{ topicId, activity }] (topics he has met), mocks: [{ taskId, deadline, topics }] }.
+ */
+export async function revisionOrder(store, ctx = {}) {
+  const g = await gather(store, ctx);
+  const banks = await getBanks(store, g.curriculum, { log: ctx.log });
+  const examSet = new Set(await examTopics(store, ctx));
+  const row = ({ id, daysSince }) => ({
+    topicId: id,
+    activity: surpriseActivity(g.evidence.get(id), { daysSince, has: { quiz: Boolean(banks.byTopic.get(id)?.length), exam: examSet.has(id) } }),
+  });
+  return {
+    topics: rankTopics(g, [...g.labels.keys()].filter((id) => g.evidence.has(id) || g.chatAt.has(id))).map(row),
+    mocks: g.mocks.map((m) => ({ taskId: m.taskId, deadline: m.deadline, topics: rankTopics(g, m.topicIds.filter((id) => g.labels.has(id))).map(row) })),
+  };
+}
+
 /** Surprise me: { topic: { id, title, qualId }, activity: quiz | exam | review, reason, label }. 409 when nothing to go on yet. */
 export async function surpriseMe(store, ctx = {}) {
   const g = await gather(store, ctx);
   const banks = await getBanks(store, g.curriculum, { log: ctx.log });
   const examSet = new Set(await examTopics(store, ctx));
-  const candidates = [];
-  for (const [id, label] of g.labels) {
-    const met = g.evidence.has(id) || g.chatAt.has(id) || g.mockFor.has(id);
-    if (!met) continue;
-    const last = Math.max(g.evidence.get(id)?.lastAt ?? 0, g.chatAt.get(id) ?? 0);
-    // a mock topic he has never revised counts as long overdue
-    const daysSince = last ? (g.nowMs - last) / DAY_MS : 999;
-    const mockDays = g.mockFor.get(id)?.days ?? null;
-    candidates.push({ id, label, daysSince, mockDays, need: topicNeed(label, { daysSince: Math.min(daysSince, 90), mockDays }) });
-  }
+  const candidates = rankTopics(g, [...g.labels.keys()].filter((id) => g.evidence.has(id) || g.chatAt.has(id) || g.mockFor.has(id)));
   if (!candidates.length) throw new DomainError(409, REVISION_MESSAGES.nothingYet);
-  candidates.sort((a, b) => b.need - a.need || a.id.localeCompare(b.id));
   // not random: usually the top topic, sometimes the second or third, so it isn't the same every time
   const random = ctx.random ?? Math.random;
   const r = random();
