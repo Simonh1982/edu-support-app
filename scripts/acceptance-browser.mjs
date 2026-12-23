@@ -131,7 +131,7 @@ function fakeTutor({ store, curriculum }) {
   });
 }
 
-async function seed(call) {
+async function seed(call, store) {
   const ids = [];
   const day = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
   for (const [i, [qual, title, questionText]] of TASKS.entries()) {
@@ -153,6 +153,14 @@ async function seed(call) {
   if (!reviewed2.body?.feedback?.since) throw new Error(`revision review seed failed: ${reviewed2.status} ${JSON.stringify(reviewed2.body)}`);
   await call('PATCH', new URL(`${BACKEND}/api/tasks/${ids[0]}/plan`), { sections: { mainPoint: 'Management protected some towns but moved erosion south.' } });
   await call('POST', new URL(`${BACKEND}/api/notebook/notes`), { text: 'Mappleton: two rock groynes in 1991; erosion increased to the south.', taskId: ids[0] });
+  // WP-170: a week with busy times, and yesterday's session missed
+  const busy = [['tue', '16:00', '18:00', 'Football training'], ['sat', '09:30', '11:30', 'Guitar lesson']].map(([d, start, end, label]) => ({ day: d, start, end, label, kind: 'activity', weeks: 'both' }));
+  for (const d of ['mon', 'tue', 'wed', 'thu', 'fri']) busy.push({ day: d, start: '08:45', end: '10:05', label: 'Geography', kind: 'school', weeks: 'A' }, { day: d, start: '13:30', end: '15:10', label: 'Drama', kind: 'school', weeks: 'both' });
+  const set = await call('PATCH', new URL(`${BACKEND}/api/availability`), { busy, thisWeek: 'A', length: 30 });
+  if (set.status !== 200) throw new Error(`availability seed failed: ${set.status} ${JSON.stringify(set.body)}`);
+  await call('GET', new URL(`${BACKEND}/api/plan`));
+  const saved = await store.read('planner/plan.json');
+  if (saved?.sessions?.[0]) await store.put('planner/plan.json', { ...saved, sessions: [{ ...saved.sessions[0], id: 'ses_seedmissed1', date: day(-1) }, { ...saved.sessions[0], id: 'ses_seedtoday01', date: day(0), pinned: true }, { ...saved.sessions[0], id: 'ses_seedtoday02', date: day(0), ticked: true }, ...saved.sessions] });
   return { taskId: ids[0], chatId: conv.id };
 }
 
@@ -219,7 +227,7 @@ const MEASURE = (minTap) => {
 };
 
 async function openScreen(page, screen, ids) {
-  const foot = async (kind) => { await page.click('#menu-open'); await page.click(`[data-foot="${kind}"]`); };
+  const foot = async (kind) => { if (await page.isVisible('#menu-open')) await page.click('#menu-open'); await page.click(`[data-foot="${kind}"]`); };
   // WP-159 (A-039 §2): Today is home; the four places are the bottom bar; the menu holds the chats
   const place = (p) => page.click(`#tabbar [data-place="${p}"]`);
   // WP-160: Learn and revise, the Geography chip, the first topic, then the Revise side
@@ -337,6 +345,21 @@ async function openScreen(page, screen, ids) {
   }
   if (screen === 'notebook') await place('notebook');
   if (screen === 'files') await foot(screen);
+  // WP-170: My week, its boxes, and next week
+  if (screen.startsWith('week')) {
+    await foot('week');
+    await page.waitForSelector('.plan-days', { timeout: 10000 });
+    await page.waitForTimeout(600);
+    if (screen === 'week-next') await page.click('#plan-next');
+    if (screen === 'week-busy') { await page.click('#plan-next'); await page.click('.plan-busy:has-text("Football")'); }
+    if (['week-session', 'week-move', 'week-swap'].includes(screen)) {
+      if (!(await page.$('.plan-days .plan-session[data-state="planned"]'))) await page.click('#plan-next');
+      await page.click('.plan-days .plan-session[data-state="planned"]');
+    }
+    if (screen === 'week-move') { await page.keyboard.press('Escape'); await page.click('#plan-next'); await page.locator('.plan-days .plan-session[data-state="planned"]').last().click(); await page.click('.plan-choices button:has-text("Move")'); }
+    if (screen === 'week-swap') await page.click('.plan-choices button:has-text("Swap")');
+    await page.waitForTimeout(200);
+  }
   // WP-168: When you study; Read my week from his words, then Check your week
   if (screen === 'settings-week') {
     await foot('settings');
@@ -388,7 +411,16 @@ const SETTINGS = {
   largest: { textSize: 'largest', lineSpacing: 'wider', paragraphSpacing: 'wider', font: 'dyslexia-friendly' },
   'dark-high': { theme: 'dark', contrast: 'high' },
 };
-const SCREENS = ['home', 'menu', 'all-tasks', 'chat', 'task', 'draft-pinned', 'draft-since', 'draft-challenge', 'project', 'project-form', 'learn-unit', 'learn-revise', 'quiz', 'quiz-result', 'exam', 'exam-result', 'exam-picture', 'flashcards', 'notebook', 'files', 'settings', 'settings-week', 'settings-week-saved'];
+const SCREENS = ['home', 'menu', 'all-tasks', 'chat', 'task', 'draft-pinned', 'draft-since', 'draft-challenge', 'project', 'project-form', 'learn-unit', 'learn-revise', 'quiz', 'quiz-result', 'exam', 'exam-result', 'exam-picture', 'flashcards', 'notebook', 'files', 'settings', 'settings-week', 'settings-week-saved', 'week', 'week-next', 'week-session', 'week-move', 'week-swap', 'week-busy'];
+
+async function openWeekFrom(page) {
+  await page.goto(`${new URL(page.url()).origin}/index.html`);
+  await page.waitForSelector('.plan-today', { timeout: 15000 });
+  await page.waitForTimeout(600);
+  await page.click('.plan-today button:has-text("See my week")');
+  await page.waitForSelector('.plan-days');
+  await page.waitForTimeout(500);
+}
 
 async function main() {
   const report = { phone: [], errors: [], keyboard: null, motion: null, shared: null };
@@ -396,10 +428,10 @@ async function main() {
   const origin = `http://127.0.0.1:${server.address().port}`;
   const browser = await chromium.launch();
   try {
-    for (const [label, a11y] of Object.entries(SETTINGS)) {
+    for (const [label, a11y] of Object.entries(SETTINGS).filter(([l]) => !process.env.SET || process.env.SET.split(',').includes(l))) {
       const data = await makeStore();
       const call = fakeTutor(data);
-      const ids = await seed(call);
+      const ids = await seed(call, data.store);
       await data.store.put('profile/accessibility.json', { id: 'accessibility', ...a11y });
       for (const screen of SCREENS.filter((x) => !process.env.ONLY || process.env.ONLY.split(',').includes(x))) {
         const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -417,11 +449,75 @@ async function main() {
       await rm(data.dir, { recursive: true, force: true });
     }
 
+    // WP-170: Today and My week with room for seven columns
+    if ((!process.env.ONLY || /week|home/.test(process.env.ONLY)) && (!process.env.SET || process.env.SET.includes('laptop'))) {
+      const data = await makeStore();
+      const call = fakeTutor(data);
+      const ids = await seed(call, data.store);
+      for (const [width, screen] of [[1280, 'home'], [1280, 'week'], [1280, 'week-next'], [1500, 'week'], [900, 'week']].filter(([, x]) => !process.env.ONLY || process.env.ONLY.split(',').includes(x))) {
+        const ctx = await browser.newContext({ viewport: { width, height: 800 } });
+        const page = await ctx.newPage();
+        page.on('pageerror', (e) => report.errors.push(`laptop/${screen}: ${e.message}`));
+        await wire(page, { call, ...data });
+        await page.goto(`${origin}/index.html#pass=${pass(false)}`);
+        await page.waitForSelector('#shell:not([hidden])', { timeout: 15000 });
+        await page.waitForTimeout(1200);
+        await openScreen(page, screen, ids);
+        if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `laptop${width}-${screen}.png`) });
+        report.phone.push({ settings: `laptop${width}`, screen, ...(await page.evaluate(MEASURE, MIN_TAP)) });
+        await ctx.close();
+      }
+      // WP-170: Start goes to the right place, a change says what it did, and Back returns to My week
+      {
+        const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+        const page = await ctx.newPage();
+        page.on('pageerror', (e) => report.errors.push(`week-flow: ${e.message} ${(e.stack ?? "").split("\n").slice(1, 3).join(" ").trim()}`));
+        page.setDefaultTimeout(8000);
+        await wire(page, { call, ...data });
+        await page.goto(`${origin}/index.html#pass=${pass(false)}`);
+        await page.waitForSelector('.plan-today', { timeout: 15000 });
+        const at = () => page.evaluate(() => ({ title: document.getElementById('top-title')?.textContent ?? document.querySelector('.top-title')?.textContent ?? '', h1: document.querySelector('#view h1')?.textContent ?? '', focus: document.activeElement?.id || document.activeElement?.textContent?.slice(0, 40) || document.activeElement?.tagName }));
+        const steps = {};
+        const plan = await data.store.read('planner/plan.json');
+        const first = plan.sessions.find((x) => x.id === 'ses_seedtoday01');
+        for (const [name, over] of [['chat', { taskId: ids.taskId, step: 'research' }], ['plan', { taskId: ids.taskId, step: 'plan' }], ['drafts', { taskId: ids.taskId, step: 'draft' }], ['quiz', { activity: 'quiz' }], ['exam', { activity: 'exam' }], ['review', { activity: 'review' }]]) {
+          // the server would choose the step itself, so the page is given each kind in turn
+          await page.unrouteAll({ behavior: 'ignoreErrors' });
+          await wire(page, { call: async (m, u, b) => {
+            const r = await call(m, u, b);
+            if (m === 'GET' && u.pathname === '/api/plan') { const s = r.body.plan.sessions.find((x) => x.id === first.id); if (s) Object.assign(s, over.activity ? { taskId: null, kind: 'revision', step: null, topicId: `${SUBJECTS[0][2][0][0]}-1`, qualId: SUBJECTS[0][0], ...over } : over); }
+            return r;
+          }, ...data });
+          await page.goto(`${origin}/index.html`);
+          await page.waitForSelector('.plan-start', { timeout: 15000 });
+          await page.waitForTimeout(700);
+          await page.click('.plan-start');
+          await page.waitForTimeout(1200);
+          steps[name] = await at();
+          if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `start-${name}.png`) });
+        }
+        await openWeekFrom(page);
+        await page.click('.plan-days .plan-session[data-state="planned"]');
+        await page.click('.plan-choices button:has-text("Skip")');
+        await page.waitForTimeout(700);
+        steps.skipped = { ...(await at()), said: await page.textContent('#plan-status') };
+        await page.click('.plan-days .plan-due');
+        await page.waitForTimeout(500);
+        steps.due = await at();
+        await page.click('#top-back');
+        await page.waitForTimeout(500);
+        steps.back = await at();
+        report.week = steps;
+        await ctx.close();
+      }
+      await rm(data.dir, { recursive: true, force: true });
+    }
+
     // keyboard on the laptop: every focused element shows a visible focus indicator
     {
       const data = await makeStore();
       const call = fakeTutor(data);
-      await seed(call);
+      await seed(call, data.store);
       const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
       const page = await ctx.newPage();
       await wire(page, { call, ...data });

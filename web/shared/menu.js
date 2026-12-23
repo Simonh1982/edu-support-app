@@ -35,6 +35,7 @@ export const MENU_TEXT = Object.freeze({
   chatsLabel: (n) => `Chats (${n})`,
   tasksLabel: (n) => `Tasks (${n})`,
   notebook: "Notebook",
+  week: "My week",
   files: "Photos & files",
   settings: "Settings",
   signOut: "Sign out",
@@ -62,7 +63,7 @@ export const MENU_TEXT = Object.freeze({
 // WP-159 (A-039 §2): the four places, in the bottom bar (phone) and at the top of the menu (laptop)
 export const PLACES = Object.freeze(["today", "tasks", "learn", "notebook"]);
 // where the back arrow goes when there is no earlier page in this visit
-export const BACK_TO = Object.freeze({ chat: "today", new: "today", task: "tasks", project: "tasks", topic: "learn", quiz: "learn", exam: "learn", flashcards: "learn", files: "today", settings: "today" });
+export const BACK_TO = Object.freeze({ chat: "today", new: "today", task: "tasks", project: "tasks", topic: "learn", quiz: "learn", exam: "learn", flashcards: "learn", files: "today", settings: "today", week: "today" });
 
 // The tutor's state as a dot and a word (A-013 §2): green, amber or red, always with the word.
 export const STATUS = Object.freeze({

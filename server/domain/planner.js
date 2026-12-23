@@ -17,6 +17,7 @@ import { longDateText } from '../../web/shared/upcoming.js';
 export const PLAN_FILE = 'planner/plan.json';
 // private settings: { dayCaps: [{ from: YYYY-MM-DD, minutes }] }, for more study a day from a date
 export const PLAN_SETTINGS_FILE = 'profile/planner.json';
+const SWAP_MAX = Object.freeze({ tasks: 12, topics: 5 });
 export const PLAN_ACTIVITIES = Object.freeze(['quiz', 'exam', 'review']);
 export const ACTIVITY_TEXT = Object.freeze({
   quiz: 'quiz', exam: 'exam-style question', review: 'review the topic', 'choose-topics': 'revise for it (choose its topics first)',
@@ -28,6 +29,7 @@ export const PLAN_MESSAGES = Object.freeze({
   afterDeadline: "That's after the deadline. Pick an earlier day.",
   tooFar: 'Pick a day in the next six months.',
   notOpen: "That task is finished, so it can't have a session.",
+  mockTask: 'Choose one of its topics instead.',
   over: 'That session has gone. You can still tick it as done.',
   cantFit: ({ title, deadline, needed, fitted }) => `There isn't enough free time before ${longDateText(deadline).replace(/ \d{4}$/, '')} for ${title}: it needs ${needed} ${needed === 1 ? 'session' : 'sessions'} and ${fitted === 0 ? 'none' : fitted} ${fitted === 1 ? 'fits' : 'fit'}. Longer sessions or more parts of the day would help.`,
 });
@@ -122,14 +124,14 @@ async function work(store, saved, ctx) {
     })),
     saved: saved?.sessions ?? [], catchUpAt: saved?.catchUpAt ?? null, makeId: () => newId('ses', now),
   });
-  return { built, today, tasks: new Map(live.map((t) => [t.id, t])), curriculum: ctx.curriculum, availability };
+  return { built, today, tasks: new Map(live.map((t) => [t.id, t])), curriculum: ctx.curriculum, availability, revision };
 }
 
 // what is kept of a session: no titles, and never its state (statuses are calculated)
 const KEPT = ['id', 'date', 'part', 'length', 'taskId', 'topicId', 'mockId', 'activity', 'step', 'catchUp', 'pinned', 'skipped', 'ticked'];
 const stored = (s) => Object.fromEntries(KEPT.filter((k) => s[k] !== undefined && s[k] !== null && s[k] !== false).map((k) => [k, s[k]]));
 
-function view({ built, today, tasks, curriculum }) {
+function view({ built, today, tasks, curriculum, availability, revision }) {
   const sessions = built.sessions.filter((s) => s.state !== 'gone').map((s) => {
     const task = s.taskId ? tasks.get(s.taskId) : null;
     const topic = s.topicId ? curriculum?.topics?.get(s.topicId) : null;
@@ -141,11 +143,22 @@ function view({ built, today, tasks, curriculum }) {
       what: s.taskId ? STEP_TEXT[s.step] ?? STEP_TEXT.start : ACTIVITY_TEXT[s.activity] ?? ACTIVITY_TEXT.review,
       step: s.step ?? null, activity: s.activity ?? null,
       qualId: task?.qualificationId ?? topic?.qualId ?? mock?.qualificationId ?? null,
-      moved: Boolean(s.pinned), catchUp: Boolean(s.catchUp),
+      moved: Boolean(s.pinned), catchUp: Boolean(s.catchUp), ticked: Boolean(s.ticked),
+      deadline: (task ?? mock)?.deadline ?? null,
     };
   });
   const status = planStatus({ missed: built.missed, overdue: built.overdue.length });
+  const open = [...tasks.values()].filter((t) => !FINISHED_STAGES.includes(t.stage));
   return {
+    // WP-170: what My week draws around the sessions: busy times, open deadlines, and what Swap offers
+    availability: Object.fromEntries(['busy', 'study', 'blocked', 'holidays', 'cycle', 'twoWeeks', 'length', 'set'].map((k) => [k, availability[k]])),
+    deadlines: open.filter((t) => t.deadline).map((t) => ({ taskId: t.id, title: t.title, deadline: t.deadline, qualId: t.qualificationId ?? null, mock: t.kind === MOCK_KIND }))
+      .sort((a, b) => a.deadline.localeCompare(b.deadline)),
+    swap: {
+      tasks: open.filter((t) => t.kind !== MOCK_KIND).sort((a, b) => (a.deadline ?? '9999').localeCompare(b.deadline ?? '9999')).slice(0, SWAP_MAX.tasks)
+        .map((t) => ({ taskId: t.id, title: t.title, deadline: t.deadline ?? null })),
+      topics: revision.topics.slice(0, SWAP_MAX.topics).map((t) => ({ topicId: t.topicId, activity: t.activity, title: curriculum.topics.get(t.topicId)?.title ?? '', what: ACTIVITY_TEXT[t.activity] })),
+    },
     today, status, statusText: STATUS_TEXT[status], offerCatchUp: status !== 'on-track',
     next: sessions.find((s) => s.state === 'planned') ?? null,
     sessions,
@@ -200,6 +213,14 @@ export function getPlan(store, ctx = {}) {
 /** The same without saving anything (npm run plan). */
 export async function previewPlan(store, ctx = {}) {
   return view(await work(store, await store.read(PLAN_FILE), ctx));
+}
+
+/** For the snapshot (WP-170): last week to four weeks ahead, view only, so with no ids that could be changed. */
+export async function snapshotPlan(store, ctx = {}) {
+  const { swap, ...plan } = await previewPlan(store, ctx);
+  const [from, to] = [addDays(plan.today, -7), addDays(plan.today, 28)];
+  const bare = (s) => (s ? { ...s, id: null } : null);
+  return { ...plan, next: bare(plan.next), sessions: plan.sessions.filter((s) => s.date >= from && s.date <= to).map(bare) };
 }
 
 /** Catch up (A-044 §6): missed sessions and overdue work stop counting against him, and the plan starts afresh. */
@@ -264,6 +285,7 @@ export function changeSession(store, id, body, ctx = {}) {
           const t = tasks.get(taskId);
           if (!t) throw notFound('Task');
           if (FINISHED_STAGES.includes(t.stage)) throw new DomainError(409, PLAN_MESSAGES.notOpen);
+          if (t.kind === MOCK_KIND) throw new DomainError(409, PLAN_MESSAGES.mockTask);
           if (t.deadline && t.deadline >= today && t.deadline < s.date) throw new DomainError(409, PLAN_MESSAGES.afterDeadline);
         }
         Object.assign(next, { taskId, topicId, mockId: null, activity: topicId ? activity ?? 'review' : null, step: null, catchUp: false, pinned: true });

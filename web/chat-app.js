@@ -12,6 +12,8 @@ import { createAccessibility } from "./shared/accessibility.js";
 import { SETTINGS_TEXT } from "./shared/settings.js";
 import { createSettingsPage, settingsFolds } from "./settings.js";
 import { createWeekSetup } from "./week-setup.js";
+import { createWeekPage } from "./week.js";
+import { PLAN_TEXT, startOf } from "./shared/planner.js";
 import { AVAILABILITY_TEXT } from "./shared/availability.js";
 import { createQuizPage } from "./quiz.js";
 import { createExamPage } from "./exam.js";
@@ -166,6 +168,16 @@ export function initChat({ doc = document, win = window } = {}) {
   // Simon's request (1 Dec 2026): each Settings section folds, so the page opens as a short list
   // WP-168 (A-044 §9): When you study, its own fold in Settings
   const weekSetup = createWeekSetup({ api, doc, resizeImage, failed: pageFailed });
+  // WP-170 (A-044 §4, §8): My week, and Today's sessions
+  const weekPage = createWeekPage({
+    api, doc, failed: pageFailed, subjects: () => menuData.subjects,
+    // the page's width in its own text size, so larger text gets the list rather than thin columns
+    room: () => (els.view.clientWidth || 0) / (parseFloat(win.getComputedStyle?.(els.view)?.fontSize) || 16),
+    onStart: (s) => startPlanned(s),
+    onTask: (id) => openItem("task", id),
+    onSetUp: () => openWeekSetup(),
+    onChange: () => { if (placeOf() === "today" && !pasteMode) render(); },
+  });
   const folds = settingsFolds(doc, settingsPage, unitsPage.element, UNITS_TEXT.heading, weekSetup.element, AVAILABILITY_TEXT.heading);
   const phone = () => win.matchMedia?.("(max-width: 719px)").matches === true;
   const cards = createChatCards({
@@ -215,7 +227,7 @@ export function initChat({ doc = document, win = window } = {}) {
     onOpen: (kind, id) => openItem(kind, id),
     onNewChat: () => newChat(),
     onPlace: (p) => goPlace(p),
-    onFoot: (kind) => (kind === "sign-out" ? askSignOut() : show({ kind })),
+    onFoot: (kind) => (kind === "sign-out" ? askSignOut() : kind === "week" ? openWeek() : show({ kind })),
     // WP-122 (owner's choice C2): chats and tasks can be deleted from the menu; the dialog asks first
     onDelete: (kind, id, title, opener) => deleter?.ask({ type: kind, id, name: title, opener }),
   });
@@ -289,7 +301,7 @@ export function initChat({ doc = document, win = window } = {}) {
   els.view.addEventListener("focusout", (e) => {
     if (!inCard(e.relatedTarget)) mainEl.classList.remove("editing-card");
   });
-  win.addEventListener?.("resize", () => renderTop());
+  win.addEventListener?.("resize", () => { renderTop(); if (view.kind === "week") weekPage.resized(); });
   // WP-160b (owner's request): on a phone the bottom bar steps aside while he types (with the keyboard
   // up it took as much room as the box he was typing in); scrolling up brings it back (above). Only
   // while the keyboard is really up: a box can have focus without it (the page focuses the message box).
@@ -348,6 +360,7 @@ export function initChat({ doc = document, win = window } = {}) {
         // WP-162b: the Tasks page's project cards
         const p = await api.call("api/projects");
         projects = p.kind === "ok" && Array.isArray(p.body?.projects) ? p.body.projects : [];
+        if (view.kind === "week" || placeOf() === "today") weekPage.load();
         render();
         return;
       }
@@ -362,6 +375,7 @@ export function initChat({ doc = document, win = window } = {}) {
       const snap = r.body?.projects ?? r.body?.learner?.projects;
       snapProjects = Array.isArray(snap) ? snap : [];
       projects = snapProjects.map((x) => ({ id: x.qualificationId, stage: x.stage, lastDate: (x.log ?? []).map((e) => e.date).filter(Boolean).sort().at(-1) ?? null }));
+      weekPage.useSnapshot(r.body?.plan ?? r.body?.learner?.plan ?? null);
       render();
     }
   }
@@ -379,6 +393,7 @@ export function initChat({ doc = document, win = window } = {}) {
     if (next.kind === "notebook") notebook?.show();
     if (next.kind === "settings") { settingsPage.load(); unitsPage.load(); weekSetup.load(); }
     if (next.kind === "quiz") quizPage.load(next.id);
+    if (moved && (next.kind === "week" || next.home)) { weekPage.say(""); weekPage.load(); }
     renaming = false;
     setText(els.note, "");
     side.setCurrent(next.kind === "chat" || next.kind === "task" || next.kind === "topic" ? next : null);
@@ -560,7 +575,7 @@ export function initChat({ doc = document, win = window } = {}) {
     } else {
       // WP-158: every page has a title; a new chat on the Learn and revise card says so
       const newTitle = pendingRoute === "learn" ? MENU_TEXT.chipLearn : pasteMode ? CHAT_TEXT.addTaskTitle : view.home ? MENU_TEXT.today : MENU_TEXT.newChat;
-      const titles = { new: newTitle, tasks: MENU_TEXT.tasksPlace, task: MENU_TEXT.task, project: "Project", topic: "Topic", notebook: MENU_TEXT.notebook, files: MENU_TEXT.files, settings: MENU_TEXT.settings, quiz: "Quiz", exam: "Exam question", flashcards: "Flashcards" };
+      const titles = { new: newTitle, tasks: MENU_TEXT.tasksPlace, task: MENU_TEXT.task, project: "Project", topic: "Topic", notebook: MENU_TEXT.notebook, files: MENU_TEXT.files, settings: MENU_TEXT.settings, week: MENU_TEXT.week, quiz: "Quiz", exam: "Exam question", flashcards: "Flashcards" };
       els.title.replaceChildren(make(doc, "span", { text: titles[view.kind] ?? "" }));
     }
   }
@@ -833,6 +848,14 @@ export function initChat({ doc = document, win = window } = {}) {
     const col = make(doc, "div", { className: "column page today" });
     col.append(make(doc, "h1", { text: MENU_TEXT.greeting, attrs: { tabindex: "-1" } }));
     if (sharedComputer) col.append(make(doc, "p", { className: "hint", text: CHAT_TEXT.sharedNote }));
+    // WP-170 (owner's choice 2B): all of today's sessions, each with Start, and the way to My week
+    const sessions = weekPage.today();
+    if (sessions) {
+      const more = make(doc, "button", { className: "quiet", text: PLAN_TEXT.seeWeek, attrs: { type: "button" } });
+      more.addEventListener("click", () => openWeek());
+      sessions.append(more);
+      col.append(sessions);
+    }
     const { due, last } = todayCards(menuData);
     col.append(make(doc, "h2", { className: "today-head", text: CHAT_TEXT.dueNext }));
     if (due.length) {
@@ -1093,6 +1116,7 @@ export function initChat({ doc = document, win = window } = {}) {
     }
     // WP-134a: the pages from the menu's foot. Notebook and Photos & files keep their own element
     // (and state) and move into the view while open.
+    if (view.kind === "week") return [weekPage.element];
     if (view.kind === "project") return [projectPage.render()];
     if (view.kind === "quiz") return [quizPage.element];
     if (view.kind === "exam") return [examPage.element];
@@ -1267,6 +1291,57 @@ export function initChat({ doc = document, win = window } = {}) {
   }
 
   // After a delete: say so in the §32.2 words, leave anything that has gone, and refresh what showed it
+  // ---------- WP-170 (A-044 §8): My week, and what Start opens ----------
+  function openWeek() { weekPage.fresh(); show({ kind: "week" }); }
+  function openWeekSetup() { folds.week.open = true; show({ kind: "settings" }); folds.week.scrollIntoView?.({ block: "start" }); }
+  /** Goes to a part of the page, and stays with it while the parts above finish loading (unless he moves on). */
+  let moved = false; // he has touched, scrolled or typed since
+  for (const kind of ["touchstart", "wheel", "keydown", "pointerdown"]) els.view.addEventListener(kind, () => { moved = true; }, { passive: true });
+  function holdAt(find, times = 6) {
+    if (times === 6) moved = false;
+    const el = moved ? null : find();
+    if (!el) return;
+    (el.closest?.("form") ?? el).scrollIntoView?.({ block: "start" });
+    el.focus?.({ preventScroll: true });
+    if (times > 1) win.setTimeout(() => { if (doc.activeElement === el || doc.activeElement === doc.body) holdAt(find, times - 1); }, 250);
+  }
+  /** Opens a fold of the task page once it is there (it may still be loading), and goes to it. */
+  function goToFold(taskId, id, tries = 20) {
+    if (view.kind !== "task" || view.id !== taskId) return;
+    const fold = byId(id);
+    if (fold && !fold.hidden) {
+      fold.open = true;
+      holdAt(() => (view.kind === "task" && view.id === taskId ? fold.querySelector?.("summary") : null));
+    } else if (tries > 0) win.setTimeout(() => goToFold(taskId, id, tries - 1), 200);
+  }
+  async function startPlanned(s) {
+    const to = startOf(s);
+    if (["quiz", "exam"].includes(to.open)) {
+      if (!ready) { setText(els.note, CHAT_TEXT.waiting); weekPage.say(CHAT_TEXT.waiting); return; }
+      if (to.open === "exam") beginExam(to.topic);
+      else { await beginQuiz("topic", to.topic.id); if (view.kind === "week") weekPage.say(els.note.textContent); }
+      return;
+    }
+    if (to.open === "review") {
+      openLearnOn(to.topic, "revise");
+      learn = { ...learn, blurt: true };
+      render();
+      holdAt(() => (view.kind === "new" && learn.blurt && !els.message.value ? doc.querySelector?.("form.learn-blurt #learn-blurt") : null));
+      return;
+    }
+    if (to.open === "chat") {
+      // his latest chat about the task, or the task's page with the message box ready for a new one
+      const last = menuData.chats.filter((c) => c.taskId === to.taskId).sort((a, b) => String(b.updatedAt ?? "").localeCompare(String(a.updatedAt ?? "")))[0];
+      if (last) { openItem("chat", last.id); return; }
+      pendingRoute = null;
+      openItem("task", to.taskId);
+      if (!phone()) els.message.focus({ preventScroll: true });
+      return;
+    }
+    openItem("task", to.taskId);
+    goToFold(to.taskId, { plan: "task-panel-plan", drafts: "task-panel-drafts", mock: "task-panel-mock" }[to.open]);
+  }
+
   function afterDelete({ type, id, message }) {
     if ((type === "chat" && conv?.id === id) || (type === "task" && ((view.kind === "task" && view.id === id) || conv?.taskId === id))) newChat();
     const notice = doc.getElementById("app-notice");
@@ -1577,6 +1652,7 @@ export function initChat({ doc = document, win = window } = {}) {
     sources.clear();
     topicNotes.clear();
     weekSetup.clear();
+    weekPage.clear();
     closeSide();
     panel?.show(null);
     panelTask = null;
@@ -1625,6 +1701,7 @@ export function initChat({ doc = document, win = window } = {}) {
 
   // ---------- waking the tutor ----------
   function setTutorParts(state) {
+    weekPage.setReady(READY_STATES.has(state));
     panel?.setTutor(state);
     notebook?.setTutor(state);
     capture?.setTutor(READY_STATES.has(state) ? state : "waiting");

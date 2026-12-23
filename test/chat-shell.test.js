@@ -127,7 +127,7 @@ test("the side menu (WP-159): the four places, every chat grouped by when, a sub
   assert.deepEqual(items("chat"), ["c1", "c2", "c3", "c4"], "every chat, at the menu's full height");
   assert.deepEqual([items("task"), items("topic")], [[], []], "tasks and topics have their own places now");
   assert.deepEqual(root.all((e) => e.className === "menu-label").map((e) => e.textContent), ["Today", "This week", "Earlier"]);
-  assert.deepEqual(root.all((e) => e.dataset.foot).map((e) => e.dataset.foot), ["files", "settings", "sign-out"], "owner's choice 4B: Sign out stays");
+  assert.deepEqual(root.all((e) => e.dataset.foot).map((e) => e.dataset.foot), ["week", "files", "settings", "sign-out"], "owner's choice 4B: Sign out stays");
   side.setCurrent({ kind: "chat", id: "c2" });
   side.setPlace("tasks");
   assert.equal(root.all((e) => e.dataset.id === "c2")[0].getAttribute("aria-current"), "page");
